@@ -233,7 +233,7 @@
     yaw: 0, pitch: 0, pos: new T.Vector3(0, EYE, 10), vel: new T.Vector3(), fov: 62, fovT: 62,
     keys: {}, move: { x: 0, y: 0 }, vert: 0, travel: null, room: 'hall', gateOpen: false, gate: null,
     hovered: null, mouse: new T.Vector2(-9, -9), ray: new T.Raycaster(), cb: {}, personal: [], personalGroup: null,
-    fpsT: 0, fpsN: 0, fps: 0, openBook: null, lastT: 0
+    fpsT: 0, fpsN: 0, fps: 0, openBook: null, lastT: 0, light: 1, sens: 1, levelT: false
   };
 
   function mats() {
@@ -784,7 +784,7 @@
       const r = el.getBoundingClientRect();
       W.mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); W.mouseClient = [e.clientX, e.clientY];
       if (down.look && e.pointerId === down.id && !W.travel && !W.openBook) {
-        const sens = (e.pointerType === 'touch' ? .006 : .0035) * (W.fov / 62);
+        const sens = (e.pointerType === 'touch' ? .006 : .0035) * (W.fov / 62) * W.sens; W.levelT = false;
         W.yaw -= (e.clientX - down.lx) * sens; W.pitch -= (e.clientY - down.ly) * sens; W.pitch = Math.max(-1.3, Math.min(1.3, W.pitch));
         down.lx = e.clientX; down.ly = e.clientY;
       }
@@ -836,6 +836,7 @@
       if (tr.t >= 1) { W.travel = null; W.yaw = tr.finalYaw; const cb = tr.onDone; if (cb) cb(); else W.pitchT = 0; }
     } else if (!W.openBook) {
       W.pitchT = undefined;
+      if (W.levelT) { W.pitch += -W.pitch * Math.min(1, dt * 5); if (Math.abs(W.pitch) < .002) { W.pitch = 0; W.levelT = false; } }
       const k = W.keys; let fx = 0, fz = 0;
       if (k.KeyW || k.ArrowUp) fz += 1; if (k.KeyS || k.ArrowDown) fz -= 1; if (k.KeyA || k.ArrowLeft) fx -= 1; if (k.KeyD || k.ArrowRight) fx += 1;
       fx += W.move.x; fz += W.move.y;
@@ -870,7 +871,8 @@
       W.renderer.domElement.style.cursor = o ? 'pointer' : 'grab';
       W.cb.hover && W.cb.hover(o ? o.userData : null, W.mouseClient);
     }
-    if (W.composer) { W.finalPass.uniforms.uTime.value = t; W.composer.render(dt); } else W.renderer.render(W.scene, W.camera);
+    W.renderer.toneMappingExposure = .9 * W.light;
+    if (W.composer) { W.finalPass.uniforms.uTime.value = t; W.finalPass.uniforms.uExposure.value = .78 * W.light; W.composer.render(dt); } else W.renderer.render(W.scene, W.camera);
   }
   function setFly(on) { W.fly = !!on; W.cb.fly && W.cb.fly(W.fly); }
   const lerpAng = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
@@ -960,7 +962,16 @@
     },
     setPersonal, setMove(x, y) { W.move.x = x; W.move.y = y; }, setVert(v) { W.vert = v; }, setFly, setRun(on) { W.run = !!on; }, get fly() { return !!W.fly; },
     zoom(d) { W.fovT = Math.max(24, Math.min(78, W.fovT + d)); },
-    state() { return { pos: W.pos.clone(), yaw: W.yaw, room: W.room, fps: W.fps, gateOpen: W.gateOpen }; },
+    setLight(v) { W.light = Math.max(.4, Math.min(1.8, +v || 1)); },
+    setSensitivity(v) { W.sens = Math.max(.3, Math.min(2.5, +v || 1)); },
+    resetView() { if (W.openBook) closeBook(); W.fovT = 62; W.levelT = true; W.move.x = W.move.y = 0; },
+    goHome() {
+      if (W.openBook) closeBook(); if (W.travel) return; W.fovT = 62;
+      const home = () => { const pts = dedupe([W.pos.clone(), new T.Vector3(0, EYE, 13.5)]); W.vel.set(0, 0, 0); if (W.fly) setFly(false); travelPath(pts.length > 1 ? pts : [W.pos.clone(), new T.Vector3(0, EYE, 13.51)], yawFacing(0, -1), () => { W.pitchT = 0; W.levelT = true; }, 1.4); };
+      if (W.room !== 'hall') { travelTo('hall'); if (W.travel) { W.travel.onDone = () => setTimeout(home, 30); return; } }
+      home();
+    },
+    state() { return { pos: W.pos.clone(), yaw: W.yaw, room: W.room, fps: W.fps, gateOpen: W.gateOpen, fly: !!W.fly, run: !!W.run, openBook: !!W.openBook, travel: !!W.travel, fov: W.fovT }; },
     layout: { HR, COR0, COR1, CORW, W0, W1, WW, wingAngle, toWorld },
     _W: W
   };

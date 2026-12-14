@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Infinite Library</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23120c07%22/%3E%3Cpath d=%22M9 7h3v18H9zm5 0h3v18h-3zm5 2l3-1 4 16-3 1z%22 fill=%22%23d4a857%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0d0a07"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:image" content="/thumb.jpg"><meta property="og:title" content="Infinite Library">
 <meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. An AI librarian and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,43 +36,157 @@ canvas{touch-action:none}
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M9.5 21l2-6 2.5 2v4M8 12l2.5-4.5L14 9l2 3 3 1M10.5 7.5L9 12"/></symbol>
+    <symbol id="i-fly" viewBox="0 0 24 24"><path d="M3 15c5-1 8-4 10-9 1 4 0 8-2 11M13 6c3 1 6 3 8 7-4 0-7 1-10 4M3 15l8 2"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/></symbol>
+    <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8 11h6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0 1 12 5.5C18 5.5 21.5 12 21.5 12a17 17 0 0 1-3 3.8M6.4 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-unfull" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-immerse" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5.2l2.8-.8 3.2 15-2.8.8z"/></symbol>
+    <symbol id="i-cat" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-uni" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="17" r="2"/><path d="M7.8 7.6L16.1 6.3M7 8.8l4 6.4M17 7.8l-4 7.4"/></symbol>
+    <symbol id="i-mine" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/></symbol>
+  </defs>
+</svg>
 <style>
-.top{position:fixed;inset:0 0 auto 0;height:58px;display:flex;align-items:center;gap:14px;padding:0 14px;z-index:30;background:linear-gradient(to bottom,rgba(12,9,6,.92),rgba(12,9,6,.7));color:#efe6d4;border-bottom:1px solid rgba(212,168,87,.18);backdrop-filter:blur(6px)}
-.brand{display:flex;flex-direction:column;line-height:1;white-space:nowrap}
-.brand b{font:600 19px var(--disp);letter-spacing:.04em;color:#e9cf93}
-.brand i{font:italic 13px var(--serif);color:#b8a88a;margin-top:3px}
-.nav{display:flex;gap:2px;margin-left:8px;overflow-x:auto;scrollbar-width:none}
-.nav button{background:none;border:0;color:#cdbf a6;color:#cdbfa6;padding:10px 12px;border-radius:8px;font-size:14px;white-space:nowrap;min-height:40px}
-.nav button[aria-current=true]{color:#f3dfae;background:rgba(212,168,87,.14)}
+:root{--topH:48px;--glass:rgba(16,12,8,.62);--glassB:rgba(212,168,87,.2);--goldA:#d4a857;--goldT:#ecd49b;--txt:#efe6d4;--txt2:#bcae92;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
+@media(max-height:500px){:root{--topH:42px}}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#i-grip circle,.ico.fill{fill:currentColor;stroke:none}
+.glass{background:var(--glass);border:1px solid var(--glassB);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 32px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,235,190,.06);color:var(--txt)}
+/* ---- top bar ---- */
+.top{position:fixed;inset:0 0 auto 0;height:calc(var(--topH) + var(--sat));padding:var(--sat) max(12px,var(--sar)) 0 max(12px,var(--sal));display:flex;align-items:center;gap:10px;z-index:30;color:var(--txt);background:rgba(13,10,7,.94);border-bottom:1px solid rgba(212,168,87,.14);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s,background .35s}
+body[data-view=library] .top{background:linear-gradient(to bottom,rgba(10,7,4,.82),rgba(10,7,4,.45) 70%,rgba(10,7,4,0));border-bottom-color:transparent}
+.brand{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#e9cf93;text-decoration:none;flex:none}
+.brand .ico{width:22px;height:22px;color:var(--goldA)}
+.brand b{font:600 15px var(--disp);letter-spacing:.06em}
+.nav{display:flex;gap:2px;margin-left:6px}
+.nav button{position:relative;display:flex;align-items:center;gap:6px;background:none;border:0;color:#c9bb9f;padding:0 11px;height:34px;border-radius:8px;font:500 13px var(--sans);white-space:nowrap;transition:color .2s,background .2s}
+.nav button .ico{width:16px;height:16px;opacity:.85}
+.nav button::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:2px;border-radius:2px;background:var(--goldA);transform:scaleX(0);transition:transform .25s}
+.nav button[aria-current=true]{color:var(--goldT);background:rgba(212,168,87,.1)}
+.nav button[aria-current=true]::after{transform:scaleX(1)}
 .nav button:hover{color:#fff}
-.right{margin-left:auto;display:flex;gap:8px;align-items:center}
-.right select{background:#1c150f;border-color:rgba(212,168,87,.25);color:#efe6d4;min-height:36px;padding:5px 8px;font-size:14px}
-.acct{font-size:13px;color:#b8a88a;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.acct{font-size:12px;color:var(--txt2);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acct b{color:#e9cf93;font-weight:500}
-.tbtn{background:#1c150f;border:1px solid rgba(212,168,87,.25);color:#efe6d4;border-radius:8px;min-height:36px;padding:0 10px;font-size:13px}
-.view{position:fixed;inset:58px 0 0 0;overflow:auto}
-@media(max-width:900px){.brand i,.acct{display:none}}
-@media(max-width:720px){.top{backdrop-filter:none}.nav{position:fixed;left:0;right:0;bottom:0;margin:0;height:60px;background:rgba(12,9,6,.96);border-top:1px solid rgba(212,168,87,.22);justify-content:space-around;padding:0 4px env(safe-area-inset-bottom);z-index:30}.nav button{flex:1;font-size:12px;padding:6px 2px}.view{bottom:60px}#chat{bottom:60px}.brand b{font-size:17px}}
+.tbtn{background:rgba(28,21,15,.7);border:1px solid rgba(212,168,87,.22);color:var(--txt);border-radius:8px;height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:border-color .2s,background .2s}
+.tbtn:hover{border-color:rgba(212,168,87,.5)}
+.tbtn.ib{width:36px;padding:0;justify-content:center}
+.tbtn[aria-pressed=true]{background:var(--goldA);color:#1a1208;border-color:var(--goldA)}
+#menuBtn{display:none}
+.view{position:fixed;inset:calc(var(--topH) + var(--sat)) 0 0 0;overflow:auto}
+#v-library{inset:0}
+@media(max-width:1180px){.acct{display:none}}
+@media(max-width:860px){.nav,.acct,#authBtn,.brand-sub{display:none}#menuBtn{display:inline-flex}.right{gap:4px}}
+@media(max-width:380px){.brand b{font-size:13px}}
+/* ---- menu sheet (phones) ---- */
+.sheet{position:fixed;z-index:60;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
+.sheet.open{opacity:1;pointer-events:auto;transform:none!important}
+.scrim{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.open{opacity:1;pointer-events:auto}
+#menu{top:calc(var(--topH) + var(--sat) + 6px);right:max(8px,var(--sar));width:min(300px,calc(100vw - 16px));border-radius:16px;padding:8px;transform:translateY(-8px) scale(.98);transform-origin:top right;max-height:calc(100dvh - var(--topH) - 20px);overflow:auto}
+#menu .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;border:0;background:none;color:var(--txt);border-radius:10px;font:500 15px var(--sans);text-align:left}
+#menu .mi .ico{color:var(--goldA)}
+#menu .mi[aria-current=true]{background:rgba(212,168,87,.14);color:var(--goldT);box-shadow:inset 3px 0 0 var(--goldA)}
+#menu .sep{height:1px;background:rgba(212,168,87,.14);margin:6px 4px}
+#menu .who{padding:6px 12px 2px;font-size:13px;color:var(--txt2)}
+/* ---- quick settings ---- */
+#qs{top:calc(var(--topH) + var(--sat) + 6px);right:max(8px,var(--sar));width:min(340px,calc(100vw - 16px));border-radius:16px;padding:14px 16px 12px;transform:translateY(-8px) scale(.98);transform-origin:top right;max-height:calc(100dvh - var(--topH) - var(--sat) - 18px);overflow:auto;overscroll-behavior:contain}
+#qs h3{font:600 13px var(--disp);letter-spacing:.08em;color:#e9cf93;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between}
+#qs .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:13.5px}
+#qs .lab{color:var(--txt2);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;margin:10px 0 4px}
+#qs input[type=range]{width:100%;accent-color:var(--goldA);height:28px}
+#qs .sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;font-size:13.5px;min-height:44px}
+#qs .sl span{color:var(--txt2);font-variant-numeric:tabular-nums;font-size:12.5px}
+#qs .sl input{grid-column:1/-1}
+#qs .note{font-size:12px;color:var(--txt2);margin:4px 0 0;line-height:1.4}
+#qs .keys{font-size:12px;color:var(--txt2);line-height:1.8;border-top:1px solid rgba(212,168,87,.14);margin-top:10px;padding-top:8px}
+#qs kbd,#help kbd{font:600 10.5px var(--sans);border:1px solid rgba(212,168,87,.35);border-radius:4px;padding:1px 5px;color:#e9cf93}
+.seg2{display:flex;position:relative;background:rgba(0,0,0,.28);border:1px solid rgba(212,168,87,.18);border-radius:11px;padding:3px;gap:2px}
+.seg2 button{flex:1;position:relative;z-index:1;border:0;background:none;color:var(--txt2);height:36px;border-radius:8px;font:500 13px var(--sans);display:flex;align-items:center;justify-content:center;gap:6px;transition:color .25s}
+.seg2 button[aria-pressed=true]{color:#1a1208}
+.seg2 .pill{position:absolute;z-index:0;top:3px;bottom:3px;border-radius:8px;background:linear-gradient(#e2bc6e,#c99a45);box-shadow:0 2px 8px rgba(0,0,0,.35);transition:left .3s cubic-bezier(.3,.9,.3,1),width .3s cubic-bezier(.3,.9,.3,1)}
+.sw{position:relative;width:44px;height:26px;flex:none;appearance:none;-webkit-appearance:none;margin:0;border-radius:13px;background:rgba(0,0,0,.4);border:1px solid rgba(212,168,87,.28);transition:background .2s;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#bfb196;transition:transform .25s cubic-bezier(.3,.9,.3,1),background .2s}
+.sw:checked{background:rgba(212,168,87,.85)}.sw:checked::after{transform:translateX(18px);background:#1a1208}
+.sw:disabled{opacity:.4}
+@media(max-width:600px){#qs,#menu{left:max(8px,var(--sal));right:max(8px,var(--sar));width:auto;top:auto;bottom:max(8px,var(--sab));transform:translateY(24px);transform-origin:bottom center;border-radius:20px;max-height:min(78dvh,640px)}#qs::before,#menu::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:rgba(212,168,87,.35);margin:0 auto 10px}}
 </style>
-<header class="top">
-  <div class="brand"><b>Infinite Library</b><i>Every book opens a universe.</i></div>
-  <nav class="nav" id="nav">
-    <button data-v="library">3D Library</button>
-    <button data-v="catalog">Catalog</button>
-    <button data-v="universe">Universe</button>
-    <button data-v="mine">My Library</button>
-    <button id="navChat">Librarian</button>
+<header class="top" id="top">
+  <a class="brand" href="#library" aria-label="Infinite Library"><svg class="ico"><use href="#i-lib"/></svg><b>Infinite Library</b></a>
+  <nav class="nav" id="nav" aria-label="Sections">
+    <button data-v="library"><svg class="ico"><use href="#i-lib"/></svg>3D Library</button>
+    <button data-v="catalog"><svg class="ico"><use href="#i-cat"/></svg>Catalog</button>
+    <button data-v="universe"><svg class="ico"><use href="#i-uni"/></svg>Universe</button>
+    <button data-v="mine"><svg class="ico"><use href="#i-mine"/></svg>My Library</button>
+    <button id="navChat"><svg class="ico"><use href="#i-chat"/></svg>Librarian</button>
   </nav>
   <div class="right">
     <span class="acct" id="acct">Connecting…</span>
-    <button class="tbtn" id="themeBtn" title="Switch light and dark">Light</button>
-    <select id="quality" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
     <button class="tbtn" id="authBtn">Sign in</button>
+    <button class="tbtn ib" id="immBtn" title="Immersive mode (I)" aria-label="Immersive mode"><svg class="ico"><use href="#i-immerse"/></svg></button>
+    <button class="tbtn ib" id="fsBtn" title="Full screen" aria-label="Full screen"><svg class="ico"><use href="#i-full"/></svg></button>
+    <button class="tbtn ib" id="qsBtn" title="Quick settings" aria-label="Quick settings" aria-expanded="false"><svg class="ico"><use href="#i-gear"/></svg></button>
+    <button class="tbtn ib" id="menuBtn" aria-label="Menu" aria-expanded="false"><svg class="ico"><use href="#i-menu"/></svg></button>
   </div>
 </header>
+<div class="scrim" id="scrim"></div>
+<div class="sheet glass" id="menu" role="dialog" aria-label="Menu">
+  <button class="mi" data-go="library"><svg class="ico"><use href="#i-lib"/></svg>3D Library</button>
+  <button class="mi" data-go="catalog"><svg class="ico"><use href="#i-cat"/></svg>Catalog</button>
+  <button class="mi" data-go="universe"><svg class="ico"><use href="#i-uni"/></svg>Universe</button>
+  <button class="mi" data-go="mine"><svg class="ico"><use href="#i-mine"/></svg>My Library</button>
+  <button class="mi" data-go="chat"><svg class="ico"><use href="#i-chat"/></svg>Librarian</button>
+  <div class="sep"></div>
+  <div class="who" id="menuWho"></div>
+  <button class="mi" id="menuAuth">Sign in</button>
+  <button class="mi" id="menuQs"><svg class="ico"><use href="#i-gear"/></svg>Quick settings</button>
+</div>
+<div class="sheet glass" id="qs" role="dialog" aria-label="Quick settings">
+  <h3>Quick settings <button class="tbtn ib" id="qsClose" aria-label="Close" style="height:30px;width:30px"><svg class="ico"><use href="#i-x"/></svg></button></h3>
+  <div class="lab">Graphics quality</div>
+  <div class="seg2" id="qQuality" data-k="quality"><i class="pill"></i><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button><button data-v="ultra">Ultra</button></div>
+  <select id="quality" aria-label="Graphics quality" class="hidden"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+  <div class="lab">Appearance</div>
+  <div class="seg2" id="qTheme"><i class="pill"></i><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <button class="tbtn hidden" id="themeBtn">Light</button>
+  <div class="lab">Scene</div>
+  <label class="sl">Lighting <span id="qLightV">100%</span><input type="range" id="qLight" min=".5" max="1.6" step=".05" value="1"></label>
+  <label class="sl">Camera sensitivity <span id="qSensV">100%</span><input type="range" id="qSens" min=".3" max="2.5" step=".05" value="1"></label>
+  <div class="row"><span>Library ambience</span><input type="checkbox" class="sw" id="qSound" aria-label="Library ambience sound"></div>
+  <label class="sl">Sound volume <span id="qVolV">60%</span><input type="range" id="qVol" min="0" max="1" step=".05" value=".6"></label>
+  <div class="lab">Screen &amp; interface</div>
+  <div class="row"><span>Full screen</span><input type="checkbox" class="sw" id="qFs" aria-label="Full screen"></div>
+  <p class="note hidden" id="qFsNote">This browser can’t go full screen. On iPhone, use Share → Add to Home Screen for a full-screen app.</p>
+  <div class="row"><span>Movement controls</span><input type="checkbox" class="sw" id="qCtl" checked aria-label="Show movement controls"></div>
+  <div class="row"><span>Joystick</span><input type="checkbox" class="sw" id="qJoy" checked aria-label="Show joystick"></div>
+  <div class="row"><span>Map</span><input type="checkbox" class="sw" id="qMap" checked aria-label="Show map"></div>
+  <div class="row"><span>Immersive mode</span><input type="checkbox" class="sw" id="qImm" aria-label="Immersive mode"></div>
+  <button class="tbtn" id="qResetUi" style="margin-top:6px;width:100%;justify-content:center;height:40px">Reset interface layout</button>
+  <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run · <kbd>F</kbd> walk/fly · <kbd>Space</kbd>/<kbd>C</kbd> up/down · drag to look · wheel to zoom · <kbd>H</kbd> home · <kbd>I</kbd> immersive</div>
+</div>
 
 <style>
-#v-library{overflow:hidden;background:#0b0806}
+#v-library{overflow:hidden;background:#0b0806;overscroll-behavior:none;touch-action:none}
 #gl{position:absolute;inset:0}
 #loader{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#2a1d10,#0b0806 70%);color:#efe6d4;z-index:5;text-align:center;padding:20px}
 #loader h1{font-size:clamp(30px,6vw,52px);color:#e9cf93;letter-spacing:.06em}
@@ -79,70 +194,121 @@ canvas{touch-action:none}
 .bar{width:min(320px,70vw);height:3px;background:rgba(212,168,87,.15);border-radius:3px;overflow:hidden;margin:0 auto}
 .bar i{display:block;height:100%;width:0;background:#d4a857;transition:width .3s}
 #loadMsg{font-size:13px;color:#a8987e;margin-top:12px}
-.hud{position:absolute;color:#efe6d4;z-index:3;pointer-events:none}
-.hud.card{pointer-events:auto;background:rgba(15,11,7,.72);border:1px solid rgba(212,168,87,.22);border-radius:12px;backdrop-filter:blur(6px)}
-#roomCard{left:16px;bottom:16px;max-width:min(380px,calc(100vw - 32px));padding:14px 16px;transition:opacity .5s}
-#roomCard h2{font-size:22px;color:#e9cf93}
-#roomCard p{margin:4px 0 0;font:17px/1.35 var(--serif);color:#cdbfa6}
-#mini{right:14px;top:14px;padding:6px}
-#mini canvas{display:block;width:170px;height:170px;cursor:pointer}
-#mini .row{display:flex;justify-content:space-between;font-size:12px;color:#a8987e;padding:2px 4px 0}
-#help{right:14px;bottom:16px;padding:10px 14px;font-size:13px;line-height:1.7;max-width:280px}
-#help kbd{font:600 11px var(--sans);border:1px solid rgba(212,168,87,.35);border-radius:4px;padding:1px 5px;color:#e9cf93}
-#help summary{cursor:pointer;color:#e9cf93;font-weight:500;list-style:none}
-#rooms{left:14px;top:14px;padding:6px;display:flex;flex-direction:column;gap:2px;max-height:calc(100% - 180px);overflow:auto}
-#rooms button{pointer-events:auto;background:none;border:0;color:#cdbfa6;text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:center;min-height:34px}
+.hud{position:absolute;z-index:3;transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.hudTop{top:calc(var(--topH) + var(--sat) + 8px)}
+/* wing navigator (top-left) */
+#wing{left:max(12px,var(--sal));display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(340px,calc(100vw - 150px))}
+#roomsToggle{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 10px;border-radius:12px;font:500 13px var(--sans);max-width:100%}
+#roomsToggle i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--goldA);box-shadow:0 0 8px currentColor}
+#roomsToggle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomsToggle .ico{width:16px;height:16px;transition:transform .25s;opacity:.7}
+#roomsToggle[aria-expanded=true] .ico{transform:rotate(180deg)}
+#rooms{position:absolute;left:0;top:44px;z-index:2;width:max-content;max-width:min(300px,calc(100vw - 24px));touch-action:pan-y;display:flex;flex-direction:column;gap:1px;padding:6px;border-radius:14px;max-height:calc(100dvh - var(--topH) - 230px);min-height:120px;overflow:auto;transform-origin:top left;transform:translateY(-6px) scale(.97);opacity:0;pointer-events:none;transition:opacity .22s,transform .25s cubic-bezier(.2,.8,.2,1)}
+#rooms.open{opacity:1;transform:none;pointer-events:auto}
+#rooms button{background:none;border:0;color:#cdbfa6;text-align:left;padding:0 10px;border-radius:9px;font-size:13.5px;display:flex;gap:10px;align-items:center;min-height:40px;white-space:nowrap}
 #rooms button i{width:8px;height:8px;border-radius:50%;flex:none}
-#rooms button[aria-current=true]{background:rgba(212,168,87,.16);color:#f3dfae}
+#rooms button[aria-current=true]{background:rgba(212,168,87,.14);color:var(--goldT)}
 #rooms button:hover{color:#fff}
-#roomsToggle{display:none}
+#roomCard{padding:8px 12px;border-radius:12px;max-width:100%;pointer-events:none}
+#roomCard h2{display:none}
+#roomCard p{margin:0;font:15px/1.35 var(--serif);color:#d8cbb0}
+#roomCard.fade{opacity:0}
+/* map (top-right) */
+#mini{right:max(12px,var(--sar));padding:5px;border-radius:14px}
+#mini canvas{display:block;width:132px;height:132px;cursor:pointer;border-radius:10px}
+#mini .row{display:flex;justify-content:space-between;font-size:10.5px;color:#a8987e;padding:2px 4px 0;letter-spacing:.04em}
+#help{left:50%;transform:translateX(-50%);bottom:max(14px,var(--sab));padding:6px 14px;font-size:12px;color:var(--txt2);border-radius:999px;white-space:nowrap;pointer-events:none}
+#help.fade{opacity:0}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(240,220,180,.55);pointer-events:none}
 #tip{position:fixed;z-index:40;pointer-events:none;max-width:300px;background:rgba(18,13,8,.94);color:#efe6d4;border:1px solid rgba(212,168,87,.35);border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #tip b{display:block;font:600 15px var(--disp);color:#e9cf93}
 #tip .m{color:#b8a88a;font-size:12px;margin:2px 0 6px}
 #tip p{margin:0;font:15px/1.35 var(--serif);color:#ddd0b6}
-#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(240,220,180,.55)}
-.touch{position:absolute;z-index:4;display:none}
-#joy{left:max(16px,env(safe-area-inset-left));bottom:84px;width:128px;height:128px;border-radius:50%;background:rgba(15,11,7,.5);border:1px solid rgba(212,168,87,.35);touch-action:none;cursor:grab}
-#joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(212,168,87,.5);pointer-events:none}
-#joy b{position:absolute;left:0;right:0;top:-22px;text-align:center;font:500 11px var(--sans);color:#cdbfa6;pointer-events:none}
-#vbtns{right:max(16px,env(safe-area-inset-right));bottom:84px;display:flex;gap:8px;align-items:flex-end}
-#vbtns .col{display:flex;flex-direction:column;gap:6px}
-#vbtns .seg{display:flex;border-radius:14px;overflow:hidden;border:1px solid rgba(212,168,87,.38)}
-#vbtns .seg button{border:0;border-radius:0}
-#vbtns .row{display:flex;gap:6px}
-#vbtns button{min-width:54px;height:50px;border-radius:14px;background:rgba(15,11,7,.62);border:1px solid rgba(212,168,87,.38);color:#e9cf93;font:600 12px var(--sans);touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(4px)}
-#vbtns button span{font-size:17px;line-height:1}
-#vbtns button[aria-pressed=true]{background:#d4a857;color:#1a1208;border-color:#d4a857}
-#vbtns .fly-only{display:none}#vbtns.flying .fly-only{display:flex}
-.touch{display:block!important}#vbtns.touch{display:flex!important}
-#ctlHide{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:44px;z-index:4;background:rgba(15,11,7,.55);border:1px solid rgba(212,168,87,.3);color:#cdbfa6;border-radius:8px;font-size:12px;padding:4px 10px}
-#v-library.noctl .touch{display:none!important}
-@media(pointer:fine){#joy{width:110px;height:110px}#vbtns button{height:44px;min-width:50px}#roomCard{left:50%;transform:translateX(-50%);bottom:auto;top:14px;text-align:center;max-width:min(460px,calc(100vw - 420px))}#help{right:auto;left:50%;transform:translateX(-50%);bottom:14px;text-align:center;max-width:none;white-space:nowrap}#help summary{display:none}}
-@media(max-height:520px){#joy{width:100px;height:100px;bottom:50px}#joy i{width:40px;height:40px;margin:-20px}#vbtns{bottom:50px}#vbtns button{height:42px;min-width:46px}#ctlHide{bottom:12px}#roomCard,#help{display:none}#mini canvas{width:90px;height:90px}#rooms{display:none;top:58px;max-height:calc(100% - 70px)}#rooms.open{display:flex}#roomsToggle{display:inline-flex;position:absolute;left:14px;top:14px;z-index:4}}
-@media(max-width:720px) and (orientation:portrait){#joy,#vbtns{bottom:96px}#ctlHide{bottom:56px}}
-body.coarse #help,body.coarse #cross{display:none}
-@media(max-width:720px){#mini canvas{width:112px;height:112px}#rooms{display:none;top:auto;bottom:250px;max-height:50vh}#rooms.open{display:flex}#roomsToggle{display:inline-flex;position:absolute;left:14px;top:14px;z-index:4}#roomCard{bottom:auto;top:62px;left:14px;padding:10px 12px}#roomCard h2{font-size:17px}#roomCard p{font-size:15px}#help{display:none}}
+/* joystick */
+#joy{position:absolute;z-index:4;left:calc(max(14px,var(--sal)) + 4px);bottom:calc(max(14px,var(--sab)) + 4px);width:var(--joyS);height:var(--joyS);--joyS:clamp(128px,34vmin,168px);touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1)}
+#joy::before{content:"";position:absolute;inset:-22px;border-radius:50%}/* larger invisible touch area */
+#joy .base{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(212,168,87,.07),rgba(16,12,8,.55) 62%);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 10px rgba(255,235,190,.03)}
+#joy .ar{position:absolute;width:0;height:0;border:6px solid transparent;opacity:.55;transition:opacity .15s}
+#joy .ar.n{left:50%;top:9px;margin-left:-6px;border-bottom:7px solid var(--goldA);border-top:0}
+#joy .ar.s{left:50%;bottom:9px;margin-left:-6px;border-top:7px solid var(--goldA);border-bottom:0}
+#joy .ar.w{top:50%;left:9px;margin-top:-6px;border-right:7px solid var(--goldA);border-left:0}
+#joy .ar.e{top:50%;right:9px;margin-top:-6px;border-left:7px solid var(--goldA);border-right:0}
+#joy .ar.on{opacity:1}
+#joy .knob{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%;background:radial-gradient(circle at 38% 32%,#f0d28e,#c4913d 60%,#8f6424);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.25);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+#joy.active .knob{transition:none}
+#joy b{position:absolute;left:0;right:0;top:-20px;text-align:center;font:600 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#cdbfa6;pointer-events:none;text-shadow:0 1px 4px #000}
+#joy.active .base{border-color:rgba(212,168,87,.6)}
+/* unified control panel */
+#ctl{position:absolute;z-index:4;right:calc(max(14px,var(--sar)) + 4px);bottom:calc(max(14px,var(--sab)) + 4px);width:var(--ctlW);--ctlW:220px;--b:44px;border-radius:18px;padding:6px 8px 8px;user-select:none;-webkit-user-select:none;touch-action:none;transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1),width .3s}
+#ctl .hd{display:flex;align-items:center;gap:4px;height:30px;margin:0 -2px 4px}
+#ctl .grip{width:28px;height:30px;display:grid;place-items:center;color:var(--txt2);cursor:grab;border:0;background:none;border-radius:8px;touch-action:none}
+#ctl .grip:active{cursor:grabbing}
+#ctl .ttl{flex:1;font:600 10.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--txt2)}
+#ctl .hb{width:32px;height:30px;border:0;background:none;color:var(--txt2);border-radius:8px;display:grid;place-items:center}
+#ctl .hb:hover,#ctl .grip:hover{color:var(--goldT);background:rgba(212,168,87,.1)}
+#ctl .hb .ico{width:18px;height:18px;transition:transform .3s}
+#ctl.collapsed .hb.col .ico{transform:rotate(180deg)}
+#ctl .body{display:grid;gap:6px;overflow:hidden;max-height:400px;transition:max-height .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#ctl.collapsed{width:auto}
+#ctl.collapsed .body{max-height:0;opacity:0}
+#ctl.collapsed .hd{margin-bottom:0}
+#ctl .gl{font:600 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:rgba(188,174,146,.75);margin:2px 2px -2px}
+#ctl .seg2 button{height:calc(var(--b) - 6px)}
+#ctl .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#ctl .cb{height:var(--b);border-radius:12px;border:1px solid rgba(212,168,87,.2);background:rgba(0,0,0,.25);color:#e6d3a6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:600 9.5px var(--sans);letter-spacing:.03em;touch-action:none;transition:background .2s,border-color .2s,color .2s,transform .12s,opacity .25s}
+#ctl .cb .ico{width:19px;height:19px}
+#ctl .cb:hover{border-color:rgba(212,168,87,.5)}
+#ctl .cb:active,#ctl .cb.held{transform:scale(.94);background:rgba(212,168,87,.22)}
+#ctl .cb[aria-pressed=true]{background:linear-gradient(#e2bc6e,#c99a45);color:#1a1208;border-color:#d4a857}
+#ctl .cb:disabled{opacity:.32;pointer-events:none}
+#ctl.flying .cb.vf{border-color:rgba(212,168,87,.45)}
+#showCtl{position:absolute;z-index:4;right:calc(max(14px,var(--sar)) + 4px);bottom:calc(max(14px,var(--sab)) + 4px);height:44px;padding:0 14px;border-radius:22px;display:flex;align-items:center;gap:8px;font:500 13px var(--sans);opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .3s}
+#v-library.noctl #showCtl{opacity:1;pointer-events:auto;transform:none}
+#v-library.noctl #ctl,#v-library.noctl #joy,#v-library.nojoy #joy{opacity:0;pointer-events:none;transform:translateY(16px) scale(.96)}
+#v-library.nomap #mini{opacity:0;pointer-events:none;transform:translateY(-8px)}
+#v-library.bookfocus #ctl,#v-library.bookfocus #joy{opacity:0;pointer-events:none}
+/* immersive mode */
+body.immersive .top{transform:translateY(-100%);opacity:0;pointer-events:none}
+body.immersive #wing,body.immersive #mini,body.immersive #help,body.immersive #showCtl{opacity:0;pointer-events:none}
+body.immersive #ctl .gl,body.immersive #ctl .hd,body.immersive #ctl .rv{display:none}
+body.immersive #ctl{width:auto;padding:6px}
+body.immersive #ctl .row.rm{grid-template-columns:repeat(3,var(--b))}
+body.immersive.peek .top,body.immersive.peek #wing,body.immersive.peek #mini{transform:none;opacity:1;pointer-events:auto}
+#immExit{position:absolute;z-index:6;top:calc(max(12px,var(--sat)) + 2px);left:50%;transform:translate(-50%,-12px);height:36px;padding:0 14px;border-radius:18px;display:flex;align-items:center;gap:8px;font:500 12.5px var(--sans);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-events:auto;top:calc(var(--topH) + var(--sat) + 10px)}
+/* sizes */
+@media(pointer:fine){#ctl{--b:40px;--ctlW:208px}#joy{--joyS:120px}}
+@media(pointer:coarse){#cross,#help{display:none}}
+@media(max-width:600px) and (orientation:portrait){#ctl{--ctlW:min(206px,calc(100vw - var(--joyS) - 48px));--b:44px}#mini canvas{width:92px;height:92px}#joy{--joyS:clamp(124px,36vw,150px)}#wing{max-width:calc(100vw - 140px)}}
+@media(max-height:500px){#ctl{--b:40px;--ctlW:196px;padding:4px 6px 6px}#ctl .gl{display:none}#ctl .hd{height:26px;margin-bottom:2px}#joy{--joyS:clamp(112px,38vh,140px)}#mini canvas{width:84px;height:84px}#mini .row{display:none}#rooms{max-height:calc(100dvh - var(--topH) - 70px)}}
+@media(max-height:380px){#mini{display:none}}
 </style>
 <section class="view" id="v-library">
   <div id="gl"></div>
   <div id="loader"><div><h1>Infinite Library</h1><p>Every book opens a universe.</p><div class="bar"><i id="loadBar"></i></div><div id="loadMsg">Preparing the halls…</div></div></div>
   <div class="hud" id="cross"></div>
-  <div class="hud card" id="rooms" aria-label="Rooms"></div>
-  <button class="btn hud" id="roomsToggle" style="pointer-events:auto;background:rgba(15,11,7,.75);color:#e9cf93;border-color:rgba(212,168,87,.35)">Rooms</button>
-  <div class="hud card" id="roomCard"><h2 id="roomName">Grand Hall</h2><p id="roomBlurb"></p></div>
-  <div class="hud card" id="mini"><canvas id="miniCv" width="340" height="340" aria-label="Map: click a wing to travel there"></canvas><div class="row"><span id="fps">— fps</span><span>Map</span></div></div>
-  <details class="hud card" id="help" open><summary>Controls</summary>
-    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run<br>Drag to look · wheel to zoom<br><kbd>F</kbd> walk / fly · <kbd>Space</kbd>/<kbd>E</kbd> up · <kbd>C</kbd>/<kbd>Q</kbd> down<br>Click books, doors, shelves and the iron gate</div>
-  </details>
-  <div class="touch" id="joy" aria-label="Move: drag in any direction"><b>Walk</b><i></i></div>
-  <div class="touch" id="vbtns">
-    <div class="col fly-only"><button id="upB" aria-label="Fly up"><span>▲</span>Up</button><button id="dnB" aria-label="Fly down"><span>▼</span>Down</button></div>
-    <div class="col">
-      <div class="seg" role="group" aria-label="Movement mode"><button id="walkB" aria-pressed="true"><span>🚶</span>Walk</button><button id="flyB" aria-pressed="false"><span>✈</span>Fly</button></div>
-      <div class="row"><button id="runB" aria-pressed="false" aria-label="Run"><span>»</span>Run</button><button id="zB" aria-label="Zoom"><span>⌕</span>Zoom</button></div>
+  <div class="hud hudTop" id="wing">
+    <button class="glass" id="roomsToggle" aria-expanded="false" aria-controls="rooms"><i id="roomDot"></i><span id="roomName">Grand Hall</span><svg class="ico"><use href="#i-chev"/></svg></button>
+    <div class="glass" id="rooms" aria-label="Travel to a wing"></div>
+    <div class="glass" id="roomCard"><h2>Grand Hall</h2><p id="roomBlurb"></p></div>
+  </div>
+  <div class="hud hudTop glass" id="mini"><canvas id="miniCv" width="340" height="340" aria-label="Map: click a wing to travel there"></canvas><div class="row"><span id="fps">— fps</span><span>MAP</span></div></div>
+  <div class="hud glass" id="help">Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · click a book to open it · <kbd>?</kbd> settings</div>
+  <div id="joy" role="application" aria-label="Movement joystick: drag in any direction"><div class="base"></div><i class="ar n"></i><i class="ar s"></i><i class="ar w"></i><i class="ar e"></i><div class="knob"></div><b id="joyLab">Walk</b></div>
+  <div id="ctl" class="glass" role="toolbar" aria-label="Movement controls">
+    <div class="hd"><button class="grip" id="ctlGrip" aria-label="Move this panel (double-click to reset)" title="Drag to move · double-click to reset"><svg class="ico fill"><use href="#i-grip"/></svg></button><span class="ttl">Controls</span>
+      <button class="hb col" id="ctlCol" aria-label="Collapse controls" aria-expanded="true" title="Collapse"><svg class="ico"><use href="#i-chev"/></svg></button>
+      <button class="hb" id="ctlHide" aria-label="Hide controls" title="Hide controls"><svg class="ico"><use href="#i-eyeoff"/></svg></button></div>
+    <div class="body">
+      <div class="gl">Movement</div>
+      <div class="seg2" id="modeSeg" role="group" aria-label="Movement mode"><i class="pill"></i><button id="walkB" data-v="walk" aria-pressed="true"><svg class="ico"><use href="#i-walk"/></svg>Walk</button><button id="flyB" data-v="fly" aria-pressed="false"><svg class="ico"><use href="#i-fly"/></svg>Fly</button></div>
+      <div class="row rm"><button class="cb" id="runB" aria-pressed="false" title="Run (Shift)"><svg class="ico"><use href="#i-run"/></svg>Run</button><button class="cb vf" id="upB" title="Fly up (Space)" aria-label="Fly up"><svg class="ico"><use href="#i-up"/></svg>Up</button><button class="cb vf" id="dnB" title="Fly down (C)" aria-label="Fly down"><svg class="ico"><use href="#i-down"/></svg>Down</button><span class="rv"></span></div>
+      <div class="gl rv">View</div>
+      <div class="row rv"><button class="cb" id="zinB" title="Zoom in" aria-label="Zoom in"><svg class="ico"><use href="#i-zin"/></svg>In</button><button class="cb" id="zoutB" title="Zoom out" aria-label="Zoom out"><svg class="ico"><use href="#i-zout"/></svg>Out</button><button class="cb" id="resetB" title="Reset camera: level the view and zoom" aria-label="Reset camera"><svg class="ico"><use href="#i-reset"/></svg>Reset</button><button class="cb" id="homeB" title="Return to the start of the Grand Hall (H)" aria-label="Return to default position"><svg class="ico"><use href="#i-home"/></svg>Home</button></div>
     </div>
   </div>
-  <button id="ctlHide" aria-pressed="false">Hide controls</button>
+  <button class="glass" id="showCtl" aria-label="Show controls"><svg class="ico"><use href="#i-eye"/></svg>Show controls</button>
+  <button class="glass" id="immExit"><svg class="ico"><use href="#i-x"/></svg>Exit immersive mode</button>
 </section>
 
 <style>
@@ -323,7 +489,7 @@ body.coarse #help,body.coarse #cross{display:none}
 </div>
 
 <style>
-#chat{position:fixed;top:58px;right:0;bottom:0;width:min(430px,100%);z-index:70;background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--shadow);display:grid;grid-template-rows:auto auto 1fr auto}
+#chat{position:fixed;top:calc(var(--topH) + var(--sat));right:0;bottom:0;width:min(430px,100%);z-index:70;background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--shadow);display:grid;grid-template-rows:auto auto 1fr auto}
 .ch{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .ch h3{font-size:18px;flex:1}
 .mode{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}

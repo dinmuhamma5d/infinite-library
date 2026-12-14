@@ -77,6 +77,7 @@ const progressOf = id => Store.get('p_' + id);
 const isSaved = id => !!Store.get('s_' + id);
 function recent() { return Store.all('h_').sort((a, b) => b.at - a.at); }
 
+let UI = null;
 // ---------- views & routing ----------
 const VIEWS = ['library', 'catalog', 'universe', 'mine'];
 let view = null, worldReady = false, worldStarted = false;
@@ -91,6 +92,7 @@ function show(v, push) {
   if (v === 'catalog') renderCatalog();
   if (v === 'mine') renderMine();
   $('#tip').classList.add('hidden');
+  UI && UI.viewChanged(v);
 }
 $$('#nav button[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
 addEventListener('hashchange', () => show(location.hash.slice(1), false));
@@ -98,7 +100,7 @@ addEventListener('hashchange', () => show(location.hash.slice(1), false));
 // ---------- theme & quality ----------
 const rootEl = document.documentElement;
 function curTheme() { return rootEl.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
-function applyTheme(t) { rootEl.dataset.theme = t; $('#themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; }
+function applyTheme(t) { rootEl.dataset.theme = t; $('#themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; UI && UI.themeChanged(); }
 $('#themeBtn').onclick = () => { const t = curTheme() === 'dark' ? 'light' : 'dark'; applyTheme(t); savePrefs({ theme: t }); };
 let quality = coarse ? (Math.min(screen.width, screen.height) >= 700 ? 'medium' : 'low') : 'high';
 $('#quality').value = quality;
@@ -109,8 +111,8 @@ function applyPrefs() {
   const p = Store.get('prefs'); if (!p || prefsApplied) return; prefsApplied = true;
   if (p.theme) applyTheme(p.theme);
   if (p.quality && p.quality !== quality) { quality = p.quality; $('#quality').value = quality; if (worldReady) World.setQuality(quality); }
+  UI && UI.segs();
   if (p.rsize) rsize = p.rsize;
-  if (p.ctlHidden) { $('#v-library').classList.add('noctl'); $('#ctlHide').textContent = 'Show controls'; }
 }
 applyTheme(curTheme());
 
@@ -126,10 +128,10 @@ function startWorld() {
         quality,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
         openBook: id => openReader(id, { origin: '3d' }), toast,
-        fly: on => { $('#vbtns').classList.toggle('flying', on); $('#flyB').setAttribute('aria-pressed', on); $('#walkB').setAttribute('aria-pressed', !on); $('#joy b').textContent = on ? 'Fly' : 'Walk'; }, fps: f => { $('#fps').textContent = f + ' fps'; },
+        fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
-      worldReady = true; bar.style.width = '100%'; msg.textContent = 'Welcome.';
+      worldReady = true; bar.style.width = '100%'; msg.textContent = 'Welcome.'; UI.worldReady();
       setTimeout(() => $('#loader').classList.add('hidden'), 350);
       World.setPersonal(Store.all('s_').sort((a, b) => b.at - a.at).map(s => s.bookId));
       if (view !== 'library') World.pause();
@@ -139,13 +141,12 @@ function startWorld() {
 }
 const roomBtns = $('#rooms');
 roomBtns.innerHTML = ROOMS.map(r => `<button data-r="${r.id}"><i style="background:${r.color}"></i>${esc(r.name)}</button>`).join('');
-roomBtns.onclick = e => { const b = e.target.closest('button'); if (!b || !worldReady) return; World.travelTo(b.dataset.r); roomBtns.classList.remove('open'); };
-$('#roomsToggle').onclick = () => roomBtns.classList.toggle('open');
+roomBtns.onclick = e => { const b = e.target.closest('button'); if (!b || !worldReady) return; World.travelTo(b.dataset.r); roomBtns.classList.remove('open'); $('#roomsToggle').setAttribute('aria-expanded', false); };
 let cardT;
 function setRoom(id) {
   const r = room(id); if (!r) return;
-  $('#roomName').textContent = r.name; $('#roomBlurb').textContent = r.blurb;
-  const c = $('#roomCard'); c.style.opacity = 1; clearTimeout(cardT); cardT = setTimeout(() => { if (coarse) c.style.opacity = .0; }, 5000);
+  $('#roomName').textContent = r.name; $('#roomBlurb').textContent = r.blurb; $('#roomDot').style.background = r.color; $('#roomDot').style.color = r.color;
+  const c = $('#roomCard'); c.classList.remove('fade'); clearTimeout(cardT); cardT = setTimeout(() => c.classList.add('fade'), 5500);
   $$('#rooms button').forEach(b => b.setAttribute('aria-current', b.dataset.r === id));
 }
 setRoom('hall');
@@ -184,22 +185,193 @@ mini.onclick = e => {
   const d = Math.hypot(x, z) / 2.6; if (d < World.layout.HR) return World.travelTo('hall');
   let a = Math.atan2(x, z); if (a < 0) a += Math.PI * 2; const i = Math.round(a / (Math.PI * 2 / 9)) % 9; World.travelTo(World.WINGS[i].id);
 };
-// touch controls
-{
-  const joy = $('#joy'), knob = joy.querySelector('i'); let id = null;
-  const mv = e => { const r = joy.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; World.setMove(x, -y); };
-  joy.addEventListener('pointerdown', e => { id = e.pointerId; joy.setPointerCapture(id); mv(e); });
-  joy.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
-  const end = e => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; World.setMove(0, 0); };
-  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
-  const hold = (b, v) => { b.addEventListener('pointerdown', e => { e.preventDefault(); World.setVert(v); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => World.setVert(0))); };
-  hold($('#upB'), 1); hold($('#dnB'), -1);
-  $('#walkB').onclick = () => worldReady && World.setFly(false);
-  $('#flyB').onclick = () => worldReady && World.setFly(true);
-  let run = false; $('#runB').onclick = () => { run = !run; $('#runB').setAttribute('aria-pressed', run); worldReady && World.setRun(run); };
-  $('#ctlHide').onclick = () => { const h = !$('#v-library').classList.contains('noctl'); $('#v-library').classList.toggle('noctl', h); $('#ctlHide').textContent = h ? 'Show controls' : 'Hide controls'; savePrefs({ ctlHidden: h }); };
-  let z = false; $('#zB').onclick = () => { z = !z; World.zoom(z ? -28 : 28); };
-}
+// ---------- immersive UI: control panel, joystick, quick settings, menu, immersive mode ----------
+UI = (() => {
+  const LS = 'il_ui', lib = $('#v-library'), body = document.body;
+  const D = { ctlHidden: false, collapsed: false, pos: null, joy: true, map: true, immersive: false, sens: 1, light: 1, vol: .6, sound: false, fly: false, run: false };
+  let u = { ...D }; try { u = { ...D, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch (_) {}
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(u)); } catch (_) {} };
+  const set = (k, v) => { u[k] = v; save(); };
+
+  // segmented controls with a sliding pill
+  function seg(el, cur) {
+    el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cur));
+    const on = el.querySelector('[aria-pressed=true]'), pill = el.querySelector('.pill');
+    if (on && pill) { pill.style.left = on.offsetLeft + 'px'; pill.style.width = on.offsetWidth + 'px'; }
+  }
+  const segs = () => { seg($('#modeSeg'), u.fly ? 'fly' : 'walk'); seg($('#qQuality'), quality); seg($('#qTheme'), curTheme()); };
+
+  // ---- sheets (menu, quick settings) ----
+  const scrim = $('#scrim');
+  function sheet(id, open) {
+    const el = $(id), was = el.classList.contains('open'); open = open == null ? !was : open;
+    ['#menu', '#qs'].forEach(x => { if (x !== id) $(x).classList.remove('open'); });
+    el.classList.toggle('open', open); scrim.classList.toggle('open', open);
+    $('#qsBtn').setAttribute('aria-expanded', id === '#qs' && open); $('#menuBtn').setAttribute('aria-expanded', id === '#menu' && open);
+    if (open && id === '#qs') requestAnimationFrame(segs);
+  }
+  const closeSheets = () => { $('#menu').classList.remove('open'); $('#qs').classList.remove('open'); scrim.classList.remove('open'); };
+  scrim.onclick = closeSheets;
+  $('#qsBtn').onclick = () => sheet('#qs'); $('#qsClose').onclick = closeSheets;
+  $('#menuBtn').onclick = () => sheet('#menu');
+  $('#menuQs').onclick = () => sheet('#qs', true);
+  $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; closeSheets(); if (b.dataset.go === 'chat') $('#navChat').click(); else show(b.dataset.go); });
+  $('#menuAuth').onclick = () => { closeSheets(); $('#authBtn').click(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+
+  // ---- quick settings ----
+  $('#qQuality').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#quality').value = b.dataset.v; $('#quality').dispatchEvent(new Event('change')); seg($('#qQuality'), b.dataset.v); };
+  $('#qTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; applyTheme(b.dataset.v); savePrefs({ theme: b.dataset.v }); seg($('#qTheme'), b.dataset.v); };
+  const pct = v => Math.round(v * 100) + '%';
+  const slider = (id, k, fn) => { const el = $(id); el.value = u[k]; $(id + 'V').textContent = pct(u[k]); el.oninput = () => { const v = +el.value; $(id + 'V').textContent = pct(v); set(k, v); fn(v); }; };
+  slider('#qLight', 'light', v => worldReady && World.setLight(v));
+  slider('#qSens', 'sens', v => worldReady && World.setSensitivity(v));
+  slider('#qVol', 'vol', v => window.RoomAudio && RoomAudio.setVolume(v));
+  $('#qSound').checked = u.sound;
+  $('#qSound').onchange = e => { set('sound', e.target.checked); ambience(); };
+  // full screen
+  const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  async function fullscreen(on) {
+    try { if (on && !isFs()) await (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.documentElement.webkitRequestFullscreen()); else if (!on && isFs()) await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); }
+    catch (_) { toast('Full screen was blocked by the browser.'); }
+  }
+  const fsSync = () => { $('#qFs').checked = isFs(); $('#fsBtn use').setAttribute('href', isFs() ? '#i-unfull' : '#i-full'); $('#fsBtn').setAttribute('aria-pressed', isFs()); setTimeout(() => worldReady && World.resize(), 120); };
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+  if (!fsOK) { $('#qFs').disabled = true; $('#qFsNote').classList.remove('hidden'); $('#fsBtn').classList.add('hidden'); }
+  $('#qFs').onchange = e => fullscreen(e.target.checked);
+  $('#fsBtn').onclick = () => fullscreen(!isFs());
+  // interface visibility
+  const vis = () => {
+    lib.classList.toggle('noctl', u.ctlHidden); lib.classList.toggle('nojoy', !u.joy); lib.classList.toggle('nomap', !u.map);
+    $('#qCtl').checked = !u.ctlHidden; $('#qJoy').checked = u.joy; $('#qMap').checked = u.map; $('#qImm').checked = u.immersive;
+    $('#ctl').classList.toggle('collapsed', u.collapsed); $('#ctlCol').setAttribute('aria-expanded', !u.collapsed); $('#ctlCol').setAttribute('aria-label', u.collapsed ? 'Expand controls' : 'Collapse controls');
+  };
+  $('#qCtl').onchange = e => { set('ctlHidden', !e.target.checked); vis(); };
+  $('#qJoy').onchange = e => { set('joy', e.target.checked); vis(); };
+  $('#qMap').onchange = e => { set('map', e.target.checked); vis(); };
+  $('#qImm').onchange = e => immersive(e.target.checked);
+  $('#qResetUi').onclick = () => { Object.assign(u, { ctlHidden: false, collapsed: false, pos: null, joy: true, map: true }); save(); placePanel(); vis(); immersive(false); toast('Interface layout reset'); };
+
+  // ---- the control panel ----
+  const ctl = $('#ctl');
+  $('#ctlCol').onclick = () => { set('collapsed', !u.collapsed); vis(); requestAnimationFrame(() => { placePanel(); segs(); }); };
+  $('#ctlHide').onclick = () => { set('ctlHidden', true); vis(); toast('Controls hidden · tap “Show controls” to bring them back'); };
+  $('#showCtl').onclick = () => { set('ctlHidden', false); vis(); requestAnimationFrame(segs); };
+  function placePanel() {
+    if (!u.pos) { ctl.style.left = ctl.style.top = ''; ctl.style.right = ctl.style.bottom = ''; return; }
+    const r = lib.getBoundingClientRect(), w = ctl.offsetWidth, h = ctl.offsetHeight, top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topH')) || 48;
+    const x = Math.min(Math.max(8, u.pos.x * r.width), r.width - w - 8), y = Math.min(Math.max(top + 8, u.pos.y * r.height), r.height - h - 8);
+    Object.assign(ctl.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+  }
+  { // drag the panel by its grip
+    const g = $('#ctlGrip'); let d = null;
+    g.addEventListener('pointerdown', e => { e.preventDefault(); const r = ctl.getBoundingClientRect(); d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false }; g.setPointerCapture(e.pointerId); });
+    g.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; d.moved = true; const r = lib.getBoundingClientRect(); u.pos = { x: (e.clientX - d.dx) / r.width, y: (e.clientY - d.dy) / r.height }; placePanel(); });
+    const end = e => { if (!d || e.pointerId !== d.id) return; if (d.moved) save(); d = null; };
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    g.addEventListener('dblclick', () => { set('pos', null); placePanel(); });
+  }
+  addEventListener('resize', () => { placePanel(); segs(); });
+  // movement mode
+  $('#modeSeg').onclick = e => { const b = e.target.closest('button'); if (b && worldReady) World.setFly(b.dataset.v === 'fly'); };
+  const runSync = () => { $('#runB').setAttribute('aria-pressed', u.run); worldReady && World.setRun(u.run); };
+  $('#runB').onclick = () => { set('run', !u.run); runSync(); };
+  const hold = (b, fn, stop) => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('held'); try { b.setPointerCapture(e.pointerId); } catch (_) {} fn(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { b.classList.remove('held'); stop && stop(); }));
+  };
+  hold($('#upB'), () => worldReady && World.setVert(1), () => worldReady && World.setVert(0));
+  hold($('#dnB'), () => worldReady && World.setVert(-1), () => worldReady && World.setVert(0));
+  { // zoom: tap for one step, hold to keep zooming
+    let zt = null; const zoom = d => { if (!worldReady) return; World.zoom(d); clearInterval(zt); zt = setInterval(() => World.zoom(d * .35), 90); };
+    hold($('#zinB'), () => zoom(-6), () => clearInterval(zt)); hold($('#zoutB'), () => zoom(6), () => clearInterval(zt));
+  }
+  $('#resetB').onclick = () => { if (worldReady) { World.resetView(); toast('Camera reset'); } };
+  $('#homeB').onclick = () => { if (worldReady) { World.goHome(); toast('Returning to the Grand Hall entrance'); } };
+  function onFly(on) {
+    u.fly = on; save(); ctl.classList.toggle('flying', on); seg($('#modeSeg'), on ? 'fly' : 'walk');
+    $('#upB').disabled = $('#dnB').disabled = false; $('#joyLab').textContent = on ? 'Fly' : 'Walk';
+  }
+
+  // ---- joystick: smooth, diagonal, dead zone and response curve ----
+  {
+    const joy = $('#joy'), knob = joy.querySelector('.knob'), ar = { n: joy.querySelector('.n'), s: joy.querySelector('.s'), w: joy.querySelector('.w'), e: joy.querySelector('.e') };
+    let id = null, tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+    const tick = () => {
+      cx += (tx - cx) * .35; cy += (ty - cy) * .35; // smoothing
+      if (Math.abs(cx) < .002 && Math.abs(cy) < .002 && id === null) { cx = cy = 0; raf = 0; worldReady && World.setMove(0, 0); return; }
+      worldReady && World.setMove(cx, cy); raf = requestAnimationFrame(tick);
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    const mv = e => {
+      const r = joy.getBoundingClientRect(), R = r.width / 2;
+      let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; let m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; m = 1; }
+      knob.style.transform = `translate(${x * R * .62}px,${y * R * .62}px)`;
+      const dz = .12, k = m < dz ? 0 : Math.pow((m - dz) / (1 - dz), 1.35) / (m || 1); // dead zone + gentle curve
+      tx = x * k; ty = -y * k;
+      ar.n.classList.toggle('on', ty > .3); ar.s.classList.toggle('on', ty < -.3); ar.e.classList.toggle('on', tx > .3); ar.w.classList.toggle('on', tx < -.3);
+      kick();
+    };
+    joy.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (id !== null) return; id = e.pointerId; joy.setPointerCapture(id); joy.classList.add('active'); mv(e); });
+    joy.addEventListener('pointermove', e => { if (e.pointerId === id) { e.preventDefault(); mv(e); } });
+    const end = e => { if (e.pointerId !== id) return; id = null; tx = ty = 0; knob.style.transform = ''; joy.classList.remove('active'); Object.values(ar).forEach(a => a.classList.remove('on')); kick(); };
+    joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); joy.addEventListener('lostpointercapture', end);
+    joy.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // no page scroll or zoom while steering
+  }
+  // keep controls from leaking taps into the 3D scene behind them
+  ['pointerdown', 'wheel'].forEach(t => [ctl, $('#showCtl'), $('#wing'), $('#mini')].forEach(el => el.addEventListener(t, e => e.stopPropagation(), { passive: true })));
+
+  // ---- rooms dropdown ----
+  $('#roomsToggle').onclick = () => { const o = !$('#rooms').classList.contains('open'); $('#rooms').classList.toggle('open', o); $('#roomsToggle').setAttribute('aria-expanded', o); };
+  addEventListener('pointerdown', e => { if (!e.target.closest('#wing')) { $('#rooms').classList.remove('open'); $('#roomsToggle').setAttribute('aria-expanded', false); } }, true);
+
+  // ---- immersive mode ----
+  let peekT = null;
+  function immersive(on) {
+    set('immersive', on); body.classList.toggle('immersive', on && view === 'library'); body.classList.remove('peek'); $('#qImm').checked = on;
+    $('#immBtn').setAttribute('aria-pressed', on); if (on) { closeSheets(); toast('Immersive mode · tap the screen to show the interface'); }
+    requestAnimationFrame(() => { placePanel(); segs(); });
+  }
+  function peek() { if (!body.classList.contains('immersive')) return; body.classList.add('peek'); clearTimeout(peekT); peekT = setTimeout(() => body.classList.remove('peek'), 3500); }
+  $('#immBtn').onclick = () => immersive(!u.immersive);
+  $('#immExit').onclick = () => immersive(false);
+  lib.addEventListener('pointerdown', e => { if (!e.target.closest('#ctl,#joy')) peek(); });
+  lib.addEventListener('mousemove', e => { if (e.clientY < 70) peek(); });
+  addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input,textarea,select')) return; if (view !== 'library' || !$('#reader').classList.contains('hidden')) return;
+    if (e.code === 'KeyI') immersive(!u.immersive);
+    else if (e.code === 'KeyH' && worldReady) World.goHome();
+    else if (e.key === '?') sheet('#qs');
+  });
+
+  // ---- library ambience (quiet hall: distant wind and a crackling fire) ----
+  let soundOn = false;
+  async function ambience() {
+    if (!window.RoomAudio) return;
+    const want = u.sound && view === 'library' && $('#reader').classList.contains('hidden') && !(window.RoomBook && RoomBook.state.open);
+    if (want && !soundOn) {
+      soundOn = true; const ok = await RoomAudio.start();
+      if (!ok) { soundOn = false; toast('Sound is not supported in this browser.'); set('sound', false); $('#qSound').checked = false; return; }
+      RoomAudio.setMix({}); RoomAudio.setAuto({ fire: .35, wind: .14 }); RoomAudio.setVolume(u.vol); RoomAudio.setMuted(false);
+    } else if (!want && soundOn) { soundOn = false; if (!(window.RoomBook && RoomBook.state.open)) RoomAudio.setMuted(true); }
+  }
+
+  // ---- contextual: hide movement controls while a book is opening; keep state in sync ----
+  setInterval(() => { if (u.sound || soundOn) ambience(); if (!worldReady || view !== 'library') return; const st = World.state(); lib.classList.toggle('bookfocus', st.openBook); }, 300);
+  setTimeout(() => $('#help').classList.add('fade'), 12000);
+
+  // first paint
+  vis(); placePanel(); runSync(); if (u.immersive) immersive(true);
+  requestAnimationFrame(segs); document.fonts && document.fonts.ready.then(segs);
+  return {
+    onFly, segs, ambience, closeSheets,
+    worldReady() { World.setLight(u.light); World.setSensitivity(u.sens); World.setRun(u.run); if (u.fly) World.setFly(true); onFly(World.fly); },
+    viewChanged(v) { body.dataset.view = v; body.classList.toggle('immersive', u.immersive && v === 'library'); $$('#menu [data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === v)); ambience(); requestAnimationFrame(segs); },
+    themeChanged() { seg($('#qTheme'), curTheme()); }
+  };
+})();
 
 // ---------- catalog ----------
 let activeRoom = '', authorF = '';
@@ -354,6 +526,7 @@ function afterReaderClose() {
   if (worldReady) World.closeBook();
   if (o === '3d' || view === 'library') { if (view !== 'library') show('library'); else if (worldReady) World.resume(); }
   else if (view === 'catalog') renderCatalog(); else if (view === 'mine') renderMine();
+  setTimeout(() => UI && UI.ambience(), 400);
 }
 function renderToc() {
   if (!R || !R.data) return;
@@ -647,6 +820,7 @@ Store.on(() => {
   const a = $('#acct');
   a.innerHTML = Store.mode === 'db' ? `<b>${esc(Store.name || 'Your account')}</b> · library saved` : Store.mode === 'pending' ? 'Connecting…' : Store.mode === 'offline' ? 'Offline · not saving' : 'Guest · sign in to save';
   $('#authBtn').textContent = Store.user ? 'Sign out' : 'Sign in'; setMode();
+  $('#menuWho').innerHTML = a.innerHTML; $('#menuAuth').textContent = $('#authBtn').textContent;
   if (worldReady) World.setPersonal(Store.all('s_').sort((x, y) => y.at - x.at).map(s => s.bookId));
   if (view === 'mine') renderMine();
   if (view === 'catalog' && !document.activeElement.matches('input,select')) renderCatalog();
