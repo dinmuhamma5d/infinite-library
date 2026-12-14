@@ -487,7 +487,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .page{grid-column:2;grid-row:2;overflow:auto;position:relative}
 .text{max-width:680px;margin:0 auto;padding:36px 22px 120px;font:var(--rsize,20px)/1.62 var(--serif)}
 .text h2{font:600 26px/1.2 var(--disp);margin:10px 0 28px;text-align:center;color:var(--gold)}
-.text p{margin:0 0 1em;text-indent:1.4em;hyphens:auto}
+.text p{margin:0 0 1em;text-indent:1.1em;hyphens:auto}
 .text p.hit{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:4px}
 .text .end{margin-top:40px;padding:16px;border:1px solid var(--line);border-radius:12px;font:16px var(--sans);text-indent:0}
 .rf{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:13px}
@@ -565,23 +565,32 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrLayer.flat{perspective:2200px}
 .rr-book{position:absolute;left:0;top:0;width:1040px;height:720px;transform-origin:0 0;transform-style:preserve-3d;pointer-events:auto;cursor:grab;touch-action:none;--paper:#f4ecd8;--ink:#2a2118;user-select:text}
 #rrLayer.flat .rr-book{filter:drop-shadow(0 30px 40px rgba(0,0,0,.55))}
+#rrLayer.flat .rr-book{background:var(--binding);box-shadow:0 2px 0 #b99258,0 5px 0 var(--paper),0 6px 0 #a58451,0 9px 0 var(--paper),0 10px 0 #ac8e57,0 12px 0 7px var(--binding),0 11px 0 9px #d9af65,0 12px 0 13px var(--binding)}
+#rrLayer:not(.flat) #rrBook{box-shadow:0 2px #ae9264,0 5px var(--paper),0 6px #ad9166,0 9px var(--paper),0 10px #a88750,0 14px var(--binding),0 16px #d3aa61,0 19px var(--binding)}
+.rr-pg.L{border-radius:6px 22px 0 5px}
+.rr-pg.R{border-radius:22px 6px 5px 0}
+.rr-pg.S{border-radius:4px}
 .rr-book.single{width:520px}
-.rr-pg{position:absolute;top:0;width:520px;height:720px;overflow:hidden;color:var(--ink);background:var(--paper)}
+.rr-pg{position:absolute;top:0;width:520px;height:720px;overflow:hidden;color:var(--ink);background:var(--paper) var(--grain,none)}
 .rr-pg.L,.rr-pg.S{left:0}.rr-pg.R{left:520px}
 .rr-pg::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply}
 .rr-pg.L::before{background:linear-gradient(90deg,rgba(120,90,50,.10),rgba(0,0,0,0) 6%,rgba(0,0,0,0) 80%,rgba(90,60,30,.10) 90%,rgba(60,40,20,.32) 100%),radial-gradient(120% 90% at 40% 50%,rgba(0,0,0,0) 60%,rgba(80,60,30,.10))}
 .rr-pg.R::before{background:linear-gradient(270deg,rgba(120,90,50,.10),rgba(0,0,0,0) 6%,rgba(0,0,0,0) 80%,rgba(90,60,30,.10) 90%,rgba(60,40,20,.32) 100%),radial-gradient(120% 90% at 60% 50%,rgba(0,0,0,0) 60%,rgba(80,60,30,.10))}
 .rr-pg.S::before{background:linear-gradient(90deg,rgba(60,40,20,.22),rgba(0,0,0,0) 5%,rgba(0,0,0,0) 94%,rgba(120,90,50,.12)),radial-gradient(120% 90% at 50% 50%,rgba(0,0,0,0) 60%,rgba(80,60,30,.10))}
 .rr-pg.night::before{mix-blend-mode:normal}
-.rr-in,.rr-measure{font-family:var(--bfont);font-size:var(--bsize);line-height:var(--blh);text-align:justify;hyphens:auto;-webkit-hyphens:auto;font-kerning:normal;text-rendering:optimizeLegibility}
+.rr-in,.rr-measure{font-family:var(--bfont);font-size:var(--bsize);line-height:var(--blh);text-align:start;overflow-wrap:anywhere;font-optical-sizing:auto;hyphens:auto;-webkit-hyphens:auto;font-kerning:normal;text-rendering:optimizeLegibility}
 .rr-in{position:absolute;top:70px;bottom:64px;overflow:hidden}
 .rr-pg.L .rr-in{left:64px;right:48px}.rr-pg.R .rr-in{left:48px;right:64px}.rr-pg.S .rr-in{left:56px;right:56px}
 .rr-in p,.rr-measure p{margin:0;text-indent:1.4em;orphans:1;widows:1}
 .rr-in p.cont,.rr-measure p.cont{text-indent:0}
-.rr-in h2,.rr-measure h2{font:500 1.5em/1.2 var(--bfont);text-align:center;margin:1.6em 0 1.4em;letter-spacing:.02em}
+.rr-in h2,.rr-measure h2{font:500 1.42em/1.23 var(--bfont);color:var(--accent);text-align:center;margin:.8em 0 .85em;letter-spacing:.02em}
+.rr-in h2::after,.rr-measure h2::after{content:"◆";display:block;width:112px;margin:18px auto 0;font:14px/16px Georgia;background:linear-gradient(currentColor,currentColor) left center/40% 1px no-repeat,linear-gradient(currentColor,currentColor) right center/40% 1px no-repeat}
+.rr-in h2+p,.rr-measure h2+p{text-indent:0}
+.rr-head:not(:empty)::after{content:"";display:block;height:1px;margin:9px auto;background:linear-gradient(90deg,transparent,currentColor,transparent)}
+.rr-foot:not(:empty)::before,.rr-foot:not(:empty)::after{content:"";display:inline-block;width:26px;height:1px;margin:0 10px;vertical-align:middle;background:currentColor;opacity:.5}
 .rr-measure{position:fixed;left:-9999px;top:0;width:408px;height:586px;overflow:hidden;visibility:hidden}
-.rr-head{position:absolute;top:30px;left:0;right:0;text-align:center;font:italic 13px/1 var(--bfont);opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 70px}
-.rr-foot{position:absolute;bottom:26px;left:0;right:0;text-align:center;font:13px var(--bfont);opacity:.6}
+.rr-head{position:absolute;top:24px;left:0;right:0;text-align:center;font:italic 15px/1.4 var(--bfont);color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 70px}
+.rr-foot{position:absolute;bottom:26px;left:0;right:0;text-align:center;font:16px var(--bfont);color:var(--accent)}
 .rr-ribbon{position:absolute;top:-6px;right:18px;width:15px;height:160px;background:#9b2a22;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 2px 4px rgba(0,0,0,.3)}
 .rr-pg.R .rr-ribbon,.rr-pg.S .rr-ribbon{right:auto;left:18px}
 .rr-pg.blank .rr-head,.rr-pg.blank .rr-foot{display:none}
@@ -687,13 +696,13 @@ try {
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/environments/RoomEnvironment.js')]);
   window.THREE = Object.assign({}, THREE);
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
-  const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json').then(r => r.json())]);
+  const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js');
-  await load('room.js?v=walk2');
+  await load('room.js?v=folio1');
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
-await load('roombook.js?v=walk2');
+await load('roombook.js?v=folio1');
 await load('app.js');
 </script>
 </body>

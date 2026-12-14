@@ -10,10 +10,10 @@ for (const b of books) {
   assert(text.chapters.length && text.chapters.some(c => c.p.length), b.title);
 }
 const models = require('../public/bindings.json');
-for (const name of ['folio','distant','lantern','glow','caseWalnut','caseBrass','deskWalnut','deskBrass','deskHide','chairWalnut','chairBrass','chairHide']) {
+for (const name of ['folio','distant','lantern','glow','caseWalnut','caseBrass','deskWalnut','deskBrass','deskHide','chairWalnut','chairBrass','chairHide','openCover','openPages','openGilt']) {
   const [vertices, indices] = models[name];
   assert(vertices.length && vertices.length % 8 === 0 && vertices.every(Number.isFinite), name);
   assert(indices.length && indices.length % 3 === 0, name);
   assert(indices.every(i => Number.isInteger(i) && i >= 0 && i < vertices.length / 8), name);
 }
-console.log(books.length + ' local books and 12 Blender meshes verified.');
+console.log(books.length + ' local books and 15 Blender meshes verified.');

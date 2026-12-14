@@ -10,7 +10,7 @@
   const FONTS = { garamond: '"EB Garamond", Georgia, serif', literata: 'Literata, Georgia, serif', crimson: '"Crimson Pro", Georgia, serif', baskerville: '"Libre Baskerville", Georgia, serif' };
   const VIEWS = { eye: 'At the desk', shoulder: 'Over the shoulder', wide: 'Whole room', front: 'Book in front', window: 'Window focus' };
   const DEFAULTS = { mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
-    paper: 'cream', cover: 'oxblood', font: 'garamond', size: 17, leading: 1.55, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
+    paper: 'cream', cover: 'oxblood', font: 'literata', size: 21, leading: 1.5, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
 
   const B = { open: false, s: { ...DEFAULTS }, book: null, data: null, ch: 0, page: 0, pages: {}, turning: false, cb: {}, marks: [], measure: null };
 
@@ -23,6 +23,8 @@
   function styleVars(el) {
     const P = PAPER[B.s.paper] || PAPER.cream;
     el.style.setProperty('--bfont', FONTS[B.s.font] || FONTS.garamond); el.style.setProperty('--bsize', B.s.size + 'px'); el.style.setProperty('--blh', B.s.leading);
+    el.style.setProperty('--binding', COVER[B.s.cover] || COVER.oxblood);
+    el.style.setProperty('--accent', B.s.paper === 'night' ? '#d4b684' : '#81512b');
     el.style.setProperty('--paper', P[0]); el.style.setProperty('--ink', P[1]);
   }
   function measurer() {
@@ -322,6 +324,9 @@
     if (['font', 'size', 'leading', 'layout', 'view'].some(k => prev[k] !== s[k])) {
       if (live && (ch.size != null || ch.leading != null)) { clearTimeout(relayT); relayT = setTimeout(relayout, 250); } else relayout();
     }
+    if (ch.font) document.fonts.load(s.size+'px '+FONTS[s.font]).then(()=>{
+      if (B.open && B.s.font===ch.font) { B.pages={}; relayout(); }
+    }).catch(()=>{});
     if (ch.weather || ch.scenery || ch.windowStyle) setTimeout(renderSettings, 30);
     save();
   }
@@ -351,7 +356,7 @@
     const root = $('#rr'); root.classList.remove('hidden'); B.open = true;
     $('#rrTitle').textContent = B.book.title; $('#rrSub').textContent = B.book.author;
     styleVars($('#rrBook'));
-    try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
+    try { await Promise.race([document.fonts.load(B.s.size+'px '+FONTS[B.s.font]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
     if (window.Room) {
       if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
@@ -379,7 +384,8 @@
     btn.setAttribute('aria-label',btn.title);
     btn.querySelector('span').textContent=on?'К книге':'Ходить';
     walkInput.yaw=-.52; walkInput.pitch=-.13;
-    const pages = [$('#rrL .rr-in').textContent, two() ? $('#rrR .rr-in').textContent : ''];
+    const pageText = id => Array.from($(id).children, el => el.textContent).join(' ');
+    const pages = [pageText('#rrL .rr-in'), two() ? pageText('#rrR .rr-in') : ''];
     Room.walk(on ? walkInput : null, pages);
     if (!on) place();
   }
@@ -434,6 +440,14 @@
     B.cb.close && B.cb.close();
   }
   function bind() {
+    // One seamless paper tile for the spread, turning leaves and magnifier.
+    const tile=document.createElement('canvas'); tile.width=tile.height=128;
+    const g=tile.getContext('2d');
+    for(let i=0;i<3500;i++){
+      g.fillStyle=i%2?'#72471407':'#ffffff05';
+      g.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2,1);
+    }
+    $('#rr').style.setProperty('--grain','url('+tile.toDataURL()+')');
     bindDrag(); bindSettings(); bindWalk();
     changeFactor(0);
     $('#rrZoom').onclick = () => {

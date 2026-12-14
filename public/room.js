@@ -582,13 +582,9 @@
     // ---- the 3D open book; its two page surfaces carry the HTML pages ----
     R.book = new T.Group(); S.add(R.book);
     const BW = .6, BH = .415; R.bookSize = { w: BW, h: BH };
-    const coverG = BOXG(BW + .03, .012, BH + .025); add(R.book, coverG, M.cover, 0, 0, 0);
-    for (const s of [-1, 1]) {
-      const pg = new T.BoxGeometry(BW / 2 - .01, .022, BH, 16, 1, 1); const p = pg.attributes.position;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i) * s + (BW / 4 - .005), u = x / (BW / 2); if (p.getY(i) > 0) p.setY(i, p.getY(i) + Math.sin(Math.min(1, u * 1.4) * Math.PI / 2) * .01 - (1 - Math.min(1, u * 6)) * .012); }
-      pg.computeVertexNormals(); add(R.book, pg, M.page, s * (BW / 4 - .005 + .005), .017, 0);
-    }
-    add(R.book, new T.CylinderGeometry(.012, .012, BH + .02, 10), M.cover, 0, .006, 0, Math.PI / 2);
+    add(R.book, Bindings.openCover, M.cover, 0,0,0);
+    add(R.book, Bindings.openGilt, M.brass, 0,0,0);
+    add(R.book, Bindings.openPages, M.page, 0,0,0);
   }
 
 
@@ -661,6 +657,7 @@
     pbr(M.dark, 'dark', [1, 1], { color: 0x9a7a62 });
     pbr(M.curtain, 'velvet', [2, 3], { map: false, nScale: .8 });
     pbr(M.velvet, 'velvet', [2, 2], { map: false });
+    pbr(M.cover, 'leather', [1,1], {map:false,nScale:.35,rough:.78});
     pbr(M.leather, 'leather', [1.5, 1.5], { map:false, nScale:.6, rough:.75 });
     pbr(M.stone, 'stone', [1.5, 1], { color: 0xe8dccc });
     // CC0 models: a real potted plant and a mantel clock
@@ -958,7 +955,8 @@
       if (input) {
         // Bake the visible text once so the pages can be occluded by furniture.
         const print = tex(1040,720,g=>{
-          g.fillStyle='#302319'; g.font='17px Georgia';
+          g.fillStyle='#'+M.page.color.getHexString();g.fillRect(0,0,1040,720);
+          g.fillStyle=M.page.color.g<.1?'#ece0bf':'#302319'; g.font='17px Georgia';
           pages.forEach((text,i)=>{
             let line='',y=72;
             for (const word of text.split(/\s+/)) {
@@ -971,14 +969,14 @@
             g.fillText(line,49+i*520,y);
           });
         });
-        R.print=add(R.book,new T.PlaneGeometry(.6,.415),new T.MeshBasicMaterial({map:print,transparent:true,depthWrite:false}),0,.04,0,-Math.PI/2,0,0,false);
+        R.paperColor=M.page.color.clone(); M.page.color.set(0xffffff);
+        M.page.map=print; M.page.needsUpdate=true;
         R.camera.position.set(1.5,1.58,1.18);
         R.camera.fov=68; R.camera.updateProjectionMatrix();
         R.book.visible=R.restSit.visible=R.restStand.visible=true;
         invalidateShadows();
       } else {
-        R.print.removeFromParent(); R.print.material.map.dispose();
-        R.print.material.dispose(); R.print.geometry.dispose(); R.print=null;
+        M.page.color.copy(R.paperColor); M.page.map.dispose(); M.page.map=null; M.page.needsUpdate=true;
         placeBook(); setCamera(false);
       }
     },

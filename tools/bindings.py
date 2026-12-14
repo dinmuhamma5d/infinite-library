@@ -140,6 +140,38 @@ for row in range(4):
     for col in range(4-row%2):
         stud('chair',(col-1.5+.5*(row%2))*.18,.65+row*.176,.202,.014)
 
+# Open reading copy. The writing surface shares its UVs with the walking view.
+for sign in (-1,1):
+    block('openCover','Morocco',(sign*.164,0,0),(.314,.455,.012),.004)
+    for edge in (-1,1):
+        block('openGilt','Brass',(sign*.162,edge*.219,.006),(.299,.0018,.001))
+        block('openGilt','Brass',(sign*.31,edge*.214,.006),(.012,.012,.0015),.0006)
+    block('openGilt','Brass',(sign*.312,0,.006),(.0018,.439,.001))
+block('openCover','Morocco',(0,0,.002),(.027,.454,.017),.007)
+for i in range(6):
+    width=.307-i*.0014
+    depth=.213-i*.0011
+    verts=[]; faces=[]
+    for k in range(49):
+        x=width*(k-24)/24
+        lift=(.011*(1-math.exp(-abs(x)*55))+.005*math.sin(math.pi*abs(x)/width))*i/5
+        z=.006+i*.0033+lift
+        verts.extend([(x,-depth,z),(x,-depth,z+.00315),(x,depth,z+.00315),(x,depth,z)])
+        if k:
+            a=(k-1)*4
+            for j in range(4):
+                b=(j+1)%4
+                faces.append((a+j,a+j+4,a+b+4,a+b))
+    faces.extend([(0,1,2,3),(195,194,193,192)])
+    mesh=bpy.data.meshes.new('Folded signature')
+    mesh.from_pydata(verts,[],faces)
+    for face in mesh.polygons:
+        face.use_smooth=face.normal.z>.8
+    obj=bpy.data.objects.new('Leaves',mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active=obj
+    collect('openPages','Paper')
+
 # Split vertices at hard edges and UV seams. Store only unique vertices + indices.
 def pack(label,objects):
     data=[]; ids={}; indices=[]
@@ -158,6 +190,8 @@ def pack(label,objects):
                     panel=3 if surface=='Brass' else 2 if surface=='Paper' or n.z>.9 else 0 if n.y<-.3 else 1
                     u=(panel+.04+.92*(.5+(x if panel==0 or abs(n.x)<.8 else z)))/4
                     w=.012+.976*(.5+(z if abs(n.z)>.8 else y))
+                elif label.startswith('open'):
+                    u,w=.5+x/.6,.5-z/.415
                 elif label.startswith(('case','desk','chair')):
                     u,w=(z,y) if abs(n.x)>.7 else (x,z) if abs(n.z)>.7 else (x,y)
                 key=tuple(round(i,5) for i in (x,y,z,n.x,n.z,-n.y,u,w))
@@ -172,6 +206,11 @@ assets={label:pack(label,objs) for label,objs in out.items()}
 (root/'public'/'bindings.json').write_text(json.dumps(assets,separators=(',',':')))
 for i,(label,objs) in enumerate(out.items()):
     for obj in objs:
+        if label.startswith('open'):
+            obj.location.x+=1
+            obj.location.y+=3
+            obj.location.z+=.8
+            continue
         if label.startswith(('case','desk','chair')):
             obj.location.x+= -2.6 if label.startswith('case') else 1
             obj.location.y+= 1.6 if label.startswith('chair') else 3 if label.startswith('desk') else 2.7
