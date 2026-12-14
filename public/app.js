@@ -287,6 +287,7 @@ function openDetail(id) {
 function closeDetail() { $('#detail').classList.add('hidden'); }
 $('#detail').addEventListener('click', e => { if (e.target.id === 'detail') closeDetail(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#detail').classList.contains('hidden')) closeDetail(); else if (!$('#chat').classList.contains('hidden')) closeChat(); else if (!$('#reader').classList.contains('hidden')) closeReader(); } });
+
 function toggleSave(id) { if (isSaved(id)) { Store.del('s_' + id); toast('Removed from your shelf'); } else { Store.set('s_' + id, { type: 'saved', bookId: id, at: Date.now() }); toast('Saved to your shelf — it now stands in the Personal Library'); } }
 function toggleInColl(cid, id) { const c = Store.get(cid); if (!c) return; const books = (c.books || []).includes(id) ? c.books.filter(x => x !== id) : [...(c.books || []), id]; Store.set(cid, { ...c, books }); toast((books.includes(id) ? 'Added to “' : 'Removed from “') + c.name + '”'); }
 
@@ -319,9 +320,34 @@ async function openReader(id, opts = {}) {
   if (!R || R.id !== id) return;
   R.data = data;
   const p = progressOf(id);
-  const ch = opts.chapter ?? (p ? p.ch : 0), pi = opts.pi ?? (opts.chapter != null ? 0 : p ? p.pi : 0);
+  const ch = opts.chapter ?? (p ? p.ch : 0), pi = opts.pi ?? (opts.chapter != null ? 0 : p ? p.pi : 0), w = opts.w ?? (opts.chapter != null || opts.pi != null ? 0 : p ? p.w || 0 : 0);
+  const prefText = (Store.get('prefs') || {}).reader === 'text';
+  if (window.RoomBook && opts.mode !== 'text' && (opts.mode === 'room' || !prefText) && opts.hit == null) { openRoom(b, data, Math.min(ch, data.chapters.length - 1), pi, w); return; }
   renderToc(); goChapter(Math.min(ch, data.chapters.length - 1), pi, opts.hit);
   updateChatCtx();
+}
+// ---------- reading room ----------
+let roomSaveT = null;
+function roomMarks(id) { return Store.all('b_').filter(m => m.bookId === id).map(m => ({ id: m.id, ch: m.ch, pi: m.pi, w: m.w || 0, label: m.label })); }
+function openRoom(b, data, ch, pi, w) {
+  $('#reader').classList.add('hidden'); R.room = true; savePrefs({ reader: 'room' });
+  RoomBook.open({ book: b, data, ch, pi, w, marks: roomMarks(b.id), settings: Store.get('room') || null, quality, cb: {
+    location: loc => { R.ch = loc.ch; R.loc = loc; R.pct = loc.pct; clearTimeout(roomSaveT); roomSaveT = setTimeout(() => { const prev = progressOf(b.id); if (prev && prev.ch === loc.ch && prev.pi === loc.pi && (prev.w || 0) === loc.w) return; Store.set('p_' + b.id, { type: 'progress', bookId: b.id, ch: loc.ch, pi: loc.pi, w: loc.w, pct: loc.pct, chTitle: loc.chTitle, at: Date.now() }); }, 1200); updateChatCtx(); },
+    mark: m => { const id = 'b_' + rid(); m.id = id; Store.set(id, { type: 'bookmark', bookId: b.id, ch: m.ch, pi: m.pi, w: m.w, label: m.label, at: Date.now() }); toast('Bookmarked'); },
+    unmark: m => { if (m.id) Store.del(m.id); toast('Bookmark removed'); },
+    settings: st => Store.set('room', { type: 'room', ...st }),
+    ask: () => openChat({ bookId: b.id }),
+    toast,
+    textView: loc => { savePrefs({ reader: 'text' }); openReader(b.id, { origin: R ? R.origin : view, chapter: loc.ch, pi: loc.pi, mode: 'text' }); },
+    close: () => { clearTimeout(roomSaveT); if (R && R.loc) { const loc = R.loc; Store.set('p_' + b.id, { type: 'progress', bookId: b.id, ch: loc.ch, pi: loc.pi, w: loc.w, pct: loc.pct, chTitle: loc.chTitle, at: Date.now() }); } afterReaderClose(); }
+  } });
+  updateChatCtx();
+}
+function afterReaderClose() {
+  if (!R) return; const o = R.origin; R = null; updateChatCtx();
+  if (worldReady) World.closeBook();
+  if (o === '3d' || view === 'library') { if (view !== 'library') show('library'); else if (worldReady) World.resume(); }
+  else if (view === 'catalog') renderCatalog(); else if (view === 'mine') renderMine();
 }
 function renderToc() {
   if (!R || !R.data) return;
@@ -383,12 +409,11 @@ $('#rNote').onclick = () => sidePanel('notes');
 $('#rFind').onclick = () => sidePanel('find');
 $('#rAsk').onclick = () => openChat({ bookId: R && R.id });
 function closeReader() {
+  if (R && R.room) return RoomBook.close();
   saveProgress(); $('#reader').classList.add('hidden'); $('#rside').classList.add('hidden');
-  const o = R && R.origin; R = null; updateChatCtx();
-  if (worldReady) World.closeBook();
-  if (o === '3d' || view === 'library') { if (view !== 'library') show('library'); else if (worldReady) World.resume(); }
-  else if (view === 'catalog') renderCatalog(); else if (view === 'mine') renderMine();
+  afterReaderClose();
 }
+$('#rRoom').onclick = () => { if (!R || !R.data) return; saveProgress(); const id = R.id, o = R.origin, pi = topPara(), ch = R.ch; $('#reader').classList.add('hidden'); R = null; openReader(id, { origin: o, chapter: ch, pi, mode: 'room' }); };
 function sidePanel(kind) {
   const s = $('#rside'); if (!s.classList.contains('hidden') && s.dataset.k === kind) { s.classList.add('hidden'); return; }
   s.dataset.k = kind; s.classList.remove('hidden');
@@ -488,7 +513,7 @@ $('#upanel').onclick = e => {
 const Chat = { msgs: [], sample: undefined, busy: false, ctrl: null };
 async function getSample() { return Store.ai && Store.user ? true : null; }
 function setMode() { const m = $('#mode'); const on = Store.ai && !Chat.demoForced; m.textContent = on ? (Store.user ? 'AI · Claude' : 'AI · sign in') : 'Demo mode'; m.classList.toggle('on', on && !!Store.user); m.title = on ? 'Answers come from Claude through the Anthropic API.' : 'No AI key is configured on this server, so a built-in, rule-based librarian answers.'; }
-function updateChatCtx() { const c = $('#ctx'); c.textContent = R && R.data ? `Reading: ${R.b.title} — ${R.data.chapters[R.ch].t}` : 'Ask about any book in the catalog, an idea, or how subjects connect.'; }
+function updateChatCtx() { const c = $('#ctx'); c.textContent = R && R.data ? `Reading: ${R.b.title} — ${R.data.chapters[R.ch || 0].t}` : 'Ask about any book in the catalog, an idea, or how subjects connect.'; }
 function openChat(o = {}) {
   $('#chat').classList.remove('hidden'); updateChatCtx(); getSample();
   if (!Chat.msgs.length && !$('#msgs').children.length) greet();
@@ -520,7 +545,7 @@ $('#cin').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDe
 function catalogBrief() { return BOOKS.map(b => `[[${b.id}]] ${b.title} — ${b.author} (${yearStr(b.year)}; ${room(b.room).name}). ${b.desc} Ideas: ${b.concepts.join(', ')}.`).join('\n'); }
 function context() {
   if (!R || !R.data) return 'The reader is not currently reading a book.';
-  const c = R.data.chapters[R.ch]; const pi = topPara(); const excerpt = c.p.slice(Math.max(0, pi - 2), pi + 6).join('\n\n').slice(0, 3500);
+  const c = R.data.chapters[R.ch]; const pi = R.room && R.loc ? R.loc.pi : topPara(); const excerpt = c.p.slice(Math.max(0, pi - 2), pi + 6).join('\n\n').slice(0, 3500);
   return `The reader currently has [[${R.id}]] ${R.b.title} open at section ${R.ch + 1} of ${R.data.chapters.length}, titled "${c.t}". Visible passage:\n"""${excerpt}"""`;
 }
 const TOOLS = [

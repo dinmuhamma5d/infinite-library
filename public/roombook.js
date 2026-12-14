@@ -1,0 +1,344 @@
+// Infinite Library — the physical book and the Reading Room interface.
+// Pages are real HTML text (crisp and selectable), laid onto the 3D book with a perspective-correct matrix.
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PW = 520, PH = 720; // one page in CSS px; the 3D spread is 2 x PW by PH
+  const PAPER = { cream: ['#f4ecd8', '#2a2118'], ivory: ['#faf7ef', '#22201b'], sepia: ['#ead9b8', '#3a2a18'], night: ['#24211c', '#d8cdb6'] };
+  const COVER = { oxblood: '#5a1e1a', navy: '#1e2a4a', forest: '#1f3a2a', ebony: '#1a1714', tan: '#8a5a32' };
+  const FONTS = { garamond: '"EB Garamond", Georgia, serif', literata: 'Literata, Georgia, serif', crimson: '"Crimson Pro", Georgia, serif', baskerville: '"Libre Baskerville", Georgia, serif' };
+  const VIEWS = { eye: 'At the desk', shoulder: 'Over the shoulder', wide: 'Whole room', front: 'Book in front', window: 'Window focus' };
+  const DEFAULTS = { mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
+    paper: 'cream', cover: 'oxblood', font: 'garamond', size: 17, leading: 1.55, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
+
+  const B = { open: false, s: { ...DEFAULTS }, book: null, data: null, ch: 0, page: 0, pages: {}, turning: false, cb: {}, marks: [], measure: null };
+
+  // ---------- pagination ----------
+  function paraNodes(text, cont) {
+    const p = document.createElement('p'); if (cont) p.className = 'cont';
+    text.split(/_([^_]{1,300})_/).forEach((t, i) => { if (!t) return; t = t.replace(/_/g, ''); if (i % 2) { const em = document.createElement('em'); em.textContent = t; p.appendChild(em); } else p.appendChild(document.createTextNode(t)); });
+    return p;
+  }
+  function styleVars(el) {
+    const P = PAPER[B.s.paper] || PAPER.cream;
+    el.style.setProperty('--bfont', FONTS[B.s.font] || FONTS.garamond); el.style.setProperty('--bsize', B.s.size + 'px'); el.style.setProperty('--blh', B.s.leading);
+    el.style.setProperty('--paper', P[0]); el.style.setProperty('--ink', P[1]);
+  }
+  function measurer() {
+    if (!B.measure) { B.measure = document.createElement('div'); B.measure.className = 'rr-measure'; document.body.appendChild(B.measure); }
+    styleVars(B.measure); return B.measure;
+  }
+  function paginate(ch) {
+    const key = ch + '|' + B.s.size + '|' + B.s.leading + '|' + B.s.font;
+    if (B.pages[key]) return B.pages[key];
+    const c = B.data.chapters[ch], M = measurer(), words = c.p.map(t => t.split(/\s+/).filter(Boolean)), pages = [];
+    const limit = M.clientHeight;
+    let pi = 0, w = 0;
+    while (pi < words.length) {
+      M.textContent = ''; const page = { frags: [], head: pages.length === 0 };
+      if (page.head) { const h = document.createElement('h2'); h.textContent = c.t; M.appendChild(h); }
+      while (pi < words.length) {
+        const ws = words[pi]; let p = paraNodes(ws.slice(w).join(' '), w > 0); M.appendChild(p);
+        if (M.scrollHeight <= limit) { page.frags.push({ pi, from: w, to: ws.length }); pi++; w = 0; continue; }
+        let lo = 0, hi = ws.length - w;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; const np = paraNodes(ws.slice(w, w + mid).join(' '), w > 0); p.replaceWith(np); p = np; if (M.scrollHeight <= limit) lo = mid; else hi = mid; }
+        p.remove();
+        if (lo === 0 && !page.frags.length) lo = Math.max(1, Math.min(ws.length - w, 20));
+        if (lo > 0) { page.frags.push({ pi, from: w, to: w + lo }); w += lo; if (w >= ws.length) { pi++; w = 0; } }
+        break;
+      }
+      if (!page.frags.length && !page.head) break;
+      pages.push(page);
+    }
+    if (!pages.length) pages.push({ frags: [], head: true });
+    B.pages[key] = pages; return pages;
+  }
+
+  function pagesOf(ch) { return paginate(ch); }
+  function locOf(ch, page) { const pg = pagesOf(ch)[page]; const f = pg && pg.frags[0]; return { ch, pi: f ? f.pi : 0, w: f ? f.from : 0 }; }
+  function findPage(ch, pi, w) { const pages = pagesOf(ch); for (let i = pages.length - 1; i >= 0; i--) { const f = pages[i].frags[0]; if (f && (f.pi < pi || (f.pi === pi && f.from <= (w || 0)))) return i; } return 0; }
+  const spreadMode = () => B.s.layout === 'single' ? false : B.s.layout === 'double' ? true : !(innerWidth < 760 && (B.s.view === 'front' || B.s.view === 'window'));
+  const isDesk = () => B.s.view === 'eye' || B.s.view === 'shoulder' || B.s.view === 'wide';
+  const two = () => isDesk() || spreadMode();
+  const norm = p => two() ? p - (p % 2) : p;
+
+  function renderPage(el, ch, idx, side) {
+    el.textContent = ''; el.className = 'rr-pg ' + side;
+    const pages = ch != null && ch >= 0 && ch < B.data.chapters.length ? pagesOf(ch) : null, pg = pages && pages[idx];
+    const inner = document.createElement('div'); inner.className = 'rr-in'; el.appendChild(inner);
+    const head = document.createElement('div'); head.className = 'rr-head'; el.appendChild(head);
+    const foot = document.createElement('div'); foot.className = 'rr-foot'; el.appendChild(foot);
+    if (!pg) { el.classList.add('blank'); return; }
+    head.textContent = pg.head ? '' : side === 'L' ? B.book.title : B.data.chapters[ch].t;
+    if (pg.head) { const h = document.createElement('h2'); h.textContent = B.data.chapters[ch].t; inner.appendChild(h); }
+    const c = B.data.chapters[ch];
+    for (const f of pg.frags) { const ws = c.p[f.pi].split(/\s+/).filter(Boolean); inner.appendChild(paraNodes(ws.slice(f.from, f.to).join(' '), f.from > 0)); }
+    foot.textContent = String(idx + 1);
+    if (B.marks.some(m => m.ch === ch && findPage(ch, m.pi, m.w || 0) === idx)) { const r = document.createElement('i'); r.className = 'rr-ribbon'; el.appendChild(r); }
+  }
+  function show() {
+    const L = $('#rrL'), Rt = $('#rrR');
+    if (two()) { renderPage(L, B.ch, B.page, 'L'); renderPage(Rt, B.ch, B.page + 1, 'R'); Rt.style.display = ''; }
+    else { renderPage(L, B.ch, B.page, 'S'); Rt.style.display = 'none'; }
+    $('#rrBook').classList.toggle('single', !two());
+    updateStatus();
+  }
+  function updateStatus() {
+    const n = pagesOf(B.ch).length, chs = B.data.chapters.length;
+    const pct = Math.min(1, (B.ch + (B.page + (two() ? 2 : 1)) / n) / chs);
+    $('#rrPct').style.width = (pct * 100).toFixed(1) + '%';
+    $('#rrPage').textContent = `${B.data.chapters[B.ch].t} · ${two() ? `pp. ${B.page + 1}–${Math.min(n, B.page + 2)}` : `p. ${B.page + 1}`} of ${n} · ${Math.round(pct * 100)}%`;
+    $('#rrPrev').disabled = B.ch === 0 && B.page === 0; $('#rrNext').disabled = B.ch === chs - 1 && B.page + (two() ? 2 : 1) >= n;
+    const loc = locOf(B.ch, B.page); B.loc = loc;
+    $('#rrMark').classList.toggle('on', B.marks.some(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page));
+    B.cb.location && B.cb.location({ ...loc, pct, chTitle: B.data.chapters[B.ch].t });
+  }
+
+  // ---------- turning pages ----------
+  function target(dir) {
+    const step = two() ? 2 : 1, n = pagesOf(B.ch).length;
+    if (dir > 0) { if (B.page + step < n) return { ch: B.ch, page: B.page + step }; if (B.ch + 1 < B.data.chapters.length) return { ch: B.ch + 1, page: 0 }; return null; }
+    if (B.page - step >= 0) return { ch: B.ch, page: B.page - step }; if (B.ch > 0) { const m = pagesOf(B.ch - 1).length; return { ch: B.ch - 1, page: norm(m - 1) }; } return null;
+  }
+  function turn(dir, opts = {}) {
+    if (B.turning) return Promise.resolve(false);
+    const t = target(dir); if (!t) return Promise.resolve(false);
+    B.turning = true;
+    const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
+    leaf.className = 'rr-leaf ' + (dbl ? (dir > 0 ? 'nextD' : 'prevD') : (dir > 0 ? 'nextS' : 'prevS'));
+    if (dbl) {
+      if (dir > 0) { renderPage(fr, B.ch, B.page + 1, 'R'); renderPage(bk, t.ch, t.page, 'L'); renderPage(Rt, t.ch, t.page + 1, 'R'); }
+      else { renderPage(fr, B.ch, B.page, 'L'); renderPage(bk, t.ch, t.page + 1, 'R'); renderPage(L, t.ch, t.page, 'L'); }
+    } else {
+      if (dir > 0) { renderPage(fr, B.ch, B.page, 'S'); bk.textContent = ''; bk.className = 'rr-pg back blank'; renderPage(L, t.ch, t.page, 'S'); }
+      else { renderPage(fr, t.ch, t.page, 'S'); bk.textContent = ''; bk.className = 'rr-pg back blank'; }
+    }
+    fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
+    leaf.style.display = 'block';
+    const sign = dbl ? (dir > 0 ? -1 : 1) : -1;
+    const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
+    return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 680).then(() => {
+      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; show(); B.turning = false; return true;
+    });
+  }
+  function animateLeaf(leaf, a0, a1, dur) {
+    return new Promise(res => {
+      const t0 = performance.now(), sh = $('#rrShade');
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, a = a0 + (a1 - a0) * e;
+        setLeaf(leaf, a);
+        if (k < 1) requestAnimationFrame(step); else { sh.style.opacity = 0; res(); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  function setLeaf(leaf, a) {
+    const lift = Math.sin(Math.abs(a) * Math.PI / 180);
+    leaf.style.transform = `rotateY(${a}deg)`;
+    leaf.style.setProperty('--curl', lift.toFixed(3));
+    const sh = $('#rrShade'); sh.style.opacity = (lift * .45).toFixed(3);
+  }
+  // drag a page corner with the mouse or a finger
+  function bindDrag() {
+    const book = $('#rrBook'); let d = null;
+    book.addEventListener('pointerdown', e => {
+      if (B.turning || e.button > 0) return;
+      const r = book.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
+      d = { x: e.clientX, y: e.clientY, dir: two() ? (right ? 1 : -1) : (right ? 1 : -1), w: two() ? r.width / 2 : r.width, started: false, t: performance.now() };
+      try { book.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    book.addEventListener('pointermove', e => {
+      if (!d) return; const dx = e.clientX - d.x;
+      if (!d.started && Math.abs(dx) > 10) {
+        const t = target(d.dir); if (!t) { d = null; return; }
+        d.started = true; B.dragging = true; prepDrag(d.dir);
+      }
+      if (d.started) { const k = Math.max(0, Math.min(1, -dx * d.dir / d.w)); d.k = k; const leaf = $('#rrLeaf'); const dbl = two(); setLeaf(leaf, dbl ? (d.dir > 0 ? -180 * k : 180 * k) : (d.dir > 0 ? -180 * k : -180 * (1 - k))); }
+    });
+    const end = e => {
+      if (!d) return; const dd = d; d = null; B.dragging = false;
+      if (!dd.started) { if (performance.now() - dd.t < 500 && !window.getSelection().toString()) turn(dd.dir); return; }
+      const dbl = two(), k = dd.k || 0, leaf = $('#rrLeaf');
+      const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -180 * k : -180 * (1 - k));
+      if (k > .3) { B.turning = false; finishDrag(dd.dir, cur); }
+      else { const back = dbl || dd.dir > 0 ? 0 : -180; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.turning = false; show(); }); }
+    };
+    book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
+  }
+  function prepDrag(dir) { // set up the leaf exactly as turn() does, without animating
+    const t = target(dir); if (!t) return;
+    B.turning = true;
+    const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
+    leaf.className = 'rr-leaf ' + (dbl ? (dir > 0 ? 'nextD' : 'prevD') : (dir > 0 ? 'nextS' : 'prevS'));
+    if (dbl) { if (dir > 0) { renderPage(fr, B.ch, B.page + 1, 'R'); renderPage(bk, t.ch, t.page, 'L'); renderPage(Rt, t.ch, t.page + 1, 'R'); } else { renderPage(fr, B.ch, B.page, 'L'); renderPage(bk, t.ch, t.page + 1, 'R'); renderPage(L, t.ch, t.page, 'L'); } }
+    else { if (dir > 0) { renderPage(fr, B.ch, B.page, 'S'); renderPage(L, t.ch, t.page, 'S'); } else renderPage(fr, t.ch, t.page, 'S'); bk.textContent = ''; bk.className = 'rr-pg back blank'; }
+    fr.classList.add('face', 'front'); bk.classList.add('face', 'back'); leaf.style.display = 'block'; B.dragT = t;
+  }
+  function finishDrag(dir, cur) {
+    const leaf = $('#rrLeaf'), dbl = two(), t = B.dragT; B.turning = true;
+    const to = dbl ? (dir > 0 ? -180 : 180) : (dir > 0 ? -180 : 0);
+    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; show(); B.turning = false; });
+  }
+
+  // ---------- placing the book: on the 3D desk, or in front ----------
+  function place() {
+    const book = $('#rrBook'), layer = $('#rrLayer');
+    if (!B.open) return;
+    const dbl = two(); const w = dbl ? PW * 2 : PW;
+    if (isDesk() && window.Room && Room.ready) {
+      const e = Room.bookMatrix(PW * 2, PH);
+      layer.classList.remove('flat');
+      if (!e) { book.style.visibility = 'hidden'; return; }
+      book.style.visibility = ''; book.style.transform = 'matrix3d(' + Array.from(e, v => +v.toFixed(8)).join(',') + ')';
+    } else {
+      layer.classList.add('flat');
+      const vw = innerWidth, vh = innerHeight - 110, focus = B.s.view === 'window';
+      const sc = Math.min(vw * (focus ? .62 : .94) / w, vh * (focus ? .56 : .9) / PH, focus ? .8 : 1.35);
+      const x = (vw - w * sc) / 2, y = focus ? innerHeight - 64 - PH * sc : 56 + (vh - PH * sc) / 2 + (vh - PH * sc) * .25;
+      book.style.visibility = ''; book.style.transform = `translate(${x}px,${y}px) scale(${sc})`;
+    }
+  }
+
+  // ---------- settings panel ----------
+  const W = () => window.Room ? Room.WEATHER : {}, SC = () => window.Room ? Room.SCENERY : {};
+  const SWATCH = { sunny: '#f2c94c', rainy: '#5b7186', snowy: '#dfe7ee', storm: '#2f3442', foggy: '#a8adb2', sunset: '#e8794a', night: '#1c2340', spring: '#f2b8cf', autumn: '#c8642a', breeze: '#5bb4d4',
+    mountains: '#6f8a4c', ocean: '#2b6a8a', japanese: '#b8322a', cabin: '#3f5530', city: '#4a5260', town: '#d9b98f', snowpeaks: '#e4eaee', lake: '#1d3b4a', space: '#2a1a4a', fantasy: '#7a5ab0' };
+  function chips(id, items, cur) { return `<div class="rr-chips" data-k="${id}">` + Object.entries(items).map(([k, v]) => `<button data-v="${k}" aria-pressed="${k === cur}"><i style="background:${SWATCH[k] || 'var(--gold)'}"></i>${esc(v.name || v)}</button>`).join('') + '</div>'; }
+  function settingsHTML() {
+    const s = B.s, env = window.Room && Room.ready ? Room.env() : {};
+    const timeLabel = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+    const A = window.RoomAudio ? RoomAudio.CHANNELS : [];
+    return `
+      <div class="rr-sh"><h3>Reading room</h3><button class="btn icon ghost" data-x aria-label="Close settings">✕</button></div>
+      <section><h4>Position</h4><div class="rr-seg" data-k="mode"><button data-v="sitting" aria-pressed="${s.mode === 'sitting'}">Sitting</button><button data-v="standing" aria-pressed="${s.mode === 'standing'}">Standing</button></div></section>
+      <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
+      <section><h4>Weather</h4>${chips('weather', W(), s.weather)}
+        <label class="rr-sl">Intensity <input type="range" min="0" max="1" step=".05" value="${s.intensity}" data-k="intensity"><span>${Math.round(s.intensity * 100)}%</span></label></section>
+      <section><h4>Window</h4>${chips('scenery', SC(), s.scenery)}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
+      <section><h4>Time of day</h4><label class="rr-sl">${env.timeLocked ? `<span class="muted">Set by “${esc(W()[s.weather].name)}”</span>` : ''}<input type="range" min="0" max="23.75" step=".25" value="${s.time}" data-k="time" ${env.timeLocked ? 'disabled' : ''}><span>${timeLabel(env.timeLocked ? env.time : s.time)}</span></label></section>
+      <section><h4>Lighting</h4><label class="rr-sl">Room light <input type="range" min=".3" max="1.8" step=".05" value="${s.light}" data-k="light"><span>${Math.round(s.light * 100)}%</span></label>
+        <div class="rr-tg"><label><input type="checkbox" data-k="lamp" ${s.lamp ? 'checked' : ''}> Desk lamp</label><label><input type="checkbox" data-k="fire" ${s.fire ? 'checked' : ''}> Fireplace</label></div></section>
+      <section><h4>Book</h4>
+        <div class="rr-row"><span>Paper</span><div class="rr-seg sm" data-k="paper">${Object.keys(PAPER).map(k => `<button data-v="${k}" aria-pressed="${s.paper === k}"><i style="background:${PAPER[k][0]}"></i>${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
+        <div class="rr-row"><span>Cover</span><div class="rr-seg sm" data-k="cover">${Object.keys(COVER).map(k => `<button data-v="${k}" aria-pressed="${s.cover === k}" title="${k}"><i style="background:${COVER[k]}"></i></button>`).join('')}</div></div>
+        <div class="rr-row"><span>Typeface</span><select data-k="font">${Object.keys(FONTS).map(k => `<option value="${k}" ${s.font === k ? 'selected' : ''}>${{ garamond: 'EB Garamond', literata: 'Literata', crimson: 'Crimson Pro', baskerville: 'Libre Baskerville' }[k]}</option>`).join('')}</select></div>
+        <label class="rr-sl">Font size <input type="range" min="13" max="26" step="1" value="${s.size}" data-k="size"><span>${s.size}px</span></label>
+        <label class="rr-sl">Line spacing <input type="range" min="1.25" max="2" step=".05" value="${s.leading}" data-k="leading"><span>${(+s.leading).toFixed(2)}</span></label>
+        <div class="rr-row"><span>Pages</span><div class="rr-seg sm" data-k="layout"><button data-v="auto" aria-pressed="${s.layout === 'auto'}">Auto</button><button data-v="double" aria-pressed="${s.layout === 'double'}">Two</button><button data-v="single" aria-pressed="${s.layout === 'single'}">One</button></div></div></section>
+      <section><h4>Ambient sound</h4>
+        <div class="rr-tg"><label><input type="checkbox" data-k="soundOn" ${s.sound.on ? 'checked' : ''}> Sound on</label></div>
+        <label class="rr-sl">Master <input type="range" min="0" max="1" step=".05" value="${s.sound.vol}" data-k="vol"><span>${Math.round(s.sound.vol * 100)}%</span></label>
+        ${A.map(([k, label]) => `<label class="rr-sl sm">${label} <input type="range" min="0" max="1.5" step=".05" value="${s.sound.mix[k] ?? 1}" data-mix="${k}"><span>${Math.round((s.sound.mix[k] ?? 1) * 100)}%</span></label>`).join('')}
+        <p class="muted" style="font-size:12px">Sounds follow the weather and window automatically; these sliders scale each one. All are synthesised live, no recordings.</p></section>`;
+  }
+  function renderSettings() { const p = $('#rrSet'); const st = p.scrollTop; p.innerHTML = settingsHTML(); p.scrollTop = st; }
+  function bindSettings() {
+    const p = $('#rrSet');
+    p.addEventListener('click', e => {
+      if (e.target.closest('[data-x]')) return toggleDrawer('#rrSet', false);
+      const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k; if (!k) return;
+      apply({ [k]: b.dataset.v }); renderSettings();
+    });
+    p.addEventListener('input', e => {
+      const t = e.target; if (t.dataset.mix) { B.s.sound.mix = { ...B.s.sound.mix, [t.dataset.mix]: +t.value }; t.nextElementSibling.textContent = Math.round(t.value * 100) + '%'; window.RoomAudio && RoomAudio.setMix(B.s.sound.mix); save(); return; }
+      const k = t.dataset.k; if (!k) return;
+      if (t.type === 'range') { const v = +t.value; if (k === 'vol') { B.s.sound.vol = v; RoomAudio && RoomAudio.setVolume(v); save(); } else apply({ [k]: v }, true); const lab = t.nextElementSibling; if (lab) lab.textContent = k === 'time' ? `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.round((v % 1) * 60)).padStart(2, '0')}` : k === 'size' ? v + 'px' : k === 'leading' ? v.toFixed(2) : Math.round(v * 100) + '%'; }
+    });
+    p.addEventListener('change', e => {
+      const t = e.target, k = t.dataset.k; if (!k) return;
+      if (t.type === 'checkbox') { if (k === 'soundOn') setSound(t.checked); else apply({ [k]: t.checked }); }
+      else if (t.tagName === 'SELECT') apply({ [k]: t.value });
+      if (t.type === 'range' && ['size', 'leading'].includes(k)) relayout();
+    });
+  }
+  let saveT, relayT;
+  function save() { clearTimeout(saveT); saveT = setTimeout(() => B.cb.settings && B.cb.settings({ ...B.s, sound: { ...B.s.sound } }), 600); }
+  function apply(ch, live) {
+    const prev = { ...B.s }; Object.assign(B.s, ch);
+    const s = B.s;
+    if (window.Room && Room.ready) {
+      const view = s.view === 'window' ? 'front' : s.view;
+      Room.set({ mode: s.mode, layout: view, weather: s.weather, scenery: s.scenery, time: s.time, intensity: s.intensity, light: s.light, lamp: s.lamp, fire: s.fire });
+      Room.setBookLook(PAPER[s.paper][0], COVER[s.cover]);
+      ambience();
+    }
+    styleVars($('#rrBook'));
+    if (['font', 'size', 'leading', 'layout', 'view'].some(k => prev[k] !== s[k])) {
+      if (live && (ch.size != null || ch.leading != null)) { clearTimeout(relayT); relayT = setTimeout(relayout, 250); } else relayout();
+    }
+    if (ch.weather || ch.scenery) setTimeout(renderSettings, 30);
+    save();
+  }
+  function relayout() { if (!B.data) return; const loc = B.loc || locOf(B.ch, B.page); B.page = norm(findPage(loc.ch, loc.pi, loc.w)); show(); place(); }
+  async function setSound(on) {
+    B.s.sound.on = on;
+    if (on && window.RoomAudio) { const ok = await RoomAudio.start(); if (!ok) { B.cb.toast && B.cb.toast('Sound is not supported in this browser.'); B.s.sound.on = false; } RoomAudio.setMix(B.s.sound.mix); RoomAudio.setVolume(B.s.sound.vol); RoomAudio.setMuted(false); ambience(); }
+    else window.RoomAudio && RoomAudio.setMuted(true);
+    $('#rrSound').classList.toggle('on', B.s.sound.on); $('#rrSound').setAttribute('aria-pressed', B.s.sound.on); save();
+  }
+  function ambience() { if (window.RoomAudio && window.Room && Room.ready) RoomAudio.setAuto(Room.ambience()); }
+
+  function toggleDrawer(sel, force) { const d = $(sel); const on = force ?? d.classList.contains('hidden'); d.classList.toggle('hidden', !on); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
+  function renderToc() {
+    const d = $('#rrToc');
+    d.innerHTML = `<div class="rr-sh"><h3>Contents</h3><button class="btn icon ghost" data-x aria-label="Close contents">✕</button></div>` +
+      B.data.chapters.map((c, i) => `<button data-ch="${i}" aria-current="${i === B.ch}">${esc(c.t)}</button>`).join('') +
+      (B.marks.length ? `<h4>Bookmarks</h4>` + B.marks.map(m => `<button data-ch="${m.ch}" data-pi="${m.pi}" data-w="${m.w || 0}">❑ ${esc(m.label)}</button>`).join('') : '');
+  }
+  function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
+
+  // ---------- open / close ----------
+  async function open(opts) {
+    B.cb = opts.cb || {}; B.book = opts.book; B.data = opts.data; B.marks = opts.marks || []; B.pages = {};
+    B.s = { ...DEFAULTS, ...(opts.settings || {}), sound: { ...DEFAULTS.sound, ...((opts.settings || {}).sound || {}) } };
+    if (innerWidth < 760 && !(opts.settings && opts.settings.view)) B.s.view = 'front';
+    const root = $('#rr'); root.classList.remove('hidden'); B.open = true;
+    $('#rrTitle').textContent = B.book.title; $('#rrSub').textContent = B.book.author;
+    styleVars($('#rrBook'));
+    try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
+    if (window.Room) {
+      if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place } });
+      apply({}); Room.snap(); Room.resize(); Room.start();
+    } else { B.s.view = 'front'; }
+    B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));
+    show(); place();
+    $('#rrSound').classList.toggle('on', false);
+    if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
+  }
+  function close() {
+    if (!B.open) return; B.open = false;
+    $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false);
+    window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
+    B.cb.close && B.cb.close();
+  }
+  function bind() {
+    bindDrag(); bindSettings();
+    $('#rrBack').onclick = close;
+    $('#rrNext').onclick = () => turn(1); $('#rrPrev').onclick = () => turn(-1);
+    $('#rrSetBtn').onclick = () => toggleDrawer('#rrSet');
+    $('#rrTocBtn').onclick = () => toggleDrawer('#rrToc');
+    $('#rrToc').onclick = e => { if (e.target.closest('[data-x]')) return toggleDrawer('#rrToc', false); const b = e.target.closest('[data-ch]'); if (!b) return; go(+b.dataset.ch, +(b.dataset.pi || 0), +(b.dataset.w || 0)); if (innerWidth < 900) toggleDrawer('#rrToc', false); };
+    $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(!(window.RoomAudio && RoomAudio.running && B.s.sound.on)); };
+    $('#rrHint').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(true); };
+    $('#rrMark').onclick = () => {
+      const loc = B.loc; const ex = B.marks.find(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page);
+      if (ex) { B.cb.unmark && B.cb.unmark(ex); B.marks = B.marks.filter(m => m !== ex); }
+      else { const c = B.data.chapters[loc.ch]; const label = c.t + ' — ' + c.p[loc.pi].split(/\s+/).slice(loc.w, loc.w + 9).join(' ').replace(/_/g, '') + '…'; const m = { ch: loc.ch, pi: loc.pi, w: loc.w, label }; B.marks.push(m); B.cb.mark && B.cb.mark(m); }
+      show();
+    };
+    $('#rrAsk').onclick = () => B.cb.ask && B.cb.ask();
+    $('#rrText').onclick = () => { const loc = B.loc; close(); B.cb.textView && B.cb.textView(loc); };
+    addEventListener('keydown', e => {
+      if (!B.open || e.target.closest('input,textarea,select')) return;
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
+      else if (e.key === 'Escape') { const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else close(); }
+      else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
+    });
+    addEventListener('resize', () => { if (B.open) { window.Room && Room.resize(); const before = two(); place(); if (before !== two()) relayout(); } });
+  }
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', bind) : bind();
+
+  window.RoomBook = { open, close, turn, go, get state() { return { ch: B.ch, page: B.page, s: B.s, loc: B.loc, open: B.open, turning: B.turning }; }, setMarks(m) { B.marks = m; if (B.open) show(); }, DEFAULTS };
+})();
