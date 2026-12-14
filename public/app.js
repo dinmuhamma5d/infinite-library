@@ -515,6 +515,9 @@ function openRoom(b, data, ch, pi, w) {
     mark: m => { const id = 'b_' + rid(); m.id = id; Store.set(id, { type: 'bookmark', bookId: b.id, ch: m.ch, pi: m.pi, w: m.w, label: m.label, at: Date.now() }); toast('Bookmarked'); },
     unmark: m => { if (m.id) Store.del(m.id); toast('Bookmark removed'); },
     settings: st => Store.set('room', { type: 'room', ...st }),
+    notes: () => Store.all('n_').filter(n => n.bookId === b.id),
+    addNote: n => { Store.set('n_' + rid(), { type: 'note', bookId: b.id, ch: n.ch, pi: n.pi, w: n.w, chTitle: n.chTitle, text: n.text, at: Date.now() }); },
+    delNote: id => { Store.del(id); toast('Note deleted'); },
     ask: () => openChat({ bookId: b.id }),
     toast,
     textView: loc => { savePrefs({ reader: 'text' }); openReader(b.id, { origin: R ? R.origin : view, chapter: loc.ch, pi: loc.pi, mode: 'text' }); },
@@ -849,6 +852,7 @@ Store.on(() => {
   if (view === 'mine') renderMine();
   if (view === 'catalog' && !document.activeElement.matches('input,select')) renderCatalog();
   if (R && R.data) renderToc();
+  if (window.RoomBook && RoomBook.state.open) RoomBook.refreshNotes();
 });
 // iOS Safari: block pinch / double-tap page zoom (it breaks the 3D controls and the reading room).
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));

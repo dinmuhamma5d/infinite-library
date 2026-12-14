@@ -96,6 +96,8 @@
     const loc = locOf(B.ch, B.page); B.loc = loc;
     $('#rrMark').classList.toggle('on', B.marks.some(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page));
     B.cb.location && B.cb.location({ ...loc, pct, chTitle: B.data.chapters[B.ch].t });
+    updateNoteBadge();
+    if (!$('#rrNotes').classList.contains('hidden') && $('#rrNoteWhere')) { const c = B.data.chapters[loc.ch]; $('#rrNoteWhere').textContent = 'On this page: ' + c.t + ' — ' + (c.p[loc.pi] || '').split(/\s+/).slice(loc.w, loc.w + 8).join(' ').replace(/_/g, '') + '…'; renderNoteList(); }
   }
 
   // ---------- turning pages ----------
@@ -339,7 +341,7 @@
   }
   function ambience() { if (window.RoomAudio && window.Room && Room.ready) RoomAudio.setAuto(Room.ambience()); }
 
-  function toggleDrawer(sel, force) { const d = $(sel); const on = force ?? d.classList.contains('hidden'); d.classList.toggle('hidden', !on); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
+  function toggleDrawer(sel, force) { const d = $(sel); if (!d) return; const on = force ?? d.classList.contains('hidden'); if (on) ['#rrSet', '#rrToc', '#rrNotes'].forEach(x => x !== sel && $(x) && $(x).classList.add('hidden')); d.classList.toggle('hidden', !on); if (on && sel === '#rrNotes') renderNotes(); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
   function renderToc() {
     const d = $('#rrToc');
     d.innerHTML = `<div class="rr-sh"><h3>Contents</h3><button class="btn icon ghost" data-x aria-label="Close contents">✕</button></div>` +
@@ -347,6 +349,88 @@
       (B.marks.length ? `<h4>Bookmarks</h4>` + B.marks.map(m => `<button data-ch="${m.ch}" data-pi="${m.pi}" data-w="${m.w || 0}">❑ ${esc(m.label)}</button>`).join('') : '');
   }
   function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
+
+
+  // ---------- the cover: opening and closing the book ----------
+  function renderCover(el) {
+    el.textContent = ''; el.className = 'rr-pg cover';
+    el.style.setProperty('--cov', COVER[B.s.cover] || COVER.oxblood);
+    el.innerHTML = `<div class="rr-cv"><div class="rr-cv-frame"><span class="rr-cv-orn">✦</span><h2>${esc(B.book.title)}</h2><i></i><p>${esc(B.book.author || '')}</p><span class="rr-cv-orn">✦</span></div></div>`;
+  }
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  async function openingAnim() {
+    if (calm()) return;
+    B.turning = true;
+    const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), dbl = two();
+    leaf.className = 'rr-leaf ' + (dbl ? 'nextD' : 'nextS');
+    renderCover(fr); if (dbl) renderPage(bk, B.ch, B.page, 'L'); else { bk.textContent = ''; bk.className = 'rr-pg back blank'; }
+    fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
+    if (dbl) L.style.visibility = 'hidden';
+    setLeaf(leaf, 0); leaf.style.display = 'block';
+    await new Promise(r => setTimeout(r, 450)); // let the reader see the closed cover first
+    await animateLeaf(leaf, 0, -180, 1150);
+    leaf.style.display = 'none'; L.style.visibility = ''; B.turning = false; show();
+  }
+  async function closingAnim() {
+    if (calm() || B.walking) return;
+    if (B.turning) await new Promise(r => { const t = setInterval(() => { if (!B.turning) { clearInterval(t); r(); } }, 40); });
+    B.turning = true; zoom(false); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false);
+    const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
+    if (dbl) {
+      leaf.className = 'rr-leaf prevD'; renderPage(fr, B.ch, B.page, 'L'); renderCover(bk);
+      fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
+      setLeaf(leaf, 0); leaf.style.display = 'block'; L.style.visibility = 'hidden';
+      await animateLeaf(leaf, 0, 180, 1000);
+    } else {
+      leaf.className = 'rr-leaf prevS'; renderCover(fr); bk.textContent = ''; bk.className = 'rr-pg back blank';
+      fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
+      setLeaf(leaf, -180); leaf.style.display = 'block';
+      await animateLeaf(leaf, -180, 0, 950);
+    }
+    Rt.style.visibility = 'hidden';
+    await new Promise(r => setTimeout(r, 380));
+    leaf.style.display = 'none'; L.style.visibility = Rt.style.visibility = ''; B.turning = false;
+  }
+  async function closeBook() { if (!B.open || B.closing) return; B.closing = true; try { await closingAnim(); } finally { B.closing = false; } close(); }
+
+  // ---------- notes ----------
+  const pageOf = n => n.ch === B.ch ? norm(findPage(n.ch, n.pi || 0, n.w || 0)) : -1;
+  function notesHere() { const list = B.cb.notes ? B.cb.notes() : []; return list.filter(n => pageOf(n) === B.page); }
+  function updateNoteBadge() { const n = notesHere().length, b = $('#rrNoteBtn'); if (!b) return; b.classList.toggle('on', n > 0); b.querySelector('sup').textContent = n ? n : ''; }
+  function renderNotes() { // header + text box once; the list below refreshes on its own
+    const d = $('#rrNotes'), loc = B.loc || locOf(B.ch, B.page), c = B.data.chapters[loc.ch];
+    const where = c.t + ' — ' + (c.p[loc.pi] || '').split(/\s+/).slice(loc.w, loc.w + 8).join(' ').replace(/_/g, '') + '…';
+    const keep = $('#rrNoteIn') ? $('#rrNoteIn').value : '';
+    d.innerHTML = `<div class="rr-sh"><h3>Notes</h3><button class="btn icon ghost" data-x aria-label="Close notes">✕</button></div>
+      <p class="rr-note" id="rrNoteWhere" style="margin:0 0 6px">On this page: ${esc(where)}</p>
+      <textarea id="rrNoteIn" maxlength="4000" placeholder="Write a note about this page…"></textarea>
+      <button class="btn pri" id="rrNoteSave">Save note</button><div id="rrNoteList"></div>`;
+    $('#rrNoteIn').value = keep; B.noteSig = null; renderNoteList();
+  }
+  function renderNoteList() {
+    const box = $('#rrNoteList'); if (!box) return;
+    const list = (B.cb.notes ? B.cb.notes() : []).slice().sort((a, b) => b.at - a.at);
+    const sig = B.page + '|' + B.ch + '|' + list.map(n => n.id + n.at).join(','); if (sig === B.noteSig) return; B.noteSig = sig;
+    box.innerHTML = `<h4>${list.length ? `All notes in this book · ${list.length}` : 'No notes in this book yet'}</h4>` +
+      list.map(n => `<div class="rr-nitem${pageOf(n) === B.page ? ' here' : ''}"><small>${esc(n.chTitle || (B.data.chapters[n.ch] || {}).t || '')}</small><p>${esc(n.text)}</p>
+        <div class="rr-nact"><button class="btn" data-go="${esc(n.id)}">Go to page</button><button class="btn" data-del="${esc(n.id)}" aria-label="Delete note">Delete</button></div></div>`).join('');
+  }
+  function bindNotes() {
+    const d = $('#rrNotes');
+    d.addEventListener('click', e => {
+      if (e.target.closest('[data-x]')) return toggleDrawer('#rrNotes', false);
+      if (e.target.closest('#rrNoteSave')) {
+        const t = $('#rrNoteIn').value.trim(); if (!t) { $('#rrNoteIn').focus(); return; }
+        const loc = B.loc || locOf(B.ch, B.page); B.cb.addNote && B.cb.addNote({ ch: loc.ch, pi: loc.pi, w: loc.w, chTitle: B.data.chapters[loc.ch].t, text: t });
+        $('#rrNoteIn').value = ''; renderNoteList(); updateNoteBadge(); B.cb.toast && B.cb.toast('Note saved'); return;
+      }
+      const g = e.target.closest('[data-go]'); if (g) { const n = (B.cb.notes() || []).find(x => x.id === g.dataset.go); if (n) { go(n.ch, n.pi || 0, n.w || 0); renderNoteList(); if (innerWidth < 900) toggleDrawer('#rrNotes', false); } return; }
+      const x = e.target.closest('[data-del]'); if (x) { B.cb.delNote && B.cb.delNote(x.dataset.del); renderNoteList(); updateNoteBadge(); }
+    });
+  }
+
+  // ---------- quick text size ----------
+  function typeSize(delta) { const v = Math.max(13, Math.min(26, (+B.s.size || 17) + delta)); if (v === +B.s.size) return; apply({ size: v }); $('#rrTypeV').textContent = v + 'px'; }
 
   // ---------- open / close ----------
   async function open(opts) {
@@ -363,6 +447,8 @@
     } else { B.s.view = 'front'; }
     B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));
     show(); place();
+    $('#rrTypeV').textContent = B.s.size + 'px';
+    if (opts.animate !== false) openingAnim();
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
   }
@@ -434,7 +520,7 @@
   function close() {
     if (B.walking) walk(false);
     if (!B.open) return; B.open = false;
-    $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false);
+    $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
     zoom(false);
     B.cb.close && B.cb.close();
@@ -457,7 +543,12 @@
     };
     $('#rrMinus').onclick = () => changeFactor(-.5);
     $('#rrPlus').onclick = () => changeFactor(.5);
-    $('#rrBack').onclick = close;
+    $('#rrBack').onclick = closeBook;
+    bindNotes();
+    $('#rrNoteBtn').onclick = () => toggleDrawer('#rrNotes');
+    $('#rrTypeBtn').onclick = e => { e.stopPropagation(); $('#rrType').classList.toggle('hidden'); $('#rrTypeV').textContent = B.s.size + 'px'; };
+    $('#rrTypeMinus').onclick = () => typeSize(-1); $('#rrTypePlus').onclick = () => typeSize(1);
+    addEventListener('pointerdown', e => { if (!e.target.closest('#rrType,#rrTypeBtn')) $('#rrType').classList.add('hidden'); }, true);
     $('#rrNext').onclick = () => turn(1); $('#rrPrev').onclick = () => turn(-1);
     $('#rrSetBtn').onclick = () => toggleDrawer('#rrSet');
     $('#rrTocBtn').onclick = () => toggleDrawer('#rrToc');
@@ -476,12 +567,16 @@
       if (!B.open || B.walking || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
-      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else close(); }
+      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else if (!$('#rrNotes').classList.contains('hidden')) toggleDrawer('#rrNotes', false); else closeBook(); }
       else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
+      else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleDrawer('#rrNotes'); }
+      else if (e.key === 'Home') { e.preventDefault(); go(B.ch, 0, 0); }
+      else if (e.key === 'End') { e.preventDefault(); B.page = norm(pagesOf(B.ch).length - 1); show(); }
+      else if (e.key === '+' || e.key === '=') typeSize(1); else if (e.key === '-') typeSize(-1);
     });
     addEventListener('resize', () => { if (B.open) { window.Room && Room.resize(); if (B.zoom) zoom(false); if ($('#rrBook').classList.contains('single') === two()) relayout(); else place(); } });
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', bind) : bind();
 
-  window.RoomBook = { open, close, turn, go, get state() { return { ch: B.ch, page: B.page, s: B.s, loc: B.loc, open: B.open, turning: B.turning }; }, setMarks(m) { B.marks = m; if (B.open) show(); }, DEFAULTS };
+  window.RoomBook = { open, close, closeBook, turn, go, refreshNotes() { if (B.open) { updateNoteBadge(); if (!$('#rrNotes').classList.contains('hidden')) renderNoteList(); } }, get state() { return { ch: B.ch, page: B.page, s: B.s, loc: B.loc, open: B.open, turning: B.turning }; }, setMarks(m) { B.marks = m; if (B.open) show(); }, DEFAULTS };
 })();

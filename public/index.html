@@ -640,6 +640,32 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrToc button[aria-current=true]{background:rgba(212,168,87,.16);color:#f3dfae}
 #rrToc h4{margin:14px 6px 6px}
 #rrHint{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6}
+
+/* closed-book cover */
+.rr-pg.cover{background:var(--cov,#5a1e1a);color:#e9cf93}
+.rr-pg.cover::before{mix-blend-mode:normal;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(255,230,180,.08) 6%,rgba(0,0,0,0) 14%,rgba(0,0,0,0) 85%,rgba(0,0,0,.3)),radial-gradient(130% 100% at 50% 40%,rgba(255,220,160,.12),rgba(0,0,0,.35))}
+.rr-cv{position:absolute;inset:38px 34px 38px 46px;border:2px solid rgba(233,207,147,.75);border-radius:6px;padding:10px}
+.rr-cv-frame{position:absolute;inset:10px;border:1px solid rgba(233,207,147,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 34px;gap:14px}
+.rr-cv h2{font:600 38px/1.15 var(--disp);letter-spacing:.04em;margin:0;color:#f0d79c;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.rr-cv p{font:italic 24px var(--serif);margin:0;color:#e2c992}
+.rr-cv i{display:block;width:120px;height:1px;background:rgba(233,207,147,.6)}
+.rr-cv-orn{font-size:22px;color:#d4a857}
+/* notes */
+#rrNotes{right:0}
+#rrNotes textarea{width:100%;min-height:110px;background:rgba(0,0,0,.3);border:1px solid rgba(212,168,87,.3);color:#efe6d4;border-radius:10px;padding:10px;font:16px/1.45 var(--serif);resize:vertical}
+#rrNotes #rrNoteSave{margin:8px 0 14px;width:100%;justify-content:center;background:#d4a857;color:#1a1208;border-color:#d4a857}
+.rr-nitem{border:1px solid rgba(212,168,87,.16);border-radius:10px;padding:10px 12px;margin:8px 0;background:rgba(0,0,0,.18)}
+.rr-nitem.here{border-color:rgba(212,168,87,.55)}
+.rr-nitem small{color:#b8a88a;font-size:12px}
+.rr-nitem p{margin:4px 0 8px;font:16px/1.4 var(--serif);white-space:pre-wrap;word-break:break-word}
+.rr-nact{display:flex;gap:6px}.rr-nact .btn{min-height:36px;padding:4px 12px;font-size:13px}
+#rrNoteBtn{position:relative}#rrNoteBtn sup{position:absolute;top:3px;right:4px;font:700 10px var(--sans);color:#d4a857}
+#rrNoteBtn.on{color:#f3dfae;border-color:rgba(212,168,87,.6)}
+/* quick text size */
+#rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:64px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
+#rrType output{min-width:52px;text-align:center;font:600 13px var(--sans);font-variant-numeric:tabular-nums}
+#rrType .rr-b{min-width:48px;height:44px}
+#rrTypeBtn{font-family:var(--serif);font-weight:600}
 @media(max-width:760px){.rr-hide-s{display:none}#rrPage{max-width:60vw}.rr-b{min-width:38px;padding:0 9px}}
 </style>
 <div id="rr" class="hidden" role="dialog" aria-label="Reading room">
@@ -666,7 +692,8 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7M7 10h6M10 7v6"/></svg>
     </button>
     <button class="rr-b" id="rrMark" aria-label="Bookmark this page" title="Bookmark (B)">❑</button>
-    <button class="rr-b" id="rrSound" aria-label="Ambient sound" aria-pressed="false" title="Ambient sound">♪</button>
+    <button class="rr-b" id="rrNoteBtn" aria-label="Notes" title="Notes (N)">✎<sup></sup></button>
+    <button class="rr-b rr-hide-s" id="rrSound" aria-label="Ambient sound" aria-pressed="false" title="Ambient sound">♪</button>
     <button class="rr-b rr-hide-s" id="rrText" title="Switch to the plain text view">Text view</button>
     <button class="rr-b rr-hide-s" id="rrAsk">Ask</button>
     <button class="rr-b" id="rrSetBtn" aria-label="Room and book settings">⚙ <span class="rr-hide-s">Room</span></button>
@@ -674,11 +701,14 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
   <button class="rr-b hidden" id="rrHint">♪ Tap to turn on ambient sound</button>
   <div class="rr-bar" id="rrFoot">
     <button class="rr-b" id="rrPrev" aria-label="Previous page">‹</button>
+    <button class="rr-b" id="rrTypeBtn" aria-label="Text size" title="Text size (+ / −)">Aa</button>
     <span id="rrPage"></span><div class="rr-prog"><i id="rrPct" style="width:0"></i></div>
     <button class="rr-b" id="rrNext" aria-label="Next page">›</button>
   </div>
   <aside class="rr-drawer hidden" id="rrSet" aria-label="Room settings"></aside>
   <nav class="rr-drawer hidden" id="rrToc" aria-label="Contents"></nav>
+  <aside class="rr-drawer hidden" id="rrNotes" aria-label="Notes"></aside>
+  <div id="rrType" class="hidden" role="group" aria-label="Text size"><button class="rr-b" id="rrTypeMinus" aria-label="Smaller text">A−</button><output id="rrTypeV">17px</output><button class="rr-b" id="rrTypePlus" aria-label="Larger text">A+</button></div>
 </div>
 <div id="tip" class="hidden"></div>
 <div id="toast" class="hidden"></div>
