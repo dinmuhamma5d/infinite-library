@@ -30,3 +30,5 @@ Window panoramas (cropped and graded live in the browser), room textures and the
 alps_field, spiaggia_di_mondello, chinese_garden, misty_pines, canary_wharf, piazza_san_marco, snowy_hillside, lakeside;
 herringbone_parquet, beige_wall_001, walnut_veneer, dark_wood, velour_velvet, brown_leather, castle_brick_07;
 potted_plant_04, mantel_clock_01.
+
+<!-- auto-deploy check 2026-12-14T14:30:00Z -->
