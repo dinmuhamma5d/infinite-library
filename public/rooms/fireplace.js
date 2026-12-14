@@ -76,15 +76,16 @@
         }
         return c;
       }
-      armchair(1.8, -1.05, Math.PI / 2 + .45);
-      armchair(1.8, 1.5, Math.PI / 2 - .45);
+      // Keep clear: the standing reader at the lectern (x 1.8–2.9, z -2.4…-0.4) and the desk by the window.
+      armchair(1.1, .35, 1.55);     // faces the fire
+      armchair(1.55, 1.7, 2.2);     // angled toward the fire
 
       // ---------- RUG & TABLE ----------
       add(G, new T.CircleGeometry(1.25, 48), new T.MeshStandardMaterial({ roughness: 1, map: tex(256, 256, g => {
         g.fillStyle = '#4a1c1a'; g.fillRect(0, 0, 256, 256);
         for (const [r, c] of [[124, '#c9a25a'], [112, '#2a3a5a'], [70, '#7a2a22'], [24, '#c9a25a']]) { g.strokeStyle = c; g.lineWidth = r > 100 ? 6 : 10; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); }
-      }) }), 2.25, .008, .2, -Math.PI / 2, 0, 0, false);
-      const table = new T.Group(); table.position.set(1.25, 0, .2); G.add(table);
+      }) }), 2.3, .008, .55, -Math.PI / 2, 0, 0, false);
+      const table = new T.Group(); table.position.set(.7, 0, 1.25); G.add(table);
       add(table, new T.CylinderGeometry(.34, .34, .04, 28), wood, 0, .48, 0);
       add(table, new T.CylinderGeometry(.04, .05, .46, 10), wood, 0, .24, 0);
       add(table, new T.CylinderGeometry(.2, .22, .03, 20), wood, 0, .015, 0);
@@ -105,11 +106,11 @@
         cat = window.makeCat(T, {
           start: 'rug',
           spots: {
-            // route: waypoints from the open floor near the tea table out to the spot
-            rug:    { x: 2.25, y: 0, z: .25, heading: -2.4, pose: 'sleep' },
-            hearth: { x: 2.75, y: 0, z: -.45, heading: Math.PI / 2, pose: 'sit' },
-            sill:   { x: -1.05, y: 1.01, z: -2.86, heading: Math.PI, pose: 'sit', route: [[.9, .9], [-1.45, .55]], up: [-1.45, -1.9], down: [-1.45, -1.9] },
-            corner: { x: -.9, y: 0, z: 1.6, heading: .6, pose: 'loaf' }
+            // route: waypoints from the hub (open floor at 0.45, -0.25) out to the spot
+            rug:    { x: 2.35, y: 0, z: .55, heading: -2.4, pose: 'sleep', route: [[.45, -.25], [1.75, -.45]] },
+            hearth: { x: 2.75, y: 0, z: 1.1, heading: Math.PI / 2, pose: 'sit', route: [[.45, -.25], [1.75, -.45], [2.45, -.05]] },
+            sill:   { x: -1.05, y: 1.01, z: -2.86, heading: Math.PI, pose: 'sit', route: [[.45, -.25], [-1.45, .55]], up: [-1.45, -1.9], down: [-1.45, -1.9] },
+            corner: { x: -.9, y: 0, z: 1.6, heading: .6, pose: 'loaf', route: [[.45, -.25]] }
           }
         });
         G.add(cat.group);
@@ -127,8 +128,8 @@
       }
       // where the reader can't walk (x, z in metres), besides the shared furniture
       function block(x, z) {
-        if (Math.hypot(x - 1.8, z + 1.05) < .55 || Math.hypot(x - 1.8, z - 1.5) < .55) return true;   // armchairs
-        if (Math.hypot(x - 1.25, z - .2) < .42) return true;                                          // tea table
+        if (Math.hypot(x - 1.1, z - .35) < .6 || Math.hypot(x - 1.55, z - 1.7) < .6) return true;     // armchairs
+        if (Math.hypot(x - .7, z - 1.25) < .42) return true;                                          // tea table
         if (x > 2.9 && Math.abs(z - .2) < 1.5) return true;                                           // hearth slab
         return false;
       }

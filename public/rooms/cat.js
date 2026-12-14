@@ -60,8 +60,11 @@
     function plan(to) {
       const a = spots[at], b = spots[to], pts = [];
       if (a.y > .05) pts.push({ x: a.down[0], y: 0, z: a.down[1], jump: true });              // hop down first
-      for (const p of [...(a.route || [])].reverse()) pts.push({ x: p[0], y: 0, z: p[1] });
-      for (const p of (b.route || [])) pts.push({ x: p[0], y: 0, z: p[1] });
+      // shared leading waypoints are walked once: go back only to where the two routes part
+      const ra = a.route || [], rb = b.route || []; let k = 0;
+      while (k < ra.length && k < rb.length && ra[k][0] === rb[k][0] && ra[k][1] === rb[k][1]) k++;
+      for (const p of ra.slice(Math.max(0, k - 1)).reverse()) pts.push({ x: p[0], y: 0, z: p[1] });
+      for (const p of rb.slice(k)) pts.push({ x: p[0], y: 0, z: p[1] });
       if (b.y > .05) { pts.push({ x: b.up[0], y: 0, z: b.up[1] }); pts.push({ x: b.x, y: b.y, z: b.z, jump: true }); }
       else pts.push({ x: b.x, y: 0, z: b.z });
       S.path = pts.filter((p, i) => !i || p.jump || Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > .05);
