@@ -124,6 +124,7 @@
     leaf.style.display = 'block';
     const sign = dbl ? (dir > 0 ? -1 : 1) : -1;
     const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
+    window.Sound && Sound.sfx('page');
     return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 680).then(() => {
       B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); return true;
     });
@@ -385,6 +386,7 @@
     fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
     if (dbl) L.style.visibility = 'hidden';
     setLeaf(leaf, 0); leaf.style.display = 'block';
+    window.Sound && Sound.sfx('open');
     await new Promise(r => setTimeout(r, 450)); // let the reader see the closed cover first
     await animateLeaf(leaf, 0, -180, 1150);
     leaf.style.display = 'none'; L.style.visibility = ''; B.turning = false; show();
@@ -393,6 +395,7 @@
     if (calm() || B.walking) return;
     if (B.turning) await new Promise(r => { const t = setInterval(() => { if (!B.turning) { clearInterval(t); r(); } }, 40); });
     B.turning = true; zoom(false); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false);
+    window.Sound && Sound.sfx('close');
     const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
     if (dbl) {
       leaf.className = 'rr-leaf prevD'; renderPage(fr, B.ch, B.page, 'L'); renderCover(bk);
@@ -468,6 +471,10 @@
     show(); place();
     $('#rrTypeV').textContent = B.s.size + 'px';
     if (opts.animate !== false) openingAnim();
+    if (window.Sound) {
+      Sound.room = { label: 'Room sounds: rain, fire, wind', get on() { return !!B.s.sound.on; }, set: on => setSound(on) };
+      Sound.onRoomSettings = () => { toggleDrawer('#rrSet', true); setTimeout(() => { const m = $('#rrSet [data-k=vol]'); m && m.scrollIntoView({ block: 'center' }); }, 60); };
+    }
     try { if (!localStorage.getItem('il_dict_hint')) { localStorage.setItem('il_dict_hint', '1'); setTimeout(() => B.cb.toast && B.cb.toast('Tip: press and hold any word to see its translation'), 2600); } } catch (_) {}
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
@@ -542,6 +549,7 @@
     if (!B.open) return; B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
+    if (window.Sound) { Sound.room = null; Sound.onRoomSettings = null; Sound.close(); }
     zoom(false);
     B.cb.close && B.cb.close();
   }
@@ -573,7 +581,8 @@
     $('#rrSetBtn').onclick = () => toggleDrawer('#rrSet');
     $('#rrTocBtn').onclick = () => toggleDrawer('#rrToc');
     $('#rrToc').onclick = e => { if (e.target.closest('[data-x]')) return toggleDrawer('#rrToc', false); const b = e.target.closest('[data-ch]'); if (!b) return; go(+b.dataset.ch, +(b.dataset.pi || 0), +(b.dataset.w || 0)); if (innerWidth < 900) toggleDrawer('#rrToc', false); };
-    $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(!(window.RoomAudio && RoomAudio.running && B.s.sound.on)); };
+    // ♪ opens the shared Music & sounds panel; its "Room sounds" switch drives this room's ambience
+    $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); };
     $('#rrHint').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(true); };
     $('#rrMark').onclick = () => {
       const loc = B.loc; const ex = B.marks.find(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page);

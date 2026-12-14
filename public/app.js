@@ -127,7 +127,7 @@ function startWorld() {
       await World.init($('#gl'), {
         quality, map: drawMini,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
-        openBook: id => openReader(id, { origin: '3d' }), toast,
+        openBook: id => { window.Sound && Sound.sfx('open'); openReader(id, { origin: '3d' }); }, toast,
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -227,9 +227,6 @@ UI = (() => {
   const slider = (id, k, fn) => { const el = $(id); el.value = u[k]; $(id + 'V').textContent = pct(u[k]); el.oninput = () => { const v = +el.value; $(id + 'V').textContent = pct(v); set(k, v); fn(v); }; };
   slider('#qLight', 'light', v => worldReady && World.setLight(v));
   slider('#qSens', 'sens', v => worldReady && World.setSensitivity(v));
-  slider('#qVol', 'vol', v => window.RoomAudio && RoomAudio.setVolume(v));
-  $('#qSound').checked = u.sound;
-  $('#qSound').onchange = e => { set('sound', e.target.checked); ambience(); };
   // full screen
   const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -351,16 +348,17 @@ UI = (() => {
   let soundOn = false;
   async function ambience() {
     if (!window.RoomAudio) return;
-    const want = u.sound && view === 'library' && $('#reader').classList.contains('hidden') && !(window.RoomBook && RoomBook.state.open);
+    const amb = window.Sound ? Sound.state.amb.on : u.sound;
+    const want = amb && view === 'library' && $('#reader').classList.contains('hidden') && !(window.RoomBook && RoomBook.state.open);
     if (want && !soundOn) {
       soundOn = true; const ok = await RoomAudio.start();
-      if (!ok) { soundOn = false; toast('Sound is not supported in this browser.'); set('sound', false); $('#qSound').checked = false; return; }
-      RoomAudio.setMix({}); RoomAudio.setAuto({ fire: .35, wind: .14 }); RoomAudio.setVolume(u.vol); RoomAudio.setMuted(false);
+      if (!ok) { soundOn = false; toast('Sound is not supported in this browser.'); window.Sound && Sound.setAmbience(false); return; }
+      RoomAudio.setMix({}); RoomAudio.setAuto({ fire: .35, wind: .14 }); RoomAudio.setVolume(.8); RoomAudio.setMuted(false);
     } else if (!want && soundOn) { soundOn = false; if (!(window.RoomBook && RoomBook.state.open)) RoomAudio.setMuted(true); }
   }
 
   // ---- contextual: hide movement controls while a book is opening; keep state in sync ----
-  setInterval(() => { if (u.sound || soundOn) ambience(); if (!worldReady || view !== 'library') return; const st = World.state(); lib.classList.toggle('bookfocus', st.openBook); }, 300);
+  setInterval(() => { if ((window.Sound ? Sound.state.amb.on : u.sound) || soundOn) ambience(); if (!worldReady || view !== 'library') return; const st = World.state(); lib.classList.toggle('bookfocus', st.openBook); }, 300);
   setTimeout(() => $('#help').classList.add('fade'), 12000);
 
   // first paint
@@ -744,6 +742,9 @@ $('#mbody').addEventListener('click', e => {
   if (t.dataset.ren) { const c = Store.get(t.dataset.ren); const h = t.closest('.coll').querySelector('h3'); const inp = document.createElement('input'); inp.type = 'text'; inp.value = c.name; inp.maxLength = 60; h.replaceWith(inp); inp.focus(); const done = () => { const v = inp.value.trim(); if (v && v !== c.name) Store.set(t.dataset.ren, { ...c, name: v }); else renderMine(); }; inp.onblur = done; inp.onkeydown = k => { if (k.key === 'Enter') inp.blur(); }; }
 }, true);
 
+
+// ---------- music & sounds panel ----------
+document.addEventListener('click', e => { const b = e.target.closest('[data-sound-open]'); if (!b || !window.Sound) return; e.preventDefault(); e.stopPropagation(); UI && UI.closeSheets(); Sound.open(); }, true);
 
 // ---------- dictionary: saved words and lookups in the plain-text reader ----------
 const vocabId = w => { let h = 2166136261; for (const c of w.toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return 'v_' + h.toString(36); };

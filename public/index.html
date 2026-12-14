@@ -143,6 +143,7 @@ body[data-view=library] .top{background:linear-gradient(to bottom,rgba(10,7,4,.8
   <div class="right">
     <span class="acct" id="acct">Connecting…</span>
     <button class="tbtn" id="authBtn">Sign in</button>
+    <button class="tbtn ib" id="sndBtn" data-sound-open title="Music and sounds" aria-label="Music and sounds">♪</button>
     <button class="tbtn ib" id="immBtn" title="Immersive mode (I)" aria-label="Immersive mode"><svg class="ico"><use href="#i-immerse"/></svg></button>
     <button class="tbtn ib" id="fsBtn" title="Full screen" aria-label="Full screen"><svg class="ico"><use href="#i-full"/></svg></button>
     <button class="tbtn ib" id="qsBtn" title="Quick settings" aria-label="Quick settings" aria-expanded="false"><svg class="ico"><use href="#i-gear"/></svg></button>
@@ -172,8 +173,7 @@ body[data-view=library] .top{background:linear-gradient(to bottom,rgba(10,7,4,.8
   <div class="lab">Scene</div>
   <label class="sl">Lighting <span id="qLightV">100%</span><input type="range" id="qLight" min=".5" max="1.6" step=".05" value="1"></label>
   <label class="sl">Camera sensitivity <span id="qSensV">100%</span><input type="range" id="qSens" min=".3" max="2.5" step=".05" value="1"></label>
-  <div class="row"><span>Library ambience</span><input type="checkbox" class="sw" id="qSound" aria-label="Library ambience sound"></div>
-  <label class="sl">Sound volume <span id="qVolV">60%</span><input type="range" id="qVol" min="0" max="1" step=".05" value=".6"></label>
+  <button class="tbtn" id="qSnd" data-sound-open style="width:100%;justify-content:center;height:44px;margin:4px 0">♪ Music &amp; sounds…</button>
   <div class="lab">Screen &amp; interface</div>
   <div class="row"><span>Full screen</span><input type="checkbox" class="sw" id="qFs" aria-label="Full screen"></div>
   <p class="note hidden" id="qFsNote">This browser can’t go full screen. On iPhone, use Share → Add to Home Screen for a full-screen app.</p>
@@ -678,6 +678,24 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 /* quick text size */
 #rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:64px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
 
+
+/* music & sounds panel */
+#snd{position:fixed;z-index:88;top:calc(var(--topH) + var(--sat) + 6px);right:max(8px,var(--sar));width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - var(--topH) - var(--sat) - 18px);overflow:auto;border-radius:16px;padding:14px 16px 12px;font:14px/1.4 var(--sans);overscroll-behavior:contain}
+#rr ~ #snd,#snd{background:rgba(20,15,10,.95)}
+@media(max-width:600px){#snd{left:max(8px,var(--sal));right:max(8px,var(--sar));width:auto;top:auto;bottom:max(8px,var(--sab));border-radius:20px;max-height:min(80dvh,660px)}}
+.snd-h{display:flex;justify-content:space-between;align-items:center}.snd-h h3{font:600 13px var(--disp);letter-spacing:.08em;color:#e9cf93;margin:0}
+.snd-h div{display:flex;gap:6px}#snd button{border:1px solid rgba(212,168,87,.28);background:rgba(0,0,0,.25);color:#efe6d4;border-radius:10px;min-width:40px;height:40px;font-size:15px}
+#snd button.on{background:#d4a857;color:#1a1208;border-color:#d4a857}
+#snd section{border-top:1px solid rgba(212,168,87,.15);margin-top:10px;padding-top:8px}#snd h4{font:600 11.5px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:#b8a88a;margin:2px 0 8px}
+.snd-sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;min-height:44px;font-size:13.5px}.snd-sl span{color:#b8a88a;font-size:12.5px}.snd-sl input{grid-column:1/-1;width:100%;accent-color:#d4a857;height:28px}
+.snd-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;font-size:13.5px}
+.snd-now b{display:block;font:600 16px var(--serif);color:#f3dfae}.snd-now small{color:#b8a88a}
+.snd-bar{height:3px;background:rgba(212,168,87,.15);border-radius:3px;margin:8px 0;overflow:hidden}.snd-bar i{display:block;height:100%;width:0;background:#d4a857}
+.snd-ctl{display:flex;gap:8px;align-items:center}.snd-ctl .big{min-width:56px;height:48px;font-size:18px;background:#d4a857!important;color:#1a1208!important;border-color:#d4a857!important}
+#snd details summary{cursor:pointer;color:#d4a857;font-size:12.5px;margin:6px 0}
+#snd .snd-tr{display:block;width:100%;text-align:left;height:auto;min-height:40px;padding:8px 10px;margin:3px 0;font-size:13.5px}#snd .snd-tr.cur{border-color:#d4a857;color:#f3dfae}
+#snd .snd-link{width:100%;height:auto;min-height:40px;margin-top:4px;font-size:13px;color:#e9cf93}
+.snd-cr{display:block;color:#8f826a;font-size:11px;margin-top:10px}
 /* dictionary card */
 #dictCard{position:fixed;z-index:90;width:min(380px,calc(100vw - 24px));max-height:min(70vh,520px);overflow:auto;background:rgba(20,15,10,.96);color:#efe6d4;border:1px solid rgba(212,168,87,.35);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:14px 16px 12px;font:14px/1.45 var(--sans);backdrop-filter:blur(14px)}
 #dictCard.dsheet{left:max(8px,env(safe-area-inset-left))!important;right:max(8px,env(safe-area-inset-right));top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:auto;border-radius:18px}
@@ -725,7 +743,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     </button>
     <button class="rr-b" id="rrMark" aria-label="Bookmark this page" title="Bookmark (B)">❑</button>
     <button class="rr-b" id="rrNoteBtn" aria-label="Notes" title="Notes (N)">✎<sup></sup></button>
-    <button class="rr-b rr-hide-s" id="rrSound" aria-label="Ambient sound" aria-pressed="false" title="Ambient sound">♪</button>
+    <button class="rr-b" id="rrSound" data-sound-open aria-label="Music and sounds" title="Music and sounds">♪</button>
     <button class="rr-b rr-hide-s" id="rrText" title="Switch to the plain text view">Text view</button>
     <button class="rr-b rr-hide-s" id="rrAsk">Ask</button>
     <button class="rr-b" id="rrSetBtn" aria-label="Room and book settings">⚙ <span class="rr-hide-s">Room</span></button>
@@ -766,9 +784,10 @@ try {
   await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
+await load('sound.js?v=snd1');
 await load('dict.js?v=dict3');
-await load('roombook.js?v=dict1');
-await load('app.js?v=dict1');
+await load('roombook.js?v=snd1');
+await load('app.js?v=snd1');
 </script>
 </body>
 </html>
