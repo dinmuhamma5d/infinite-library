@@ -1,124 +1,225 @@
-// Infinite Library — Knowledge Universe (2D canvas force graph). Exposes window.Universe.
-(function () {
-  'use strict';
-  const ROOMS = window.IL_ROOMS, BOOKS = window.IL_BOOKS.filter(b => !b.online);
-  const SUBJ = ROOMS.filter(r => !['hall', 'personal'].includes(r.id));
-  const U = { nodes: [], edges: [], byId: new Map(), cam: { x: 0, y: 0, k: .55 }, camT: null, hover: null, sel: null, cb: {}, cv: null, g: null, stars: [], running: false };
-
-  function build() {
-    const add = (n) => { U.nodes.push(n); U.byId.set(n.id, n); return n; };
-    SUBJ.forEach((r, i) => { const a = i / SUBJ.length * Math.PI * 2 - Math.PI / 2; add({ id: 'r:' + r.id, type: 'room', label: r.name.replace(' Library', '').replace(' and Creativity', ' & Creativity'), room: r, x: Math.cos(a) * 760, y: Math.sin(a) * 760, r: 26, color: r.color }); });
-    const concepts = new Map(), authors = new Map(); const CC = {}; BOOKS.forEach(b => b.concepts.forEach(c => CC[c] = (CC[c] || 0) + 1));
-    BOOKS.forEach((b, i) => {
-      const rn = U.byId.get('r:' + b.room);
-      const n = add({ id: 'b:' + b.id, type: 'book', label: b.title, book: b, x: rn.x + (Math.random() - .5) * 120, y: rn.y + (Math.random() - .5) * 120, r: 9, color: rn.color });
-      U.edges.push([n, rn, 'subject']);
-      if (!authors.has(b.author)) authors.set(b.author, add({ id: 'a:' + b.author, type: 'author', label: b.author, x: n.x + 30, y: n.y + 30, r: 7, color: '#b7a6d6' }));
-      U.edges.push([n, authors.get(b.author), 'author']);
-      b.concepts.forEach(c => { if (CC[c] < 2) return; if (!concepts.has(c)) concepts.set(c, add({ id: 'c:' + c, type: 'concept', label: c, x: n.x * .6, y: n.y * .6, r: 4.5, color: '#efe6d4' })); U.edges.push([n, concepts.get(c), 'concept']); });
-    });
-    U.nodes.forEach(n => { n.vx = 0; n.vy = 0; n.nb = new Set(); });
-    U.edges.forEach(([a, b]) => { a.nb.add(b); b.nb.add(a); });
-    U.nodes.filter(n => n.type === 'concept').forEach(n => { n.r = 3.5 + n.nb.size * 1.2; });
-    for (let it = 0; it < 360; it++) step(1 - it / 380);
-    for (let i = 0; i < 260; i++) U.stars.push([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 1.2 + .2, Math.random()]);
+// Knowledge Universe: stable subject orbits, then the direct links of a selection.
+window.Universe = (() => {
+  const books = IL_BOOKS.filter(b => !b.online), nodes = new Map(), history = [];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function node(id, type, label, color, extra) {
+    if (!nodes.has(id)) nodes.set(id, {id,type,label,color,nb:new Set(),...extra});
+    return nodes.get(id);
   }
-  function step(alpha) {
-    const N = U.nodes;
-    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
-      const a = N[i], b = N[j]; let dx = b.x - a.x, dy = b.y - a.y; let d2 = dx * dx + dy * dy + .01;
-      const rep = (a.type === 'room' && b.type === 'room' ? 90000 : 2600) / d2; const d = Math.sqrt(d2);
-      dx /= d; dy /= d; a.vx -= dx * rep; a.vy -= dy * rep; b.vx += dx * rep; b.vy += dy * rep;
-    }
-    for (const [a, b, kind] of U.edges) {
-      const L = kind === 'subject' ? 120 : kind === 'author' ? 50 : 150, s = kind === 'concept' ? .006 : .02;
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - L) * s;
-      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
-    }
-    for (const n of N) {
-      if (n.type === 'room') { const d = Math.hypot(n.x, n.y) || 1; n.vx += (n.x / d * 760 - n.x) * .02; n.vy += (n.y / d * 760 - n.y) * .02; }
-      n.vx -= n.x * .0008; n.vy -= n.y * .0008;
-      n.x += Math.max(-30, Math.min(30, n.vx * alpha)); n.y += Math.max(-30, Math.min(30, n.vy * alpha)); n.vx *= .55; n.vy *= .55;
+  const rooms = IL_ROOMS.filter(r => !['hall','personal'].includes(r.id)).map(r =>
+    node('r:'+r.id, 'room', r.short, r.color, {room:r}));
+  for (const b of books) {
+    const room = nodes.get('r:'+b.room), book = node('b:'+b.id,'book',b.title,room.color,{book:b});
+    const author = node('a:'+b.author,'author',b.author,'#ceb4fa');
+    for (const other of [room, author, ...b.concepts.map(c=>node('c:'+c,'concept',c,'#f0cc87'))]) {
+      book.nb.add(other); other.nb.add(book);
     }
   }
-
-  const W2S = (x, y) => [(x - U.cam.x) * U.cam.k + U.cv.clientWidth / 2, (y - U.cam.y) * U.cam.k + U.cv.clientHeight / 2];
-  const S2W = (x, y) => [(x - U.cv.clientWidth / 2) / U.cam.k + U.cam.x, (y - U.cv.clientHeight / 2) / U.cam.k + U.cam.y];
-
+  const randomBook = {type:'discover',label:'Discover',color:'#ebc987'};
+  const stars = Array.from({length:540},()=>[Math.random(),Math.random(),Math.random()]);
+  let cv, g, cb, selected, hover, running=false, frame=0, started=0, zoomStart=0, from=1, goal=1;
+  let k=1, dx=0, dy=0, spots=[], cx=0, cy=0, layer='book';
+  const tau = Math.PI*2, ease = x=>1-(1-x)**3;
+  function invalidate() { if (running && !frame) frame=requestAnimationFrame(draw); }
+  function place(n,x,y,r,hub=false) {
+    spots.push({n,x:cx+dx+x*k,y:cy+dy+y*k,r:r*Math.min(1.6,Math.sqrt(k)),hub});
+  }
+  function layout(w,h,progress) {
+    const small=w<800, top=small?123:80;
+    const right=selected&&!small?368:0, bottom=selected&&small?h*.37:52;
+    cx=(w-right)/2; cy=top+Math.max(80,h-top-bottom)/2;
+    const rx=Math.max(90,cx-(small?43:110)), ry=Math.max(60,cy-top-(small?25:46));
+    const radius=Math.min(rx,ry), size=Math.max(14,Math.min(29,radius*.115));
+    spots=[];
+    if (selected) {
+      place(selected,0,0,size,true);
+      const links=[...selected.nb], count=links.length;
+      links.forEach((n,i)=>{
+        const inner=count>15 && i<Math.floor(count*.37), split=count>15?Math.floor(count*.37):0;
+        const angle=tau*(inner?i/split:(i-split)/(count-split))-.5*Math.PI;
+        const d=(inner?.57:.94)*progress;
+        place(n,Math.cos(angle)*rx*d,Math.sin(angle)*ry*d,small?7:10);
+      });
+    } else {
+      place(randomBook,0,0,size*1.16,true);
+      rooms.forEach((room,i)=>{
+        const a=tau*i/rooms.length-Math.PI/2;
+        const x=rx*.87*Math.cos(a)*progress,y=ry*.87*Math.sin(a)*progress;
+        place(room,x,y,size,true);
+        const satellites = layer==='book' ? [...room.nb] :
+          [...new Set([...room.nb].flatMap(book=>[...book.nb].filter(n=>n.type===layer)))];
+        const orbit=Math.min(86,Math.max(29,radius*.29));
+        satellites.forEach((n,j)=>{
+          const angle=j*2.39996+i, d=orbit*(.59+.51*Math.sqrt((j+1)/satellites.length));
+          place(n,x+d*Math.cos(angle),y+d*Math.sin(angle),small?2.3:3.6);
+        });
+      });
+    }
+  }
+  function circle(x,y,r,fill,stroke) {
+    g.beginPath();g.arc(x,y,r,0,tau);
+    if(fill){g.fillStyle=fill;g.fill()}
+    if(stroke){g.strokeStyle=stroke;g.stroke()}
+  }
+  function glow(x,y,r,color) {
+    const grad=g.createRadialGradient(x,y,0,x,y,r);
+    grad.addColorStop(0,color+'55');grad.addColorStop(1,color+'00');circle(x,y,r,grad);
+  }
+  const icons = {
+    cs:'M-14 -10H14V7H-14ZM0 7V12M-7 12H7M-7 -6L-3 -2L-7 2M0 2H7',
+    history:'M-14 -5L0 -13L14 -5ZM-10 -2V9M-4 -2V9M4 -2V9M10 -2V9M-14 12H14',
+    philosophy:'M4 -13A13 13 0 1 0 12 7A13 13 0 0 1 4 -13ZM10 -10V-2M6 -6H14',
+    math:'M-14 10L0 -14L14 10ZM0 -14V10M0 5H5V10',
+    art:'M-4 4Q7 -13 14 -14Q13 -7 0 8ZM-4 4Q-10 2 -10 9L-14 12Q-3 15 0 8',
+    forbidden:'M-10 -2H10V13H-10ZM-6 -2V-7A6 6 0 0 1 6 -7V-2M0 3V9',
+    author:'M-6 -7A6 6 0 1 0 6 -7A6 6 0 1 0 -6 -7M-12 12A12 10 0 0 1 12 12Z',
+    concept:'M0 -15L12 0L0 15L-12 0ZM0 -15V15M-12 0H12'
+  };
+  function hub(s) {
+    const {x,y,r,n}=s, c=n.color;
+    glow(x,y,r*4,c);
+    circle(x,y,r+6,null,c+'66');circle(x,y,r,'#10141f',c);
+    const grad=g.createLinearGradient(x-r,y-r,x+r,y+r);
+    grad.addColorStop(0,c+'bc');grad.addColorStop(1,c+'15');circle(x,y,r-2,grad);
+    g.save();g.translate(x,y);g.scale(r/24,r/24);
+    g.strokeStyle='#fff2d9';g.lineWidth=1.4;
+    const icon=icons[n.room?.id || n.type];
+    if(icon) g.stroke(new Path2D(icon));
+    else if(n.room?.id!=='science'){
+      for(const sign of [-1,1]){
+        g.beginPath();g.moveTo(0,-7);g.quadraticCurveTo(sign*6,-11,sign*14,-9);
+        g.lineTo(sign*14,9);g.quadraticCurveTo(sign*6,7,0,11);g.closePath();g.stroke();
+      }
+    } else {
+      for(let i=0;i<3;i++){
+        g.rotate(Math.PI/3);g.beginPath();g.ellipse(0,0,15,5,0,0,tau);g.stroke();
+      }
+      circle(0,0,2.5,'#fff2d9');
+    }
+    g.restore();
+  }
   function draw(t) {
-    const cv = U.cv, g = U.g, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createRadialGradient(w * .5, h * .45, 0, w * .5, h * .5, Math.max(w, h) * .8); bg.addColorStop(0, '#15101a'); bg.addColorStop(1, '#060508');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    for (const [sx, sy, sr, tw] of U.stars) { const x = ((sx * 1400 - U.cam.x * .15) % w + w) % w, y = ((sy * 1400 - U.cam.y * .15) % h + h) % h; g.globalAlpha = .25 + .35 * Math.sin(t / 1200 + tw * 20) ** 2; g.fillStyle = '#efe6d4'; g.fillRect(x, y, sr, sr); }
-    g.globalAlpha = 1;
-    const focus = U.hover || U.sel; const lit = focus ? new Set([focus, ...focus.nb]) : null;
-    // region halos
-    for (const n of U.nodes) if (n.type === 'room') { const [x, y] = W2S(n.x, n.y); const R = 300 * U.cam.k; const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, hexA(n.color, .10)); gr.addColorStop(1, hexA(n.color, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); }
-    // edges
-    for (const [a, b, kind] of U.edges) {
-      const on = lit && lit.has(a) && lit.has(b) && (a === focus || b === focus);
-      g.strokeStyle = on ? 'rgba(232,200,130,.85)' : kind === 'concept' ? 'rgba(212,168,87,.10)' : 'rgba(212,168,87,.22)';
-      if (lit && !on) g.strokeStyle = 'rgba(212,168,87,.05)';
-      g.lineWidth = on ? 1.6 : 1; const [x1, y1] = W2S(a.x, a.y), [x2, y2] = W2S(b.x, b.y);
-      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    frame=0;
+    if(!running)return;
+    const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+    if(!w||!h)return;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+    g.setTransform(dpr,0,0,dpr,0,0);
+    const p=reduce.matches?1:Math.min(1,Math.max(0,t-started)/480);
+    const z=reduce.matches?1:Math.min(1,Math.max(0,t-zoomStart)/200);
+    k=from+(goal-from)*ease(z);
+    layout(w,h,.64+.36*ease(p));
+    const bg=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.72);
+    bg.addColorStop(0,'#192239');bg.addColorStop(.6,'#10121f');bg.addColorStop(1,'#080810');
+    g.fillStyle=bg;g.fillRect(0,0,w,h);
+    for(const [a,b,r] of stars) {
+      g.fillStyle=r>.85?'#efdfc48a':'#b6c8f83d';g.fillRect(a*w,b*h,r*1.65+.2,r*1.65+.2);
     }
-    // nodes
-    for (const n of U.nodes) {
-      const [x, y] = W2S(n.x, n.y); if (x < -60 || y < -60 || x > w + 60 || y > h + 60) continue;
-      const dim = lit && !lit.has(n); g.globalAlpha = dim ? .25 : 1;
-      const r = n.r * Math.max(.6, Math.min(1.8, U.cam.k * 1.4));
-      if (n.type === 'room') { g.fillStyle = n.color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = 'rgba(240,220,170,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.stroke(); }
-      else if (n.type === 'book') { g.fillStyle = n.color; g.fillRect(x - r * .75, y - r, r * 1.5, r * 2); g.strokeStyle = '#e9cf93'; g.lineWidth = 1; g.strokeRect(x - r * .75, y - r, r * 1.5, r * 2); }
-      else if (n.type === 'author') { g.fillStyle = n.color; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-r * .7, -r * .7, r * 1.4, r * 1.4); g.restore(); }
-      else { g.fillStyle = '#efe6d4'; g.beginPath(); g.arc(x, y, r * .7, 0, 7); g.fill(); }
-      if (n === U.sel) { g.strokeStyle = '#f3dfae'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 10, 0, 7); g.stroke(); }
-      const showLabel = n.type === 'room' || n === focus || (lit && lit.has(n)) || (n.type === 'book' && U.cam.k > .75) || (n.type !== 'book' && U.cam.k > 1.1);
-      if (showLabel) {
-        g.font = n.type === 'room' ? '600 15px Cinzel, Georgia, serif' : n.type === 'book' ? 'italic 14px "EB Garamond", Georgia, serif' : '12px Inter, sans-serif';
-        g.fillStyle = n.type === 'room' ? '#f3dfae' : n.type === 'concept' ? '#cdbfa6' : '#efe6d4'; g.textAlign = 'center';
-        const lab = n.label.length > 34 ? n.label.slice(0, 32) + '…' : n.label;
-        g.fillText(lab, x, y + r + (n.type === 'room' ? 24 : 15));
+    g.globalAlpha=.2+.8*p;
+    let root=spots[0];
+    const hubs=spots.filter(s=>s.hub);
+    if(!selected) {
+      for(const f of [.52,1,1.21]){
+        g.strokeStyle='#e5c78524';g.beginPath();g.ellipse(root.x,root.y,Math.abs(hubs[3].x-root.x)*f,Math.abs(hubs[1].y-root.y)*f,0,0,tau);g.stroke();
       }
     }
-    g.globalAlpha = 1;
+    for(const s of spots.slice(1)){
+      if(s.hub) root=s;
+      const a=s.hub?spots[0]:root;
+      const active=hover===s.n||hover===a.n;
+      g.strokeStyle=active?'#f5d489b0':s.n.color+(selected?'68':s.hub?'51':'3a');
+      g.beginPath();g.moveTo(a.x,a.y);
+      g.quadraticCurveTo((a.x+s.x)/2+(a.y-s.y)*.1,(a.y+s.y)/2+(s.x-a.x)*.1,s.x,s.y);g.stroke();
+      if(s.hub)continue;
+      const {x,y,n}=s,r=s.r*(hover===n?1.4:1);
+      if(active)glow(x,y,r*4,n.color);
+      if(n.type==='book'){
+        g.fillStyle=n.color;g.fillRect(x-r*.73,y-r,1.46*r,2*r);
+        g.fillStyle='#fff2dcaa';g.fillRect(x-r*.48,y-r,1,2*r);
+      }else if(n.type==='author'){
+        g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle=n.color;g.fillRect(-r*.72,-r*.72,1.44*r,1.44*r);g.restore();
+      }else circle(x,y,r,n.color);
+    }
+    for(const s of hubs)hub(s);
+    const labels=[];
+    g.textAlign='center';g.textBaseline='middle';
+    for(const s of [...spots].sort((a,b)=>Number(b.n===hover)-Number(a.n===hover)||Number(b.hub)-Number(a.hub))){
+      const {n,x,y,r}=s, hot=hover===n;
+      if(!s.hub&&!hot&&!selected&&k<1.8)continue;
+      const compact=w<800;
+      g.font=s.hub?'bold '+(compact?12:15)+'px Georgia':'12px system-ui';
+      let label=n.label;
+      if(n.type==='room'&&s.hub&&!compact)label+='  ·  '+n.nb.size;
+      if(label.length>30&&!hot)label=label.slice(0,28)+'…';
+      const width=Math.min(w-18,g.measureText(label).width+16), left=Math.min(w-width-6,Math.max(6,x-width/2)), top=y+r+(s.hub?8:5);
+      if(!hot&&!s.hub&&labels.some(b=>left<b[2]&&left+width>b[0]&&top<b[3]&&top+24>b[1]))continue;
+      labels.push([left,top,left+width,top+24]);
+      g.fillStyle=hot?'#40342a':'#0d101dec';g.beginPath();g.roundRect(left,top,width,23,7);g.fill();
+      g.fillStyle=s.hub||hot?'#ffe7b6':'#e0e5f5';g.fillText(label,left+width/2,top+11.5,width-10);
+      s.label=[left,top,width];
+    }
+    g.globalAlpha=1;
+    if(p<1||z<1)invalidate();
   }
-  function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
-
-  function loop(t) {
-    if (!U.running) return; requestAnimationFrame(loop);
-    if (U.camT) { const c = U.camT, k = Math.min(1, (t - c.t0) / 700), e = 1 - Math.pow(1 - k, 3); U.cam.x = c.x0 + (c.x - c.x0) * e; U.cam.y = c.y0 + (c.y - c.y0) * e; U.cam.k = c.k0 + (c.k - c.k0) * e; if (k >= 1) U.camT = null; }
-    draw(t);
+  function select(n,remember=true) {
+    if(n===randomBook)n=nodes.get('b:'+books[Math.floor(Math.random()*books.length)].id);
+    if(remember&&selected&&selected!==n)history.push(selected);
+    selected=n;hover=null;dx=dy=0;from=goal=k=1;started=performance.now();
+    cb.select(n);invalidate();
   }
-  function flyTo(x, y, k) { U.camT = { t0: performance.now(), x0: U.cam.x, y0: U.cam.y, k0: U.cam.k, x, y, k: k || U.cam.k }; }
-  function nodeAt(sx, sy) { const [wx, wy] = S2W(sx, sy); let best = null, bd = 1e9; for (const n of U.nodes) { const d = Math.hypot(n.x - wx, n.y - wy) * U.cam.k; const r = Math.max(10, n.r * Math.max(.6, Math.min(1.8, U.cam.k * 1.4)) + 6); if (d < r && d < bd) { best = n; bd = d; } } return best; }
-
-  function bind() {
-    const cv = U.cv; const ptrs = new Map(); let drag = null, pinch = null, moved = 0;
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; U.camT = null; if (ptrs.size === 1) drag = [e.clientX, e.clientY]; if (ptrs.size === 2) { const p = [...ptrs.values()]; pinch = { d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), k: U.cam.k }; drag = null; } });
-    cv.addEventListener('pointermove', e => {
-      const r = cv.getBoundingClientRect();
-      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pinch && ptrs.size === 2) { const p = [...ptrs.values()]; const d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); U.cam.k = Math.max(.2, Math.min(4, pinch.k * d / pinch.d)); moved = 99; return; }
-      if (drag) { const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; moved += Math.abs(dx) + Math.abs(dy); U.cam.x -= dx / U.cam.k; U.cam.y -= dy / U.cam.k; drag = [e.clientX, e.clientY]; cv.style.cursor = 'grabbing'; return; }
-      const n = nodeAt(e.clientX - r.left, e.clientY - r.top); if (n !== U.hover) { U.hover = n; cv.style.cursor = n ? 'pointer' : 'grab'; }
-    });
-    const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { if (drag && moved < 6) { const r = cv.getBoundingClientRect(); select(nodeAt(e.clientX - r.left, e.clientY - r.top)); } drag = null; cv.style.cursor = 'grab'; } };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointerleave', () => { U.hover = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top; const [wx, wy] = S2W(sx, sy); U.cam.k = Math.max(.2, Math.min(4, U.cam.k * Math.exp(-e.deltaY * .0015))); const [wx2, wy2] = S2W(sx, sy); U.cam.x += wx - wx2; U.cam.y += wy - wy2; }, { passive: false });
+  function reset(){ history.length=0;select(null,false); }
+  function hit(x,y) {
+    let nearest=null,dist=Infinity;
+    for(const s of spots) {
+      const l=s.label;
+      if(l&&x>=l[0]&&x<=l[0]+l[2]&&y>=l[1]&&y<=l[1]+23)return s.n;
+      const d=Math.hypot(x-s.x,y-s.y);
+      if(d<Math.max(10,s.r+4)&&d<dist){nearest=s.n;dist=d}
+    }
+    return nearest;
   }
-  function select(n) { U.sel = n; if (n) flyTo(n.x, n.y, Math.max(U.cam.k, n.type === 'room' ? 1.0 : 1.3)); U.cb.select && U.cb.select(n); }
-
-  window.Universe = {
-    init(cv, cb) { U.cv = cv; U.g = cv.getContext('2d'); U.cb = cb || {}; build(); bind(); },
-    start() { if (U.running) return; U.running = true; requestAnimationFrame(loop); },
-    stop() { U.running = false; },
-    zoom(f) { flyTo(U.cam.x, U.cam.y, Math.max(.2, Math.min(4, U.cam.k * f))); },
-    reset() { U.sel = null; U.cb.select && U.cb.select(null); flyTo(0, 0, Math.min(U.cv.clientWidth / 2000, U.cv.clientHeight / 1850)); },
-    focus(id) { const n = U.byId.get(id); if (n) select(n); },
-    find(q) { q = q.toLowerCase().trim(); if (!q) return null; return U.nodes.find(n => n.label.toLowerCase() === q) || U.nodes.find(n => n.label.toLowerCase().startsWith(q)) || U.nodes.find(n => n.label.toLowerCase().includes(q)); },
-    nodes: () => U.nodes, get sel() { return U.sel; }, _U: U
+  function bind(){
+    const pointers=new Map();
+    let moved=0;
+    const xy=e=>{const rect=cv.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top]};
+    const distance=()=>{const [a,b]=pointers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+    function scale(x,y,f){
+      const prev=k;k=goal=from=Math.max(.5,Math.min(6,k*f));
+      dx+=(x-cx-dx)*(1-k/prev);dy+=(y-cy-dy)*(1-k/prev);invalidate();
+    }
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,xy(e));moved=pointers.size>1?99:0;};
+    cv.onpointermove=e=>{
+      const [x,y]=xy(e),old=pointers.get(e.pointerId);
+      if(!old){const n=hit(x,y);if(n!==hover){hover=n;cv.style.cursor=n?'pointer':'grab';invalidate()}return}
+      hover=null;
+      const d=pointers.size===2?distance():0;
+      pointers.set(e.pointerId,[x,y]);
+      if(d){scale(cx,cy,distance()/d);return}
+      dx+=x-old[0];dy+=y-old[1];moved+=Math.hypot(x-old[0],y-old[1]);invalidate();
+    };
+    cv.onpointerup=e=>{
+      if(pointers.delete(e.pointerId)&&!pointers.size&&moved<6){
+        const n=hit(...xy(e)); if(n)select(n);else reset();
+      }
+    };
+    cv.onpointercancel=e=>pointers.delete(e.pointerId);
+    cv.onpointerleave=()=>{hover=null;invalidate()};
+    cv.onwheel=e=>{e.preventDefault();scale(...xy(e),Math.exp(-e.deltaY*.0015))};
+    new ResizeObserver(invalidate).observe(cv);
+  }
+  return {
+    init(canvas,callbacks){cv=canvas;cb=callbacks;g=cv.getContext('2d');bind()},
+    start(){running=true;invalidate()},
+    stop(){running=false;cancelAnimationFrame(frame);frame=0},
+    zoom(f){from=k;goal=Math.max(.5,Math.min(6,goal*f));zoomStart=performance.now();invalidate()},
+    focus(id){if(nodes.has(id))select(nodes.get(id))},
+    back(){select(history.pop()||null,false)},
+    layer(value){layer=value;reset()},
+    search(q){
+      q=q.trim().toLowerCase();if(!q)return [];
+      const rank=n=>n.label.toLowerCase()===q?0:n.label.toLowerCase().startsWith(q)?1:2;
+      return [...nodes.values()].filter(n=>n.label.toLowerCase().includes(q)).sort((a,b)=>rank(a)-rank(b)).slice(0,8);
+    },
+    reset
   };
 })();

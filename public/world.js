@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const T = THREE;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const ROOMS = window.IL_ROOMS, BOOKS = window.IL_BOOKS;
   const WINGS = ROOMS.slice(1); // 9 wings around the hall
   const HR = 18;               // hall radius
@@ -12,10 +13,10 @@
   const EYE = 1.7;
 
   const QUALITY = {
-    low:    { dpr: 0.8, shadows: false, nearBooks: false, dust: 500,  lights: false, env: false, aa: false, post: false, tex: 1, bump: false },
-    medium: { dpr: 1.0, shadows: false, nearBooks: true,  dust: 1400, lights: true,  env: true,  aa: true,  post: true,  tex: 1, bump: true, samples: 0, bloom: .35 },
-    high:   { dpr: 1.5, shadows: true,  nearBooks: true,  dust: 3000, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .45, shadowMap: 2048 },
-    ultra:  { dpr: 2.0, shadows: true,  nearBooks: true,  dust: 4500, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .5, shadowMap: 4096 }
+    low:    { dpr: 0.8, shadows: false, dust: 500,  lights: false, env: false, aa: false, post: false, tex: 1, bump: false },
+    medium: { dpr: 1.0, shadows: false,  dust: 1400, lights: true,  env: true,  aa: true,  post: true,  tex: 1, bump: true, samples: 0, bloom: .35 },
+    high:   { dpr: 1.5, shadows: true,   dust: 3000, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .45, shadowMap: 2048 },
+    ultra:  { dpr: 2.0, shadows: true,   dust: 4500, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .5, shadowMap: 4096 }
   };
 
   // ---------- small utilities ----------
@@ -103,35 +104,6 @@
       noise(g, w, h, 9000 * TS * TS, .1);
     }, [4, 4]);
     TEX.plaster = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a3c2e'; g.fillRect(0, 0, w, h); noise(g, w, h, 4000, .06); }, [6, 6]);
-    TEX.spines = canvasTex(1024, 512, (g, w, h) => {
-      const rows = 4, rh = h / rows;
-      g.fillStyle = '#1a0f08'; g.fillRect(0, 0, w, h);
-      const hues = [[8, 45, 28], [210, 30, 26], [140, 25, 24], [30, 50, 30], [0, 0, 15], [45, 45, 40], [350, 40, 25], [25, 30, 45]];
-      for (let r = 0; r < rows; r++) {
-        let x = 0;
-        while (x < w) {
-          const bw = rr(9, 22), bh = rr(rh * .68, rh * .9), hh = hues[Math.floor(rnd() * hues.length)];
-          if (rnd() < .04) { x += rr(10, 30); continue; }
-          const lit = hh[2] + rr(-6, 6);
-          g.fillStyle = `hsl(${hh[0]},${hh[1]}%,${lit}%)`; g.fillRect(x, r * rh + rh - bh - 6, bw - 1, bh);
-          g.fillStyle = 'rgba(255,220,150,.35)';
-          if (rnd() < .7) { g.fillRect(x + 1, r * rh + rh - bh + 6, bw - 3, 2); g.fillRect(x + 1, r * rh + rh - 22, bw - 3, 2); }
-          g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + bw - 3, r * rh + rh - bh - 6, 2, bh);
-          x += bw;
-        }
-        g.fillStyle = '#3b2414'; g.fillRect(0, r * rh + rh - 6, w, 6);
-        g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, r * rh, w, 10);
-      }
-    });
-    TEX.binding = canvasTex(64, 256, g => {
-      const curve = g.createLinearGradient(0, 0, 64, 0);
-      curve.addColorStop(0, '#494949'); curve.addColorStop(.24, '#fff'); curve.addColorStop(.7, '#ccc'); curve.addColorStop(1, '#555');
-      g.fillStyle = curve; g.fillRect(0, 0, 64, 256);
-      g.fillStyle = '#555'; g.fillRect(5, 54, 54, 60);
-      g.fillStyle = '#fff1bf';
-      for (const y of [10, 20, 48, 117, 222, 232]) g.fillRect(0, y, 64, 4);
-      for (const y of [67, 76, 85, 94]) g.fillRect(14, y, 36, 3);
-    });
     TEX.pages = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#efe4cc'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(120,100,70,${rr(.05, .2)})`; g.fillRect(0, y, w, 1); } });
     TEX.sky = canvasTex(1024, 512, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, 0, h);
@@ -300,8 +272,6 @@
     }
     M.brass = new T.MeshStandardMaterial({ color: 0xe0b56b, roughness: .32, metalness: BQ ? .72 : .28 });
     M.iron = new T.MeshStandardMaterial({ color: 0x222020, roughness: .5, metalness: .7 });
-    M.spines = new T.MeshStandardMaterial({ map: TEX.spines, roughness: .8 });
-    TEX.spines.wrapS = TEX.spines.wrapT = T.RepeatWrapping;
     M.book = new T.MeshStandardMaterial({ roughness: .7, color: 0x302122 });
     M.glass = new T.MeshStandardMaterial({ color: 0xbfd2e0, transparent: true, opacity: .16, roughness: .05, metalness: .2, side: T.DoubleSide, depthWrite: false });
     const post = QUALITY[W.q].post;
@@ -320,46 +290,24 @@
     const l = new T.PointLight(color, intensity, dist, 1.4); l.position.copy(pos); W.scene.add(l); return l;
   }
 
-  // shelf wall: frame boxes + spine texture panel + optional near instanced books
-  function shelfRun(batch, group, M, origin, dirX, dirZ, length, y0, y1, nearBooks, bookBatch) {
-    // origin = start point at floor, run along (dirX,dirZ), shelf faces normal (-dirZ, dirX) toward viewer
-    const ry = Math.atan2(dirX, dirZ) - Math.PI / 2;
-    const mid = new T.Vector3(origin.x + dirX * length / 2, 0, origin.z + dirZ * length / 2);
-    const nx = -dirZ, nz = dirX; // normal into room
-    const h = y1 - y0;
-    // back panel with spines (starting above near rows if near books)
-    const panelY0 = nearBooks ? y0 + 2.5 : y0 + .1;
-    const pg = new T.PlaneGeometry(length, y1 - panelY0);
-    const uv = pg.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length / 4, uv.getY(i) * (y1 - panelY0) / 1.9);
-    const panel = new T.Mesh(pg, M.spines); panel.position.set(mid.x + nx * .05, (panelY0 + y1) / 2, mid.z + nz * .05); panel.rotation.y = ry; panel.receiveShadow = true; group.add(panel);
-    // vertical uprights every ~1.8 m
-    const n = Math.max(1, Math.round(length / 1.8));
-    for (let i = 0; i <= n; i++) {
-      const t = i / n * length; batch.add(M.shelfWood, new T.Vector3(origin.x + dirX * t + nx * .25, y0 + h / 2, origin.z + dirZ * t + nz * .25), [.12, h, .5], ry);
+  // Subdivide long walls so a close-up never upgrades an entire wing.
+  function shelfRun(batch, group, M, origin, dirX, dirZ, length, y0, y1) {
+    const ry = Math.atan2(-dirZ, dirX), h = y1-y0;
+    const at = (x,y,z) => new T.Vector3(origin.x+dirX*x-dirZ*z, y, origin.z+dirZ*x+dirX*z);
+    const n = Math.max(1, Math.round(length/1.8)), rows = Math.round(h/.66);
+    batch.add(M.darkWood, at(length/2,y0+h/2,.015), [length,h,.03],ry);
+    for (let k=0;k<=n;k++) batch.add(M.shelfWood, at(k*length/n,y0+h/2,.25), [.11,h,.5],ry);
+    for (let r=0;r<=rows;r++) {
+      const y=y0+h*r/rows;
+      batch.add(M.darkWood, at(length/2,y,.24), [length,.075,.48],ry);
+      batch.add(M.shelfWood, at(length/2,y,.485), [length,.046,.02],ry);
     }
-    // top cornice
-    batch.add(M.darkWood, new T.Vector3(mid.x + nx * .3, y1 + .15, mid.z + nz * .3), [length, .3, .6], ry);
-    // near rows: shelves boards + instanced books
-    if (nearBooks) {
-      for (let r = 0; r < 3; r++) {
-        const by = y0 + .35 + r * .8;
-        batch.add(M.shelfWood, new T.Vector3(mid.x + nx * .25, by - .03, mid.z + nz * .25), [length, .05, .42], ry);
-        if (bookBatch) {
-          let t = .1;
-          while (t < length - .1) {
-            const bw = rr(.035, .075), bh = rr(.48, .66), dep = rr(.22, .3);
-            if (rnd() < .03) { t += rr(.1, .3); continue; }
-            const lean = 0;
-            const p = new T.Vector3(origin.x + dirX * (t + bw / 2) + nx * (.08 + dep / 2), by + bh / 2, origin.z + dirZ * (t + bw / 2) + nz * (.08 + dep / 2));
-            const hh = [8, 210, 140, 30, 0, 45, 350, 25][Math.floor(rnd() * 8)];
-            bookBatch.push([p, [bw, bh, dep], ry + lean, new T.Color().setHSL(hh / 360, rr(.25, .5), rr(.1, .28))]);
-            t += bw + .004;
-          }
-        }
-      }
-      // back board behind near rows
-      const bb = new T.Mesh(new T.PlaneGeometry(length, 2.5), M.darkWood); bb.position.set(mid.x + nx * .04, y0 + 1.25, mid.z + nz * .04); bb.rotation.y = ry; group.add(bb);
+    batch.add(M.darkWood, at(length/2,y1+.15,.3), [length,.3,.6],ry);
+    for (let k=0;k<n;k+=3) {
+      const bays=Math.min(3,n-k), width=bays*length/n;
+      const mesh=Bindings.fill(group,width,h,rows,bays,.44,.11,rnd,false);
+      mesh.position.copy(at((k+bays/2)*length/n,y0,.035)); mesh.rotation.y=ry;
+      W.shelves.push(mesh); W.nearCount+=mesh.count;
     }
   }
 
@@ -382,18 +330,19 @@
     const board = new T.BoxGeometry(cw, ch, bd);
     board.clearGroups(); board.addGroup(0, 24, 0); board.addGroup(24, 6, 1); board.addGroup(30, 6, 0);
     const cover = new T.Mesh(board, [leather, front]); cover.position.x = cw / 2; hinge.add(cover); g.add(hinge);
-    g.userData.hinge = hinge; g.userData.frontMat = front; g.userData.pages = pages;
+    g.userData.lift = 0; g.userData.hinge = hinge; g.userData.frontMat = front; g.userData.pages = pages;
     g.traverse(o => { if (o.isMesh) o.userData.root = g; });
     return g;
   }
 
   // ---------- builders ----------
-  function buildHall(M, batch, nearList) {
+  function buildHall(M, batch) {
     const S = W.scene;
     function lantern(a, r, y) {
       const at = (dy, radius = r) => new T.Vector3(Math.sin(a) * radius, y + dy, Math.cos(a) * radius);
-      batch.add(M.lamp, at(0), [.23, .54, .23], a);
-      for (const dy of [-.32, .32]) batch.add(M.brass, at(dy), [.35, .1, .35], a);
+      for (const [shape, mat] of [[Bindings.lantern, M.brass], [Bindings.glow, M.lamp]]) {
+        const part = new T.Mesh(shape, mat); part.position.copy(at(0)); S.add(part);
+      }
       const halo = new T.Sprite(M.halo); halo.position.copy(at(0, r - .18)); halo.scale.setScalar(2.8); S.add(halo);
     }
     // floor
@@ -420,7 +369,7 @@
         const p0 = new T.Vector3(Math.sin(s0) * (HR - .1), 0, Math.cos(s0) * (HR - .1)), p1 = new T.Vector3(Math.sin(s1) * (HR - .1), 0, Math.cos(s1) * (HR - .1));
         const d = p1.clone().sub(p0); const L = d.length(); d.normalize();
         // run from p1 to p0 so the normal points inward
-        shelfRun(batch, S, M, p1, -d.x, -d.z, L, 0, 7, QUALITY[W.q].nearBooks, nearList);
+        shelfRun(batch, S, M, p1, -d.x, -d.z, L, 0, 7);
       }
       // door arch
       const wa = wingAngle(i);
@@ -450,7 +399,7 @@
         const s0 = k / n * Math.PI * 2, s1 = (k + 1) / n * Math.PI * 2;
         const p0 = new T.Vector3(Math.sin(s0) * (HR - .1), 0, Math.cos(s0) * (HR - .1)), p1 = new T.Vector3(Math.sin(s1) * (HR - .1), 0, Math.cos(s1) * (HR - .1));
         const d = p1.clone().sub(p0); const L = d.length(); d.normalize();
-        shelfRun(sb, g, M, p1, -d.x, -d.z, L, 0, 6.8, false, null);
+        shelfRun(sb, g, M, p1, -d.x, -d.z, L, 0, 6.8);
       }
       sb.build(g);
     }
@@ -535,14 +484,14 @@
     for (const s of [-1, 1]) {
       const cw = new T.Mesh(new T.PlaneGeometry(cl, 6), M.stone); cw.position.set(s * (CORW + .2), 3, (COR0 + COR1) / 2); cw.rotation.y = -s * Math.PI / 2; cw.receiveShadow = true; corridor.add(cw);
       // corridor shelves, low
-      shelfRun(trim, corridor, M, new T.Vector3(s * (CORW + .15), 0, s < 0 ? COR1 - .5 : COR0 + 2), 0, s < 0 ? -1 : 1, cl - 2.5, 0, 3.4, false, null);
+      shelfRun(trim, corridor, M, new T.Vector3(s * (CORW + .15), 0, s < 0 ? COR1 - .5 : COR0 + 2), 0, s < 0 ? -1 : 1, cl - 2.5, 0, 3.4);
     }
     trim.build(corridor);
     const cv = new T.Mesh(vaultGeo(CORW * 2 + .4, 3, cl), M.plaster); cv.position.set(0, 6, COR0); corridor.add(cv);
     for (let z = COR0 + 2; z < COR1; z += 3) { const rib = new T.Mesh(archBand(CORW * 2 + .4, 3, .25, 0, .3), M.stoneTrim); rib.position.set(0, 6, z); corridor.add(rib); }
     // wing floor/walls/vault
     const G = new T.Group(); corridor.add(G);
-    const batch = new BoxBatch(), nearList = [];
+    const batch = new BoxBatch();
     const wf = new T.Mesh(new T.PlaneGeometry(WW * 2 + .6, L), M.floor); wf.rotation.x = -Math.PI / 2; wf.position.set(0, 0, (W0 + W1) / 2); wf.receiveShadow = true; G.add(wf);
     for (const s of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(L, wh), M.stone); w.position.set(s * (WW + .3), wh / 2, (W0 + W1) / 2); w.rotation.y = -s * Math.PI / 2; w.receiveShadow = true; G.add(w); }
     // entrance wall with opening
@@ -566,9 +515,11 @@
       const x = s * (WW + .1);
       const start = s < 0 ? new T.Vector3(x, 0, W1 - .8) : new T.Vector3(x, 0, W0 + .8);
       const dz = s < 0 ? -1 : 1;
-      shelfRun(batch, sg, M, start, 0, dz, L - 1.6, 0, 5.6, QUALITY[W.q].nearBooks, nearList);
+      const first = W.shelves.length;
+      shelfRun(batch, sg, M, start, 0, dz, L - 1.6, 0, 5.6);
       const ug = new T.Group(); ug.position.y = 6.4; G.add(ug); const ub = new BoxBatch();
-      shelfRun(ub, ug, M, start, 0, dz, L - 1.6, 0, 5.4, false, null); ub.build(ug);
+      shelfRun(ub, ug, M, start, 0, dz, L - 1.6, 0, 5.4); ub.build(ug);
+      for (const mesh of W.shelves.slice(first)) mesh.userData.wall = {i, side:s};
       batch.add(M.darkWood, new T.Vector3(s * (WW - .6), 6.3, (W0 + W1) / 2), [1.6, .16, L - 1], 0);
       batch.add(M.brass, new T.Vector3(s * (WW - 1.4), 7.3, (W0 + W1) / 2), [.05, .05, L - 1], 0);
       for (let z = W0 + 1; z < W1; z += 1.2) batch.add(M.darkWood, new T.Vector3(s * (WW - 1.4), 6.8, z), [.05, 1, .05], 0);
@@ -591,7 +542,7 @@
     }
     const lc = forb ? 0xb04030 : new T.Color(room.color).lerp(new T.Color(0xffd29a), .65).getHex();
     const detail = new T.Group(), distant = new BoxBatch(); G.add(detail);
-    const wing = { group: G, detail, portal: new T.Sphere(toWorld(i, W0, 0, 3), 4.6),
+    const wing = { group: G, detail, entry: new T.Sphere(toWorld(i,COR0,0,4),5.8), portal: new T.Sphere(toWorld(i, W0, 0, 3), 4.6),
       lightPos: toWorld(i, W0 + 13, 0, 8), color: lc, intensity: forb ? .9 : 1.5 };
     W.wings.push(wing);
 
@@ -616,6 +567,7 @@
         g.userData.room = room.id;
         const t = Math.floor(k / PER), inRow = Math.min(PER, arr.length - t * PER), x = (k % PER - (inRow - 1) / 2) * .75;
         g.position.set(-x, 1.13 + t * .55 + .25, standZ + t * .5); g.rotation.y = Math.PI; g.rotation.x = -.12;
+        g.userData.restZ = g.position.z;
         group.add(g); W.books.set(room.id + ':' + b.id, g); W.clickables.push(g);
         if (!pers) distant.add(M.book, g.position, [.34, .48, .075], 0);
       });
@@ -627,17 +579,11 @@
     const back = new T.Mesh(new T.BoxGeometry(CORW * 2, 6, .5), new T.MeshBasicMaterial({ visible: false }));
     back.position.set(0, 3, W0 + .6); G.add(back); back.userData = { kind: 'door', room: 'hall', label: 'Return to the Grand Hall' }; W.clickables.push(back);
 
+    const startAnimation = W.animated.length;
     decorate(room.id, G, M, batch, i);
-    batch.build(G); nearMesh(nearList, detail);
+    wing.animate = W.animated.splice(startAnimation);
+    batch.build(G);
   }
-  function nearMesh(list, parent) {
-    if (!list.length) return;
-    const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ map: TEX.binding, roughness: .65 }), list.length);
-    const m = new T.Matrix4(), qq = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3();
-    list.forEach(([p, sz, ry, col], k) => { e.set(0, ry, 0); qq.setFromEuler(e); s.set(sz[0], sz[1], sz[2]); m.compose(p, qq, s); im.setMatrixAt(k, m); im.setColorAt(k, col); });
-    im.instanceColor.needsUpdate = true; im.receiveShadow = true; parent.add(im); W.nearCount = (W.nearCount || 0) + list.length;
-  }
-
   function decorate(id, G, M, batch, i) {
     const cz = W0 + 15;
     const tables = (n, lamps) => {
@@ -784,6 +730,11 @@
   // ---------- camera travel ----------
   function travelPath(pts, finalYaw, onDone, dur) {
     if (pts.length < 2) { W.yaw = finalYaw; onDone && onDone(); return; }
+    if (reducedMotion.matches) {
+      W.pos.copy(pts[pts.length-1]); W.yaw=finalYaw; W.pitch=W.pitchT||0;
+      if (onDone) onDone();
+      return;
+    }
     const curve = new T.CatmullRomCurve3(pts, false, 'centripetal');
     const len = curve.getLength();
     W.travel = { curve, t: 0, dur: dur || Math.min(3.4, Math.max(1, len / 13)), y0: W.yaw, p0: W.pitch, finalYaw, onDone };
@@ -849,18 +800,18 @@
     const yaw = yawFacing(-n.x, -n.z);
     const pitch = Math.atan2(wp.y - target.y, wp.distanceTo(target)) ;
     if (pts.length < 2) pts.push(target.clone().add(new T.Vector3(0, .001, 0)));
-    travelPath(pts, yaw, () => { W.pitchT = pitch; openBookAnim(g); }, 1.2);
     W.pitchT = pitch;
+    travelPath(pts, yaw, () => openBookAnim(g), 1.2);
   }
   function openBookAnim(g) {
     W.openBook = g; const h = g.userData.hinge, t0 = performance.now();
-    const step = () => { const t = Math.min(1, (performance.now() - t0) / 900); h.rotation.y = -ease(t) * 2.6; if (t < 1) requestAnimationFrame(step); else W.cb.openBook && W.cb.openBook(g.userData.id); };
+    const step = () => { if (W.openBook !== g) return; const t = reducedMotion.matches ? 1 : Math.min(1, (performance.now() - t0) / 900); h.rotation.y = -ease(t) * 2.6; if (t < 1) requestAnimationFrame(step); else W.cb.openBook && W.cb.openBook(g.userData.id); };
     step();
   }
   function closeBook() {
     const g = W.openBook; if (!g) return; W.openBook = null;
     const h = g.userData.hinge, r0 = h.rotation.y, t0 = performance.now();
-    const step = () => { const t = Math.min(1, (performance.now() - t0) / 700); h.rotation.y = r0 * (1 - ease(t)); if (t < 1) requestAnimationFrame(step); else if (g.userData.float) g.userData.float.paused = false; };
+    const step = () => { if (W.openBook === g) return; const t = reducedMotion.matches ? 1 : Math.min(1, (performance.now() - t0) / 700); h.rotation.y = r0 * (1 - ease(t)); if (t < 1) requestAnimationFrame(step); else if (g.userData.float) g.userData.float.paused = false; };
     step();
   }
 
@@ -925,11 +876,12 @@
   function updateWings(reg) {
     W.camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(W.camera.projectionMatrix, W.camera.matrixWorldInverse));
-    W.wings.forEach(({ group, portal, detail, far }, i) => {
+    W.wings.forEach(({ group, entry, portal, detail, far }, i) => {
       const { along, lat } = toLocal(i, W.pos.x, W.pos.z);
       // Extend the diagonal between opposite corridor corners back into the hall.
       const width = CORW + .3;
       const limit = width * (1 + 2 * Math.max(0, COR0 - along) / (W0 - COR0));
+      group.parent.visible = reg?.wing === i || frustum.intersectsSphere(entry);
       group.visible = reg?.wing === i || (along < COR0 && Math.abs(lat) <= limit && frustum.intersectsSphere(portal));
       detail.visible = reg?.wing === i;
       far.visible = !detail.visible;
@@ -940,6 +892,7 @@
       if (wing) { W.wingLight.position.copy(wing.lightPos); W.wingLight.color.setHex(wing.color); }
     }
   }
+  const localEye = new T.Vector3();
   function frame(now) {
     if (!W.running) return;
     W.frameId = requestAnimationFrame(frame);
@@ -947,11 +900,11 @@
     W.fpsN++; W.fpsT += elapsed; if (W.fpsT > .5) { W.fps = Math.round(W.fpsN / W.fpsT); W.fpsN = 0; W.fpsT = 0; W.cb.fps && W.cb.fps(W.fps); }
     // movement
     if (W.travel) {
-      const tr = W.travel; tr.t += dt / tr.dur; const k = ease(Math.min(1, tr.t));
+      const tr = W.travel; tr.t += dt / tr.dur; const u = Math.min(1,tr.t), k=u*u*(3-2*u);
       const p = tr.curve.getPointAt(k); W.pos.copy(p);
       const tan = tr.curve.getTangentAt(Math.min(.999, k)); const ty = Math.abs(tan.x) + Math.abs(tan.z) > .05 ? yawFacing(tan.x, tan.z) : tr.finalYaw;
-      const target = k > .75 ? lerpAng(ty, tr.finalYaw, (k - .75) / .25) : ty;
-      W.yaw = lerpAng(W.yaw, target, Math.min(1, dt * 6)); W.pitch += ((W.pitchT ?? 0) - W.pitch) * Math.min(1, dt * 4);
+      const target = lerpAng(ty, tr.finalYaw, ease(Math.max(0, (u-.55)/.45)));
+      W.yaw = lerpAng(W.yaw, target, 1 - Math.exp(-dt * 9)); W.pitch += ((W.pitchT ?? 0) - W.pitch) * Math.min(1, dt * 4);
       if (tr.t >= 1) { W.travel = null; W.yaw = tr.finalYaw; const cb = tr.onDone; if (cb) cb(); else W.pitchT = 0; }
     } else if (!W.openBook) {
       W.pitchT = undefined;
@@ -972,27 +925,87 @@
       if (!W.fly && W.pos.y > EYE) W.pos.y = Math.max(EYE, W.pos.y - Math.max(2, (W.pos.y - EYE) * 2.2) * dt); // walking: glide back down to the floor
     }
     W.camera.position.copy(W.pos); W.camera.rotation.set(W.pitch, W.yaw, 0, 'YXZ');
-    W.fov += (W.fovT - W.fov) * Math.min(1, dt * 8); W.camera.fov = W.fov; W.camera.updateProjectionMatrix();
+    if (W.fov !== W.fovT) {
+      W.fov += (W.fovT-W.fov)*(1-Math.exp(-dt*9));
+      if (Math.abs(W.fovT-W.fov)<.01) W.fov=W.fovT;
+      W.camera.fov=W.fov; W.camera.updateProjectionMatrix();
+    }
     // room tracking
     const reg = regionAt(W.pos.x, W.pos.z); const rid = reg ? reg.id : W.room;
     updateWings(reg);
+    if (W.lastShelfPos.distanceToSquared(W.pos) > .04) {
+      W.lastShelfPos.copy(W.pos);
+      const radius = { low: 2.4, medium: 3.8, high: 5, ultra: 7 }[W.q];
+      for (const mesh of W.shelves) {
+        // Project the far end of each wall section onto the doorway.
+        const wall = mesh.userData.wall;
+        if (wall) {
+          const {along, lat} = toLocal(wall.i, W.pos.x, W.pos.z);
+          const x = wall.side * lat;
+          const far = mesh.position.z + Math.max(Math.abs(mesh.boundingBox.min.x), mesh.boundingBox.max.x) + .3;
+          if (along < W0 - 1 && x + (WW - .7 - x) * (W0 - along) / (far - along) > CORW + .5) {
+            mesh.visible = false;
+            continue;
+          }
+        }
+        localEye.copy(W.pos).applyMatrix4(mesh.userData.local);
+        const box = mesh.boundingBox;
+        const near = box.distanceToPoint(localEye) < radius;
+        const side = localEye.x > box.max.x+1 ? 1 : localEye.x < box.min.x-1 ? -1 : 0;
+        const height = localEye.y > box.max.y+1 ? 1 : localEye.y < box.min.y-1 ? -1 : 0;
+        mesh.visible = localEye.z > -.05;
+        mesh.geometry = near ? Bindings.folio : Bindings.distantShape(side,height);
+        mesh.material = near ? Bindings.material : Bindings.farMaterial;
+      }
+    }
     if (rid !== W.room) { W.room = rid; updateTargets(); W.cb.room && W.cb.room(rid); }
     W.cb.map && W.cb.map(W.pos, W.yaw, W.room);
     const fogT = W.room === 'forbidden' ? .05 : .011; W.scene.fog.density += (fogT - W.scene.fog.density) * Math.min(1, dt * 2);
     // floaters & animations
-    for (const f of W.floaters) { if (!f.paused) f.a += f.sp * dt; f.g.position.set(Math.sin(f.a) * f.r, f.y + Math.sin(t * .8 + f.bob) * .18, Math.cos(f.a) * f.r); if (!f.paused) f.g.rotation.set(Math.sin(t * .5 + f.bob) * .08, f.a, 0); }
-    for (const fn of W.animated) fn(t);
+    for (const f of W.floaters) {
+      if (f.paused) continue;
+      if (!reducedMotion.matches) {
+        f.a += f.sp * dt;
+        f.bob += dt;
+      }
+      const drift = Math.sin(f.bob*.8);
+      f.g.position.set(Math.sin(f.a)*f.r, f.y+drift*.18, Math.cos(f.a)*f.r);
+      f.g.rotation.set(Math.sin(f.bob*.5)*.08, f.a+.1*drift, .05*Math.cos(f.bob*.7));
+    }
+    for (const wing of W.wings) if (wing.group.visible) for (const fn of wing.animate) fn(t);
     for (const s of W.shafts) s.material.uniforms.uTime.value = t;
     if (W.dust) W.dust.material.uniforms.uTime.value = t;
     // hover
     const o = (W.travel || W.mouse.x < -2) ? null : pick();
     if (o !== W.hovered) {
-      if (W.hovered && W.hovered.userData.frontMat) W.hovered.userData.frontMat.emissive.setHex(0);
-      W.hovered = o; if (o && o.userData.frontMat) o.userData.frontMat.emissive.setHex(0x2a1a06);
+      if (W.hovered?.userData.frontMat) W.moving.add(W.hovered);
+      W.hovered = o; if (o?.userData.frontMat) W.moving.add(o);
       W.renderer.domElement.style.cursor = o ? 'pointer' : 'grab';
       W.cb.hover && W.cb.hover(o ? o.userData : null, W.mouseClient);
     }
+    for (const book of W.moving) {
+      const d = book.userData, target = book === W.hovered ? 1 : 0;
+      d.lift += (target - d.lift) * (1 - Math.exp(-dt * 10));
+      if (Math.abs(d.lift-target)<.002) { d.lift=target; W.moving.delete(book); }
+      d.frontMat.emissive.setRGB(.12*d.lift,.065*d.lift,.018*d.lift);
+      book.scale.setScalar(1+.055*d.lift);
+      if (!d.float && !reducedMotion.matches) book.position.z = d.restZ - .16*d.lift;
+    }
     W.renderer.toneMappingExposure = .9 * W.light;
+    // On high, shed multisampling once if sustained frame times exceed 30 ms.
+    // Preserve native resolution, lighting and book detail. Ultra stays fixed.
+    if (W.q === 'high' && W.composer?.readBuffer.samples && elapsed < .1) {
+      W.sampleTime += elapsed;
+      if (++W.sampleFrames === 24) {
+        if (W.sampleTime > .72) {
+          for (const target of [W.composer.readBuffer, W.composer.writeBuffer]) {
+            target.dispose();
+            target.samples = 0;
+          }
+        }
+        W.sampleFrames = W.sampleTime = 0;
+      }
+    }
     if (W.composer) { W.finalPass.uniforms.uTime.value = t; W.finalPass.uniforms.uExposure.value = .78 * W.light; W.composer.render(dt); } else W.renderer.render(W.scene, W.camera);
   }
   function setFly(on) { W.fly = !!on; W.cb.fly && W.cb.fly(W.fly); }
@@ -1002,7 +1015,7 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q];
     if (W.renderer) { W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = [];
+    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
@@ -1021,12 +1034,20 @@
     S.add(new T.AmbientLight(0xffe3c8, .19));
     const sun = new T.DirectionalLight(0xffe3bb, 1.05); sun.position.set(22, 50, 12); sun.target.position.set(0, 0, 0); S.add(sun); S.add(sun.target);
     if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadowMap || 2048, Q.shadowMap || 2048); const c = sun.shadow.camera; c.left = -20; c.right = 20; c.top = 20; c.bottom = -20; c.near = 20; c.far = 80; sun.shadow.bias = -.0005; }
-    const batch = new BoxBatch(); const nearList = [];
-    buildHall(W.M, batch, nearList);
-    W.nearCount = 0;
+    const batch = new BoxBatch();
+    W.shelves = []; W.nearCount = 0;
+    buildHall(W.M, batch);
+
     W.wingLight = addPointLight(new T.Vector3(), 0xffffff, 0, 34);
     WINGS.forEach((_, i) => buildWing(i, W.M));
-    batch.build(S, Q.shadows); nearMesh(nearList, S);
+    batch.build(S, Q.shadows);
+    S.updateMatrixWorld(true);
+    for (const mesh of W.shelves) {
+      mesh.computeBoundingBox();
+      mesh.userData.local = mesh.matrixWorld.clone().invert();
+      mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere());
+    }
+    W.lastShelfPos = new T.Vector3(Infinity,0,0);
     buildDust(Q.dust);
     if (Q.env) { // one-time cube capture for reflections on marble/brass
       const rt = new T.WebGLCubeRenderTarget(128); const cc = new T.CubeCamera(.5, 100, rt); cc.position.set(7, 3, 0);
@@ -1037,6 +1058,7 @@
       [W.M.marble, W.M.brass, W.M.glass, W.M.wood, W.M.floor, W.M.darkWood, W.M.iron].forEach(m => { m.envMap = env; m.envMapIntensity = m === W.M.brass || m === W.M.marble ? 1 : .4; m.needsUpdate = true; });
     }
     if (W.gateOpen && W.gate) W.gate.bars.position.y = 5.6;
+    W.sampleFrames = W.sampleTime = 0;
     W.composer = W.finalPass = W.bloom = null;
     if (usePost) {
       const A = window.THREE_ADDONS, size = R.getDrawingBufferSize(new T.Vector2());
@@ -1044,7 +1066,11 @@
       const comp = new A.EffectComposer(R, rt);
       comp.setSize(container.clientWidth, container.clientHeight);
       comp.addPass(new A.RenderPass(S, W.camera));
-      const bloom = new A.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), Q.bloom, .55, .92); comp.addPass(bloom);
+      // Blur only needs a fraction of the scene resolution.
+      class SoftBloom extends A.UnrealBloomPass {
+        setSize(w,h) { super.setSize(Math.max(32,w*.5),Math.max(32,h*.5)); }
+      }
+      const bloom = new SoftBloom(new T.Vector2(size.x / 2, size.y / 2), Q.bloom, .55, .92); comp.addPass(bloom);
       const fin = new A.ShaderPass(finalShader()); comp.addPass(fin);
       W.composer = comp; W.finalPass = fin; W.bloom = bloom;
     }
@@ -1095,8 +1121,8 @@
     travelTo, closeBook,
     openBookById(id) {
       const b = BOOKS.find(x => x.id === id); if (!b || W.travel) return;
-      const go = () => { const g = findBookObj(id); if (g) focusBook(g); };
-      if (W.room === 'hall' || findBookObj(id)) return go();
+      const go = () => { const g = findBookObj(id) || W.books.get(b.room + ':' + id); if (g) focusBook(g); };
+      if (findBookObj(id)) return go();
       travelTo(b.room);
       if (W.travel) { const prev = W.travel.onDone; W.travel.onDone = () => { prev && prev(); W.pitchT = 0; setTimeout(go, 60); }; } else go();
     },

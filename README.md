@@ -3,7 +3,7 @@
 An immersive 3D gothic library (Three.js) joined to a working reading app.
 
 - **3D library**: a glass-domed rotunda with three galleries and nine wings (Science, Computing, History, Philosophy, Literature, Mathematics, Art, Personal, Forbidden Archives). WASD + mouse, touch joystick, bloom, MSAA, shadows, Low/Medium/High/Ultra presets.
-- **Catalog**: 125 curated public-domain books, plus search across the full Project Gutenberg catalog (~78,000 texts). Any plain-text book is fetched, split into chapters and cached on demand.
+- **Catalog**: 150 curated public-domain books, plus search across the full Project Gutenberg catalog (~78,000 texts). Any plain-text book is fetched, split into chapters and cached on demand.
 - **Immersive Reading Room** (default reader): sit at a desk or stand at a lectern; the open book is real HTML text laid onto a 3D book with exact perspective, with animated and draggable page turns, page numbers, bookmarks (ribbon), adjustable typeface, size, line spacing, paper and cover. The window stays in view while you read: 10 sceneries (mountains, ocean, Japanese garden, forest cabin, city, European town, snowy peaks, lake, space, fantasy) × 10 weathers (sunny, rainy, snowy, thunderstorm, foggy, sunset, starry night, spring, autumn, ocean breeze), with time of day, intensity, smooth transitions, rain on the glass, lightning, and synthesised ambient sound (rain, wind, waves, fire, snowstorm, forest, insects, thunder) with per-channel volume. Settings and position are saved per account.
 - **Text view**: contents, progress, bookmarks, notes, in-book search, collections, recently opened.
 - **Accounts**: email + password (scrypt), sessions, per-user data in PostgreSQL.
@@ -32,3 +32,5 @@ herringbone_parquet, beige_wall_001, walnut_veneer, dark_wood, velour_velvet, br
 potted_plant_04, mantel_clock_01.
 
 <!-- auto-deploy check 2026-12-14T14:30:00Z -->
+
+The shelf books and lanterns were built in Blender 4.5. The editable scene is in `tools/Bindings.blend`. Run `blender -b -P tools/bindings.py` to regenerate it and the compact runtime geometry in `public/bindings.json`.

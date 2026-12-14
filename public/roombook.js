@@ -124,9 +124,12 @@
   }
   function animateLeaf(leaf, a0, a1, dur) {
     return new Promise(res => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setLeaf(leaf,a1); return res();
+      }
       const t0 = performance.now(), sh = $('#rrShade');
       const step = now => {
-        const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, a = a0 + (a1 - a0) * e;
+        const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = k*k*(3-2*k), a = a0 + (a1 - a0) * e;
         setLeaf(leaf, a);
         if (k < 1) requestAnimationFrame(step); else { sh.style.opacity = 0; res(); }
       };
@@ -135,9 +138,10 @@
   }
   function setLeaf(leaf, a) {
     const lift = Math.sin(Math.abs(a) * Math.PI / 180);
-    leaf.style.transform = `rotateY(${a}deg)`;
+    leaf.style.transform = `rotateY(${a}deg) skewY(${lift * (a<0 ? -2 : 2)}deg)`;
     leaf.style.setProperty('--curl', lift.toFixed(3));
-    const sh = $('#rrShade'); sh.style.opacity = (lift * .45).toFixed(3);
+    const sh = $('#rrShade'); sh.style.opacity = (lift * .65).toFixed(3);
+    sh.style.transform = 'scaleX(' + (.45 + .55*lift) + ')';
   }
   // drag a page corner with the mouse or a finger
   function bindDrag() {

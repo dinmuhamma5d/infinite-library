@@ -369,7 +369,6 @@
       panel: tex(256, 128, (g, w, h) => { g.fillStyle = '#4a3020'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 6; g.strokeRect(14, 14, w - 28, h - 28); g.strokeStyle = 'rgba(255,220,170,.12)'; g.lineWidth = 2; g.strokeRect(20, 20, w - 40, h - 40); grain(g, w, h, 1500, .08); }, [6, 1]),
       wood: tex(256, 256, (g, w, h) => { g.fillStyle = '#6b4226'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(30,15,5,${rr(.06, .2)})`; g.beginPath(); const y = rr(0, h); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + rr(-6, 6), w * .7, y + rr(-6, 6), w, y + rr(-4, 4)); g.stroke(); } grain(g, w, h, 1500, .06); }, [1, 1]),
       rug: tex(512, 512, (g, w, h) => { g.fillStyle = '#5a1e1e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9a25a'; g.lineWidth = 10; g.strokeRect(24, 24, w - 48, h - 48); g.strokeStyle = '#2a3a5a'; g.lineWidth = 18; g.strokeRect(54, 54, w - 108, h - 108); g.fillStyle = '#c9a25a'; g.save(); g.translate(w / 2, h / 2); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-6, 30, 12, 110); } g.restore(); g.fillStyle = '#7a2a22'; g.beginPath(); g.arc(w / 2, h / 2, 40, 0, 7); g.fill(); grain(g, w, h, 6000, .08); }),
-      spines: tex(512, 256, (g, w, h) => { g.fillStyle = '#1a0f08'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) { let x = 0; while (x < w) { const bw = rr(8, 20), bh = rr(40, 58); g.fillStyle = `hsl(${[8, 210, 140, 30, 45, 350][Math.floor(rnd() * 6)]},${rr(25, 45)}%,${rr(14, 32)}%)`; g.fillRect(x, r * 64 + 62 - bh, bw - 1, bh); g.fillStyle = 'rgba(255,220,150,.3)'; g.fillRect(x + 1, r * 64 + 62 - bh + 6, bw - 3, 2); x += bw; } g.fillStyle = '#3b2414'; g.fillRect(0, r * 64 + 60, w, 4); } }),
       fireStone: tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5048'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 * 24; x < w; x += 48) { g.fillStyle = `hsl(30,${rr(6, 14)}%,${rr(38, 52)}%)`; g.fillRect(x + 2, y + 2, 44, 28); } grain(g, w, h, 3000, .1); }, [2, 2])
     };
   }
@@ -442,8 +441,11 @@
     // rug, bookshelf, plant, picture
     add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
-    add(shelf, BOXG(2.4, 2.6, .4), M.dark, 0, 1.3, 0);
-    add(shelf, new T.PlaneGeometry(2.2, 2.3), new T.MeshStandardMaterial({ map: R.tx.spines, roughness: .8 }), 0, 1.32, .205, 0, 0, 0, false);
+    add(shelf, BOXG(2.4,2.6,.04), M.dark, 0,1.3,-.18);
+    for (const x of [-1.15,0,1.15]) add(shelf,BOXG(.09,2.6,.4),M.dark,x,1.3,0);
+    for (let j=0;j<=5;j++) add(shelf,BOXG(2.4,.065,.42),M.wood,0,.1+j*.48,0);
+    const volumes = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
+    volumes.position.set(0,.1,-.16); volumes.castShadow=true;
     const plant = new T.Group(); S.add(plant); R.plantProc = plant;
     const pot = add(plant, new T.CylinderGeometry(.22, .17, .4, 16), new T.MeshStandardMaterial({ color: 0x8a4a2a, roughness: .8 }), -2.4, .2, -2.55);
     const leaf = new T.MeshStandardMaterial({ color: 0x3f6b2e, roughness: .7, side: T.DoubleSide });

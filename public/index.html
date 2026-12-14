@@ -345,7 +345,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .count{font-size:13px;color:var(--muted)}
 </style>
 <section class="view hidden" id="v-catalog"><div class="wrap">
-  <div class="head"><div><h1>The Catalog</h1><p>125 curated works on our shelves, and every one of Project Gutenberg’s <span id="catSize">78,000+</span> public-domain books one search away.</p></div><span class="count" id="count"></span></div>
+  <div class="head"><div><h1>The Catalog</h1><p>150 curated works on our shelves, and every one of Project Gutenberg’s <span id="catSize">78,000+</span> public-domain books one search away.</p></div><span class="count" id="count"></span></div>
   <div id="contRow"></div>
   <div class="filters">
     <input type="search" id="q" placeholder="Search titles, authors, ideas…" aria-label="Search the catalog">
@@ -374,14 +374,44 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #upanel li button{background:none;border:0;color:#efe6d4;text-align:left;padding:6px 0;font-size:14px}
 #upanel li button:hover{color:#e9cf93}
 .legend{position:absolute;left:14px;bottom:14px;font-size:12px;color:#a8987e;display:flex;gap:14px;flex-wrap:wrap;z-index:2;background:rgba(7,6,10,.6);padding:6px 10px;border-radius:8px}
+
+.utool{right:14px;flex-wrap:nowrap;align-items:center;z-index:4}
+#ufind{position:relative;min-width:0}
+#ufind input{max-width:100%}
+#ulayer,#uresults,.uback{background:#10131f;color:#f1d39b;border:1px solid #c89d5555}
+#ulayer{font-size:14px;padding:6px}
+#uresults{position:absolute;top:48px;width:min(350px,calc(100vw - 28px));border-radius:12px;max-height:50vh;overflow:auto;padding:5px;box-shadow:0 12px 36px #0009}
+#uresults button{display:flex;text-align:left;gap:10px;justify-content:space-between;background:none;color:#eee;border:0;width:100%;padding:12px;font-size:14px}
+#uresults button:hover,#uresults button:focus{background:#282d40}
+#uresults small{color:#d6b880}
+#uresults p{padding:10px}
+#uregions{flex:1;min-width:0;padding:0}
+#uregions button{flex-shrink:0}
+#upanel{top:74px;max-height:calc(100% - 96px);background:#10131ff5}
+.uback{padding:6px 12px;border-radius:20px;margin-bottom:12px}
+.uz{flex-direction:row}
+#v-universe:has(#upanel:not(.hidden)) .uz{right:370px}
+@media(max-width:799px){
+.utool{flex-wrap:wrap}
+#ufind{flex:1}
+#ufind input{width:100%}
+#uregions{flex:1 0 100%}
+#upanel{top:auto;bottom:8px;max-height:35%;width:calc(100% - 28px)}
+#v-universe:has(#upanel:not(.hidden)) .uz,#v-universe:has(#upanel:not(.hidden)) .legend{display:none}
+.legend{max-width:calc(100% - 170px);gap:5px 10px}
+}
 .legend i{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px}
 </style>
 <section class="view hidden" id="v-universe">
   <canvas id="uv" aria-label="Knowledge universe map: subjects, books, authors and concepts as connected nodes"></canvas>
-  <div class="utool"><input type="search" id="uq" placeholder="Find a node…" aria-label="Find a node"><div class="chips" id="uregions"></div></div>
+  <div class="utool">
+    <div id="ufind"><input type="search" id="uq" autocomplete="off" placeholder="Books, authors, ideas…" aria-label="Search the universe"><div id="uresults" class="hidden"></div></div>
+    <select id="ulayer" aria-label="Map layer"><option value="book">Books</option><option value="author">Authors</option><option value="concept">Ideas</option></select>
+    <div class="chips" id="uregions"></div>
+  </div>
   <div id="upanel" class="hidden"></div>
   <div class="uz"><button id="uzIn" aria-label="Zoom in">+</button><button id="uzOut" aria-label="Zoom out">−</button><button id="uzReset" aria-label="Reset view">⟲</button></div>
-  <div class="legend"><span><i style="border-radius:50%;background:#d4a857"></i>Subject</span><span><i style="background:#c98a5a"></i>Book</span><span><i style="transform:rotate(45deg);background:#b7a6d6"></i>Author</span><span><i style="border-radius:50%;background:#efe6d4;width:6px;height:6px"></i>Concept</span></div>
+  <div class="legend"><span><i style="border-radius:50%;background:#d4a857"></i>Subject</span><span><i style="background:#c98a5a"></i>Book</span><span><i style="transform:rotate(45deg);background:#b7a6d6"></i>Author</span><span><i style="border-radius:50%;background:#efe6d4;width:6px;height:6px"></i>Idea</span></div>
 </section>
 
 <style>
@@ -624,6 +654,8 @@ try {
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/environments/RoomEnvironment.js')]);
   window.THREE = Object.assign({}, THREE);
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
+  const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json').then(r => r.json())]);
+  window.Bindings = makeBindings(THREE, bindings);
   await load('world.js');
   await load('room.js');
 } catch (e) { console.error('3D engine failed to load', e); }

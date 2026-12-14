@@ -88,7 +88,7 @@ function show(v, push) {
   $$('#nav button[data-v]').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
   if (push !== false && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   if (v === 'library') { startWorld(); if (worldReady && $('#reader').classList.contains('hidden')) World.resume(); } else if (worldReady) World.pause();
-  if (v === 'universe') { Universe.start(); if (!uniFit) { uniFit = true; requestAnimationFrame(() => Universe.reset()); } } else Universe.stop();
+  if (v === 'universe') { Universe.start(); } else Universe.stop();
   if (v === 'catalog') renderCatalog();
   if (v === 'mine') renderMine();
   $('#tip').classList.add('hidden');
@@ -661,17 +661,39 @@ $('#mbody').addEventListener('click', e => {
 
 // ---------- universe ----------
 Universe.init($('#uv'), { select: n => uPanel(n) });
-let uniFit = false;
+
 $('#uregions').innerHTML = ROOMS.filter(r => !['hall', 'personal'].includes(r.id)).map(r => `<button class="chip" data-n="r:${r.id}"><i style="background:${r.color}"></i>${esc(r.short)}</button>`).join('');
 $('#uregions').onclick = e => { const b = e.target.closest('button'); if (b) Universe.focus(b.dataset.n); };
-$('#uq').onkeydown = e => { if (e.key === 'Enter') { const n = Universe.find(e.target.value); if (n) Universe.focus(n.id); else toast('No node by that name'); } };
+const uq = $('#uq'), results = $('#uresults');
+function clearSearch() { results.classList.add('hidden'); }
+function chooseResult(id) { clearSearch(); uq.value=''; uq.blur(); Universe.focus(id); }
+uq.oninput = () => {
+  const matches = Universe.search(uq.value);
+  results.innerHTML = matches.map(n => '<button data-n="'+esc(n.id)+'"><span>'+esc(n.label)+'</span><small>'+n.type+'</small></button>').join('') || '<p>No matches</p>';
+  results.classList.toggle('hidden', !uq.value.trim());
+};
+uq.onfocus = uq.oninput;
+results.onclick = e => { const b=e.target.closest('button'); if(b) chooseResult(b.dataset.n); };
+$('#ufind').onkeydown = e => {
+  if (e.key==='Escape') { clearSearch(); uq.blur(); }
+  if (e.key==='Enter' && e.target===uq) {
+    const n=Universe.search(uq.value)[0]; if(n) chooseResult(n.id); else toast('No matches');
+  }
+  if (e.key==='ArrowDown'||e.key==='ArrowUp') {
+    e.preventDefault();
+    const next=e.target===uq?results.firstElementChild:e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
+    (next||uq).focus();
+  }
+};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ufind')) clearSearch()});
+$('#ulayer').onchange=e=>Universe.layer(e.target.value);
 $('#uzIn').onclick = () => Universe.zoom(1.4); $('#uzOut').onclick = () => Universe.zoom(1 / 1.4); $('#uzReset').onclick = () => Universe.reset();
 function uPanel(n) {
-  const p = $('#upanel'); if (!n) return p.classList.add('hidden');
+  const p = $('#upanel'); p.scrollTop=0; if (!n) return p.classList.add('hidden');
   p.classList.remove('hidden');
   const nb = [...n.nb]; const li = arr => `<ul>${arr.map(x => `<li><button data-n="${esc(x.id)}">${x.type === 'book' ? '▪' : x.type === 'author' ? '◆' : x.type === 'room' ? '●' : '·'} ${esc(x.label)}</button></li>`).join('')}</ul>`;
-  let h = `<div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(n.label)}</h3><button class="btn icon ghost" data-close aria-label="Close" style="color:#e9cf93;border-color:rgba(212,168,87,.3)">✕</button></div>`;
-  if (n.type === 'book') { const b = n.book; h += `<div class="k">${esc(b.author)}${b.year != null ? ' · ' + yearStr(b.year) : ''} · ${esc(room(b.room).name)}</div><p>${esc(b.desc)}</p><div class="acts"><button class="btn pri" data-read="${b.id}">Read</button><button class="btn" data-det="${b.id}" style="background:transparent;color:#efe6d4">Details</button></div><div class="k" style="margin-top:14px">Ideas in this book</div>${li(nb.filter(x => x.type === 'concept'))}`;
+  let h = `<button data-back class="uback">← Back</button><div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(n.label)}</h3><button class="btn icon ghost" data-close aria-label="Close" style="color:#e9cf93;border-color:rgba(212,168,87,.3)">✕</button></div>`;
+  if (n.type === 'book') { const b = n.book; h += `<div class="k">${esc(b.author)}${b.year != null ? ' · ' + yearStr(b.year) : ''} · ${esc(room(b.room).name)}</div><p>${esc(b.desc)}</p><div class="acts"><button class="btn pri" data-read="${b.id}">Read</button><button class="btn" data-det="${b.id}" style="background:transparent;color:#efe6d4">Details</button></div><div class="k" style="margin-top:14px">Author and subject</div>${li(nb.filter(x => x.type !== 'concept'))}<div class="k">Ideas in this book</div>${li(nb.filter(x => x.type === 'concept'))}`;
     const rel = new Map(); nb.filter(x => x.type === 'concept').forEach(c => c.nb.forEach(o => { if (o.type === 'book' && o !== n) rel.set(o, (rel.get(o) || 0) + 1); }));
     const top = [...rel.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]); if (top.length) h += `<div class="k">Connected books</div>${li(top)}`; }
   else if (n.type === 'room') h += `<div class="k">Subject region · ${nb.length} books</div><p>${esc(n.room.blurb)}</p>${li(nb)}<button class="btn" data-walk="${n.room.id}" style="background:transparent;color:#efe6d4">Walk to this wing in 3D</button>`;
@@ -681,7 +703,8 @@ function uPanel(n) {
 }
 $('#upanel').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.close != null) return Universe.focus(null), $('#upanel').classList.add('hidden'), (Universe._U.sel = null);
+  if (t.dataset.close != null) return Universe.reset();
+  if (t.dataset.back != null) return Universe.back();
   if (t.dataset.n) Universe.focus(t.dataset.n);
   if (t.dataset.read) openReader(t.dataset.read, { origin: 'universe' });
   if (t.dataset.det) openDetail(t.dataset.det);
