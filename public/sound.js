@@ -21,7 +21,7 @@
   const listeners = []; const changed = () => { save(); listeners.forEach(f => { try { f(S); } catch (_) {} }); };
 
   // ---- audio graph: music and effects share one context; RoomAudio keeps its own but follows our levels ----
-  let ctx = null, musicGain = null, fxGain = null, el = null, playing = false;
+  let ctx = null, musicGain = null, fxGain = null, el = null, playing = false, duckF = 1;
   const level = v => S.muted ? 0 : S.master * v;
   function ensureCtx() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
@@ -33,7 +33,7 @@
   }
   function ramp(g, v, t = .6) { if (!g || !ctx) return; const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(v, n + t); }
   function applyLevels() {
-    if (musicGain) ramp(musicGain, playing ? level(S.music.vol) : 0, .4);
+    if (musicGain) ramp(musicGain, playing ? level(S.music.vol) * duckF : 0, .4);
     if (fxGain) ramp(fxGain, S.fx.on ? level(S.fx.vol) : 0, .2);
     if (window.RoomAudio && RoomAudio._setVolume) RoomAudio._setVolume(RoomAudio._wantVol ?? .7);
   }
@@ -166,6 +166,7 @@
     open, close, sfx, play, pause, next, prev, TRACKS,
     get state() { return S; }, get playing() { return playing; },
     setAmbience(on) { S.amb.on = !!on; changed(); render(); },
-    onChange(f) { listeners.push(f); }, hookRoomAudio, onRoomSettings: null, room: null
+    onChange(f) { listeners.push(f); }, hookRoomAudio,
+    duck(on) { duckF = on ? .22 : 1; applyLevels(); }, refreshMedia() { if (playing) meta(); }, onRoomSettings: null, room: null
   };
 })();

@@ -73,12 +73,41 @@
     const foot = document.createElement('div'); foot.className = 'rr-foot'; el.appendChild(foot);
     if (!pg) { el.classList.add('blank'); return; }
     head.textContent = pg.head ? '' : side === 'L' ? B.book.title : B.data.chapters[ch].t;
-    if (pg.head) { const h = document.createElement('h2'); h.textContent = B.data.chapters[ch].t; inner.appendChild(h); }
+    const hl = B.hl && B.hl.ch === ch ? B.hl : null;
+    if (pg.head) { const h = document.createElement('h2'); h.textContent = B.data.chapters[ch].t; if (hl && hl.pi < 0) h.className = 'ab-hl'; inner.appendChild(h); }
     const c = B.data.chapters[ch];
-    for (const f of pg.frags) { const ws = c.p[f.pi].split(/\s+/).filter(Boolean); inner.appendChild(paraNodes(ws.slice(f.from, f.to).join(' '), f.from > 0)); }
+    for (const f of pg.frags) {
+      const ws = c.p[f.pi].split(/\s+/).filter(Boolean), a = hl && hl.pi === f.pi ? Math.max(f.from, hl.from) : 0, b = hl && hl.pi === f.pi ? Math.min(f.to, hl.to) : 0;
+      inner.appendChild(a < b ? paraHL(ws, f, a, b) : paraNodes(ws.slice(f.from, f.to).join(' '), f.from > 0));
+    }
     foot.textContent = String(idx + 1);
     if (B.marks.some(m => m.ch === ch && findPage(ch, m.pi, m.w || 0) === idx)) { const r = document.createElement('i'); r.className = 'rr-ribbon'; el.appendChild(r); }
   }
+  // the sentence being read aloud is wrapped in <mark class="ab-hl">
+  function paraHL(ws, f, a, b) {
+    const p = paraNodes(ws.slice(f.from, a).join(' '), f.from > 0), add = (txt, wrap) => { if (!txt) return; const t = paraNodes(txt); if (p.childNodes.length) p.appendChild(document.createTextNode(' ')); const box = wrap || p; while (t.firstChild) box.appendChild(t.firstChild); if (wrap) p.appendChild(wrap); };
+    const m = document.createElement('mark'); m.className = 'ab-hl'; add(ws.slice(a, b).join(' '), m); add(ws.slice(b, f.to).join(' '));
+    return p;
+  }
+  function rehl() { if (B.turning || !B.open) return; if (two()) { renderPage($('#rrL'), B.ch, B.page, 'L'); renderPage($('#rrR'), B.ch, B.page + 1, 'R'); } else renderPage($('#rrL'), B.ch, B.page, 'S'); if (B.zoom) refreshLens(); }
+  const pageOfChunk = c => c.pi < 0 ? 0 : findPage(c.ch, c.pi, c.from);
+  function onScreen(c) { if (!c || c.ch !== B.ch) return false; const pg = pageOfChunk(c); return pg === B.page || (two() && pg === B.page + 1); }
+  function audioAdapter() {
+    return {
+      book: B.book, chapters: () => B.data.chapters, host: $('#rr'),
+      start: () => locOf(B.ch, B.page), visible: onScreen,
+      follow(c) {
+        B.hl = c; if (onScreen(c)) return rehl();
+        if (B.turning || B.dragging) return;
+        const np = norm(pageOfChunk(c)), t = target(1);
+        if (t && t.ch === c.ch && t.page === np) turn(1, { ab: true }); else { B.ch = c.ch; B.page = np; show(); }
+      },
+      clear() { B.hl = null; rehl(); },
+      loadPos: () => B.cb.audioPos ? B.cb.audioPos() : null, savePos: v => B.cb.saveAudioPos && B.cb.saveAudioPos(v),
+      toast: m => B.cb.toast && B.cb.toast(m)
+    };
+  }
+  const moved = () => window.Audiobook && Audiobook.moved();
   function show() {
     const L = $('#rrL'), Rt = $('#rrR');
     if (two()) { renderPage(L, B.ch, B.page, 'L'); renderPage(Rt, B.ch, B.page + 1, 'R'); Rt.style.display = ''; }
@@ -126,7 +155,7 @@
     const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
     window.Sound && Sound.sfx('page');
     return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 680).then(() => {
-      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); return true;
+      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); if (!opts.ab) moved(); return true;
     });
   }
   function animateLeaf(leaf, a0, a1, dur) {
@@ -241,7 +270,7 @@
   function finishDrag(dir, cur) {
     const leaf = $('#rrLeaf'), dbl = two(), t = B.dragT; B.turning = true;
     const to = dbl ? (dir > 0 ? -180 : 180) : (dir > 0 ? -180 : 0);
-    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); });
+    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); moved(); });
   }
 
   // ---------- placing the book: on the 3D desk, or in front ----------
@@ -360,7 +389,7 @@
       B.data.chapters.map((c, i) => `<button data-ch="${i}" aria-current="${i === B.ch}">${esc(c.t)}</button>`).join('') +
       (B.marks.length ? `<h4>Bookmarks</h4>` + B.marks.map(m => `<button data-ch="${m.ch}" data-pi="${m.pi}" data-w="${m.w || 0}">❑ ${esc(m.label)}</button>`).join('') : '');
   }
-  function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
+  function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); moved(); }
 
 
 
@@ -526,7 +555,7 @@
 
   // ---------- open / close ----------
   async function open(opts) {
-    B.cb = opts.cb || {}; B.book = opts.book; B.data = opts.data; B.marks = opts.marks || []; B.pages = {};
+    B.cb = opts.cb || {}; B.book = opts.book; B.data = opts.data; B.marks = opts.marks || []; B.pages = {}; B.hl = null;
     B.s = { ...DEFAULTS, ...(opts.settings || {}), sound: { ...DEFAULTS.sound, ...((opts.settings || {}).sound || {}) } };
     if (innerWidth < 760 && !(opts.settings && opts.settings.view)) B.s.view = 'front';
     const root = $('#rr'); root.classList.remove('hidden'); B.open = true;
@@ -541,6 +570,7 @@
     } else { B.s.view = 'front'; }
     B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));
     show(); place();
+    window.Audiobook && Audiobook.attach(audioAdapter());
     $('#rrTypeV').textContent = B.s.size + 'px';
     if (opts.animate !== false) openingAnim();
     if (window.Sound) {
@@ -620,6 +650,7 @@
     if (B.walking) walk(false);
     if (BLD.id) { try { closeBuilder(false); } catch (_) {} }
     if (!B.open) return; B.open = false;
+    window.Audiobook && Audiobook.detach(); B.hl = null;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
     if (window.Sound) { Sound.room = null; Sound.onRoomSettings = null; Sound.close(); }
@@ -648,6 +679,7 @@
     bindNotes(); bindBuilder();
     $('#rrNoteBtn').onclick = () => toggleDrawer('#rrNotes');
     $('#rrTypeBtn').onclick = e => { e.stopPropagation(); $('#rrType').classList.toggle('hidden'); $('#rrTypeV').textContent = B.s.size + 'px'; };
+    $('#rrListen').onclick = () => window.Audiobook && Audiobook.toggleUI();
     $('#rrTypeMinus').onclick = () => typeSize(-1); $('#rrTypePlus').onclick = () => typeSize(1);
     addEventListener('pointerdown', e => { if (!e.target.closest('#rrType,#rrTypeBtn')) $('#rrType').classList.add('hidden'); }, true);
     $('#rrNext').onclick = () => turn(1); $('#rrPrev').onclick = () => turn(-1);
@@ -673,7 +705,8 @@
       else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleDrawer('#rrNotes'); }
       else if (e.key === 'Home') { e.preventDefault(); go(B.ch, 0, 0); }
-      else if (e.key === 'End') { e.preventDefault(); B.page = norm(pagesOf(B.ch).length - 1); show(); }
+      else if (e.key === 'End') { e.preventDefault(); B.page = norm(pagesOf(B.ch).length - 1); show(); moved(); }
+      else if (e.key === 'l' || e.key === 'L') { e.preventDefault(); window.Audiobook && Audiobook.toggle(); }
       else if (e.key === '+' || e.key === '=') typeSize(1); else if (e.key === '-') typeSize(-1);
     });
     addEventListener('resize', () => { if (B.open) { window.Room && Room.resize(); if (B.zoom) zoom(false); if ($('#rrBook').classList.contains('single') === two()) relayout(); else place(); } });
