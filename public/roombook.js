@@ -375,9 +375,9 @@
     const btn=$('#rrWalk');
     btn.classList.toggle('on',on);
     btn.setAttribute('aria-pressed',String(on));
-    btn.title=on?'Back to book':'Walk around the room';
+    btn.title=on?'К книге':'Ходить по комнате';
     btn.setAttribute('aria-label',btn.title);
-    btn.querySelector('span').textContent=on?'Back to book':'Walk';
+    btn.querySelector('span').textContent=on?'К книге':'Ходить';
     walkInput.yaw=-.52; walkInput.pitch=-.13;
     const pages = [$('#rrL .rr-in').textContent, two() ? $('#rrR .rr-in').textContent : ''];
     Room.walk(on ? walkInput : null, pages);

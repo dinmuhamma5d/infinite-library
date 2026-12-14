@@ -553,7 +553,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrPad{width:116px;height:116px;border-radius:50%;border:1px solid #e6c386aa;background:#1e140aa6;display:grid;place-items:center;touch-action:none;pointer-events:auto;user-select:none}
 #rrPad i{width:48px;height:48px;border-radius:50%;background:radial-gradient(at 35% 20%,#fff0cb,#bc8a43);box-shadow:0 4px 12px #0008}
 #rrMove span{background:#171009cf;border-radius:12px;padding:10px 14px;font-size:13px;max-width:360px}
-@media(max-width:760px){#rr:not(.walking) #rrTop{gap:4px;padding-inline:6px}#rr:not(.walking) #rrWalk span{display:none}#rrMove{right:12px;left:12px;gap:8px}#rrPad{flex-shrink:0}}
+@media(max-width:760px){#rr:not(.walking) #rrTop{gap:4px;padding-inline:6px}#rr:not(.walking) #rrWalk{position:absolute;top:60px;left:10px}#rr #rrHint{top:108px}#rrMove{right:12px;left:12px;gap:8px}#rrPad{flex-shrink:0}}
 @media(max-width:360px){#rr:not(.walking) .rr-t{display:none}#rrTop{justify-content:space-between}}
 #rrLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #rrLens{position:absolute;left:0;top:0;width:min(420px,92vw);height:min(172px,24vh);border:2px solid #dfbc78;border-radius:28px;box-shadow:0 8px 32px #120b06a8,0 0 0 3px #47331e;overflow:hidden;pointer-events:none;z-index:4;contain:strict}
@@ -593,6 +593,8 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrShade{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.35) 50%,rgba(0,0,0,0) 70%);z-index:2}
 .rr-bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 14px;z-index:5;pointer-events:none}
 .rr-bar>*{pointer-events:auto}
+#rrWalk{background:linear-gradient(#f7d58c,#dba856);border:1px solid #ffe1a0;color:#291a08;font-weight:700;white-space:nowrap;box-shadow:0 2px 10px #10070055}
+#rrWalk:hover{filter:brightness(1.1)}
 #rrTop{top:0;background:linear-gradient(rgba(8,6,4,.72),rgba(8,6,4,0))}
 #rrFoot{bottom:0;background:linear-gradient(rgba(8,6,4,0),rgba(8,6,4,.72));font-size:13px}
 .rr-b{background:rgba(20,15,10,.62);border:1px solid rgba(212,168,87,.3);color:#efe6d4;border-radius:10px;min-height:40px;min-width:40px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;backdrop-filter:blur(6px)}
@@ -634,7 +636,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 <div id="rr" class="hidden" role="dialog" aria-label="Reading room">
   <div id="rrGl"></div>
   <div id="rrMove"><div id="rrPad" aria-label="Movement joystick"><i></i></div>
-    <span><b class="rr-hide-s">WASD / ↑ ↓ ← → · Esc to read<br></b>Joystick to move · Drag to look around</span>
+    <span><b class="rr-hide-s">WASD / ↑ ↓ ← → · Esc — к книге<br></b>Джойстик для ходьбы · Ведите по экрану для обзора</span>
   </div>
   <div id="rrLayer"><div class="rr-book" id="rrBook"><div class="rr-pg L" id="rrL"></div><div class="rr-pg R" id="rrR"></div><div id="rrShade"></div><div class="rr-leaf" id="rrLeaf"><div class="rr-pg" id="rrLeafF"></div><div class="rr-pg" id="rrLeafB"></div></div></div></div>
   <div id="rrLens" aria-hidden="true" class="hidden"></div>
@@ -647,9 +649,9 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <button class="rr-b" id="rrBack" aria-label="Close the book">←</button>
     <button class="rr-b" id="rrTocBtn" aria-label="Contents">☰</button>
     <div class="rr-t"><b id="rrTitle"></b><span id="rrSub"></span></div>
-    <button class="rr-b" id="rrWalk" aria-label="Walk around the room" title="Walk around the room" aria-pressed="false">
+    <button class="rr-b" id="rrWalk" aria-label="Ходить по комнате" title="Ходить по комнате" aria-pressed="false">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M5 13l2-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2"/></svg>
-      <span>Walk</span>
+      <span>Ходить</span>
     </button>
     <button class="rr-b" id="rrZoom" aria-label="Magnifier" aria-pressed="false" title="Magnifier · move over the text or drag with a finger">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7M7 10h6M10 7v6"/></svg>
@@ -688,10 +690,10 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js');
-  await load('room.js');
+  await load('room.js?v=walk2');
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
-await load('roombook.js');
+await load('roombook.js?v=walk2');
 await load('app.js');
 </script>
 </body>
