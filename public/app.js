@@ -100,7 +100,7 @@ const rootEl = document.documentElement;
 function curTheme() { return rootEl.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
 function applyTheme(t) { rootEl.dataset.theme = t; $('#themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; }
 $('#themeBtn').onclick = () => { const t = curTheme() === 'dark' ? 'light' : 'dark'; applyTheme(t); savePrefs({ theme: t }); };
-let quality = coarse ? 'low' : 'high';
+let quality = coarse ? (Math.min(screen.width, screen.height) >= 700 ? 'medium' : 'low') : 'high';
 $('#quality').value = quality;
 $('#quality').onchange = e => { quality = e.target.value; savePrefs({ quality }); if (worldReady) { World.setQuality(quality); toast('Graphics: ' + quality); } };
 function savePrefs(p) { Store.set('prefs', { ...(Store.get('prefs') || {}), ...p, type: 'prefs' }); }
@@ -652,6 +652,9 @@ Store.on(() => {
   if (view === 'catalog' && !document.activeElement.matches('input,select')) renderCatalog();
   if (R && R.data) renderToc();
 });
+// iOS Safari: block pinch / double-tap page zoom (it breaks the 3D controls and the reading room).
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+{ let lastTouch = 0; document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 320 && !e.target.closest('input,textarea,select,[contenteditable]')) e.preventDefault(); lastTouch = now; }, { passive: false }); }
 Store.init();
 show(location.hash.slice(1) || 'library', false);
 }

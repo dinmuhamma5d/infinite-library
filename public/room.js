@@ -44,7 +44,7 @@
 
   // ---------- shared state ----------
   const R = {
-    on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
+    photo: true, on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
     cur: null, tgt: null, sceneries: {}, foliageMats: [], snowMats: [], ridges: [], animated: [], t0: performance.now(), flash: 0, nextBolt: 4, cb: {}, camT: null
   };
 
@@ -444,9 +444,10 @@
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
     add(shelf, BOXG(2.4, 2.6, .4), M.dark, 0, 1.3, 0);
     add(shelf, new T.PlaneGeometry(2.2, 2.3), new T.MeshStandardMaterial({ map: R.tx.spines, roughness: .8 }), 0, 1.32, .205, 0, 0, 0, false);
-    const pot = add(S, new T.CylinderGeometry(.22, .17, .4, 16), new T.MeshStandardMaterial({ color: 0x8a4a2a, roughness: .8 }), -2.4, .2, -2.55);
+    const plant = new T.Group(); S.add(plant); R.plantProc = plant;
+    const pot = add(plant, new T.CylinderGeometry(.22, .17, .4, 16), new T.MeshStandardMaterial({ color: 0x8a4a2a, roughness: .8 }), -2.4, .2, -2.55);
     const leaf = new T.MeshStandardMaterial({ color: 0x3f6b2e, roughness: .7, side: T.DoubleSide });
-    for (let i = 0; i < 14; i++) { const l = add(S, new T.ConeGeometry(.08, .9, 5), leaf, -2.4 + rr(-.1, .1), .75 + rr(0, .4), -2.55 + rr(-.1, .1), rr(-.7, .7), rnd() * 6, rr(-.7, .7)); l.scale.z = .25; }
+    for (let i = 0; i < 14; i++) { const l = add(plant, new T.ConeGeometry(.08, .9, 5), leaf, -2.4 + rr(-.1, .1), .75 + rr(0, .4), -2.55 + rr(-.1, .1), rr(-.7, .7), rnd() * 6, rr(-.7, .7)); l.scale.z = .25; }
     // fireplace (right wall)
     const fp = new T.Group(); fp.position.set(W - .25, 0, .2); fp.rotation.y = -Math.PI / 2; S.add(fp); R.fireplace = fp;
     add(fp, BOXG(2, 1.3, .5), M.stone, 0, .65, 0); add(fp, BOXG(2.3, .12, .6), M.dark, 0, 1.36, .02);
@@ -504,11 +505,96 @@
     add(R.book, new T.CylinderGeometry(.012, .012, BH + .02, 10), M.cover, 0, .006, 0, Math.PI / 2);
   }
 
+
+  // ---------- photographic window views (CC0 panoramas from Poly Haven, graded live for weather and time) ----------
+  const PHOTO = { mountains: 'Alps Field', ocean: 'Spiaggia di Mondello', japanese: 'Chinese Garden', cabin: 'Misty Pines', city: 'Canary Wharf', town: 'Piazza San Marco', snowpeaks: 'Snowy Hillside', lake: 'Lakeside' };
+  const PHOTO_AZ = 160, PHOTO_TOP = 70, PHOTO_BOT = -40;
+  function photoMaterial() {
+    return new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, transparent: true, fog: false,
+      uniforms: { uMap: { value: null }, uSky: { value: null }, uReplace: { value: 0 }, uBright: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uDesat: { value: 0 }, uFog: { value: 0 }, uFogCol: { value: C(0xaabbcc) },
+        uFlash: { value: 0 }, uSnow: { value: 0 }, uAutumn: { value: 0 }, uSpring: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vDir; void main(){ vUv=uv; vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D uMap,uSky; uniform float uReplace,uBright,uDesat,uFog,uFlash,uSnow,uAutumn,uSpring,uWet,uNight; uniform vec3 uTint,uFogCol; varying vec2 vUv; varying vec3 vDir;
+        void main(){
+          vec3 c=texture2D(uMap,vUv).rgb; float sky=texture2D(uSky,vUv).r; float el=vDir.y; float land=1.-sky;
+          float lum=dot(c,vec3(.299,.587,.114));
+          float gr=clamp((c.g-max(c.r,c.b))*5.,0.,1.)*land;              // foliage
+          c=mix(c,vec3(c.g*1.18,c.g*.62,c.b*.45),uAutumn*gr*.85);          // autumn leaves
+          c=mix(c,c*vec3(1.02,1.1,.98),uSpring*gr);                        // fresh spring green
+          float flr=land*(.45+.55*smoothstep(.06,-.04,el));
+          c=mix(c,vec3(.86,.9,.95)*(.72+.35*lum),uSnow*flr*.85);          // snow cover
+          c*=1.-uWet*.18*smoothstep(.02,-.08,el)*land;                     // wet ground
+          float l2=dot(c,vec3(.299,.587,.114)); c=mix(c,vec3(l2),uDesat);  // overcast / night colour loss
+          c*=uTint*uBright;
+          c+=vec3(.015,.022,.045)*uNight;
+          float f=(1.-exp(-uFog*(1.25-smoothstep(0.,.55,abs(el)))*38.))*land;
+          c=mix(c,uFogCol,clamp(f,0.,.97));
+          c+=vec3(.75,.8,1.)*uFlash*(.25+.6*l2);
+          gl_FragColor=vec4(c,1.-sky*uReplace); }`
+    });
+  }
+  function photoDome() {
+    const L = PHOTO_AZ * Math.PI / 180, th0 = (90 - PHOTO_TOP) * Math.PI / 180, thL = (PHOTO_TOP - PHOTO_BOT) * Math.PI / 180;
+    const g = new T.SphereGeometry(1000, 72, 36, Math.PI * 1.5 - L / 2, L, th0, thL);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // seen from inside: un-mirror
+    const m = new T.Mesh(g, photoMaterial()); m.frustumCulled = false; m.renderOrder = -1; m.visible = false; m.position.y = -110; return m;
+  }
+  const photoCache = {};
+  function loadPhoto(id) {
+    if (photoCache[id]) return photoCache[id];
+    const L = new T.TextureLoader(), tag = R.q === 'low' ? 'lo' : 'hi', aniso = R.renderer.capabilities.getMaxAnisotropy();
+    const ld = url => new Promise((res, rej) => L.load(url, res, undefined, rej));
+    return photoCache[id] = Promise.all([ld(`/assets/window/${id}-${tag}.jpg`), ld(`/assets/window/${id}-sky.png`)]).then(([map, sky]) => {
+      map.anisotropy = Math.min(8, aniso); map.colorSpace = T.NoColorSpace; sky.colorSpace = T.NoColorSpace; sky.generateMipmaps = false; sky.minFilter = T.LinearFilter;
+      return { map, sky };
+    }).catch(e => { console.warn('window photo failed', id, e); delete photoCache[id]; return null; });
+  }
+  function photoReady(id) { return R.photoTex && R.photoTex.id === id; }
+
+
+  // ---------- photographic materials (CC0 Poly Haven textures) and models, loaded after the room is visible ----------
+  function upgradeRoom() {
+    const lo = R.q === 'low', A = window.THREE_ADDONS || {}, rd = R.renderer;
+    // soft reflections for wood, brass and leather
+    if (A.RoomEnvironment && !lo) { const pm = new T.PMREMGenerator(rd); R.in.environment = pm.fromScene(new A.RoomEnvironment(), .04).texture; pm.dispose(); }
+    for (const k in M) if (M[k].isMeshStandardMaterial) M[k].envMapIntensity = .35;
+    M.brass.envMapIntensity = 1;
+    if (lo) return; // keep the light preset light
+    const L = new T.TextureLoader(), aniso = Math.min(8, rd.capabilities.getMaxAnisotropy());
+    const tx = (n, srgb, rep) => { const t = L.load(`/assets/tex/${n}.jpg`); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = aniso; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+    const pbr = (mat, n, rep, { color = 0xffffff, map = true, rough = 1, nScale = 1 } = {}) => {
+      if (map) { mat.map = tx(n + '_col', true, rep); mat.color.set(color); }
+      mat.normalMap = tx(n + '_nor', false, rep); mat.normalScale.set(nScale, nScale);
+      mat.roughnessMap = tx(n + '_rough', false, rep); mat.roughness = rough; mat.needsUpdate = true;
+    };
+    pbr(M.floor, 'floor', [3, 3], { color: 0xd8c0a8 });
+    pbr(M.wall, 'wall', [2.5, 1.5], { color: 0xf2e6d0 });
+    pbr(M.wood, 'wood', [1, 1], { color: 0xe0c0a0 });
+    pbr(M.dark, 'dark', [1, 1], { color: 0x9a7a62 });
+    pbr(M.curtain, 'velvet', [2, 3], { map: false, nScale: .8 });
+    pbr(M.velvet, 'velvet', [2, 2], { map: false });
+    pbr(M.leather, 'leather', [1.5, 1.5], { color: 0xc89070 });
+    pbr(M.stone, 'stone', [1.5, 1], { color: 0xe8dccc });
+    // CC0 models: a real potted plant and a mantel clock
+    if (!A.GLTFLoader) return;
+    const G = new A.GLTFLoader();
+    const place = (url, parent, pos, height, ry, done) => G.load(url, g => {
+      const o = g.scene, box = new T.Box3().setFromObject(o), sz = box.getSize(new T.Vector3());
+      o.scale.setScalar(height / sz.y); const b2 = new T.Box3().setFromObject(o), c = b2.getCenter(new T.Vector3());
+      o.position.set(pos[0] - c.x, pos[1] - b2.min.y, pos[2] - c.z); o.rotation.y = ry;
+      o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) m.material.envMapIntensity = .5; } });
+      parent.add(o); done && done(o);
+    }, undefined, e => console.warn('model failed', url, e));
+    place('/assets/models/potted_plant_04/potted_plant_04.gltf', R.in, [-2.4, 0, -2.5], 1.25, .6, () => { R.plantProc.visible = false; });
+    place('/assets/models/mantel_clock_01/mantel_clock_01.gltf', R.fireplace, [.55, 1.42, .05], .32, 0);
+  }
+
   // ---------- building the scene ----------
   function build(container, q) {
     R.q = q; const hi = q === 'high' || q === 'ultra', lo = q === 'low';
     const rd = new T.WebGLRenderer({ antialias: !lo, powerPreference: 'high-performance' });
-    rd.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? .85 : q === 'medium' ? 1.25 : 2));
+    rd.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : q === 'medium' ? 1.5 : 2));
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;
     rd.shadowMap.enabled = !lo; rd.shadowMap.type = T.PCFSoftShadowMap; rd.autoClear = false;
     container.appendChild(rd.domElement); rd.domElement.style.display = 'block';
@@ -516,7 +602,8 @@
     R.camera = new T.PerspectiveCamera(50, container.clientWidth / container.clientHeight, .02, 3000);
     // outside
     const O = new T.Scene(); R.out = O; O.fog = new T.FogExp2(0xaabbcc, .002);
-    R.sky = new T.Mesh(new T.SphereGeometry(1500, 48, 24), skyMaterial()); R.sky.frustumCulled = false; O.add(R.sky);
+    R.sky = new T.Mesh(new T.SphereGeometry(1500, 48, 24), skyMaterial()); R.sky.frustumCulled = false; R.sky.renderOrder = -2; O.add(R.sky);
+    R.dome = photoDome(); O.add(R.dome);
     R.oSun = new T.DirectionalLight(0xffffff, 1.2); O.add(R.oSun); R.oHemi = new T.HemisphereLight(0xbcd4e8, 0x4a5a3a, .6); O.add(R.oHemi);
     R.water = []; R.townWins = []; R.fireflies = {};
     R.rain = makeRain(lo ? 1500 : hi ? 6000 : 3500); O.add(R.rain);
@@ -537,6 +624,7 @@
     R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = hi; R.lampLight.shadow.mapSize.set(512, 512); S.add(R.lampLight);
     R.fireLight = new T.PointLight(0xff8a3a, 1.4, 6, 1.6); S.add(R.fireLight);
     R.cur = params(R.weatherId); R.tgt = R.cur;
+    setTimeout(upgradeRoom, 50);
   }
 
   // ---------- environment state: time of day + weather blended ----------
@@ -611,7 +699,7 @@
     su.uFlash.value = R.flash;
     // particles
     const wind = E.wind;
-    R.rain.material.uniforms.uTime.value = t; R.rain.material.uniforms.uWind.value = wind * .5; R.rain.material.uniforms.uAlpha.value = clamp(E.rain, 0, 1.4); R.rain.visible = E.rain > .01;
+    R.rain.material.uniforms.uTime.value = t; R.rain.material.uniforms.uWind.value = wind * .5; R.rain.material.uniforms.uAlpha.value = clamp(E.rain, 0, 1.4) * (R.dome.visible ? .5 : 1); R.rain.visible = E.rain > .01;
     R.rain.geometry.setDrawRange(0, Math.floor(R.rain.geometry.attributes.position.count * clamp(E.rain, 0, 1)));
     for (const [p, v] of [[R.snow, E.snow], [R.petals, E.petals], [R.leaves, E.leaves], [R.ff, E.fire]]) { const u = p.material.uniforms; u.uTime.value = t; u.uWind.value = wind; u.uAlpha.value = clamp(v, 0, 1); p.visible = v > .01; p.geometry.setDrawRange(0, Math.floor(p.geometry.attributes.position.count * clamp(v, .05, 1))); }
     R.rain.material.uniforms.uCol.value.setScalar(.45 + .5 * E.day);
@@ -620,6 +708,19 @@
     for (const fn of R.animated) fn(t, E);
     if (R.fantasyMoon) R.fantasyMoon.material.color.setScalar(.5 + .6 * E.night);
     applySeason(E);
+    if (R.dome.visible) { // grade the photograph for weather and time
+      const u = R.dome.material.uniforms, low = 1 - E.day;
+      u.uReplace.value = clamp(1 - (1 - clamp(E.oc * 1.5 + E.fog * 25, 0, 1)) * clamp((E.day - .82) / .18, 0, 1), 0, 1);
+      u.uBright.value = Math.max(.1 + .14 * E.moon, Math.pow(E.day, .6) * (1 - E.oc * .42) * (1 - E.dark * .35) * (1 - .18 * low) + .04) + R.flash * .15;
+      const warm = E.sunCol.clone(), k = clamp(low * 1.6, 0, 1) * (1 - E.oc) * E.sunAmt * .55;
+      const nt = new T.Vector3(.55, .68, 1).lerp(new T.Vector3(1, 1, 1), clamp(E.day * 1.3, 0, 1));
+      u.uTint.value.set(lerp(nt.x, warm.r * 1.35, k), lerp(nt.y, warm.g * 1.2, k), lerp(nt.z, warm.b * 1.05, k));
+      u.uDesat.value = clamp(E.oc * .5 + E.night * .55 + E.fog * 6, 0, .85);
+      u.uFog.value = E.fog; u.uFogCol.value.copy(R.out.fog.color);
+      u.uFlash.value = R.flash; u.uSnow.value = E.snowCover; u.uWet.value = clamp(E.rain, 0, 1);
+      u.uAutumn.value = lerp(u.uAutumn.value, E.foliage === 'autumn' ? 1 : 0, .05); u.uSpring.value = lerp(u.uSpring.value, E.foliage === 'spring' ? 1 : 0, .05);
+      u.uNight.value = E.night;
+    }
     // inside: daylight through the window, lamp, fire
     const outB = Math.max(E.day * (1 - E.oc * .55), .02 + E.moon * .05);
     R.sun.position.copy(E.sunDir).multiplyScalar(20).add(R.sun.target.position); R.sun.color.copy(E.sunCol); R.sun.intensity = 3 * E.sunAmt * (E.sunDir.y > 0 ? 1 : 0) + R.flash * 3;
@@ -666,6 +767,24 @@
   function showScenery(id) {
     if (!SCENERY[id]) id = 'mountains';
     R.sceneryId = id;
+    const usePhoto = R.photo && PHOTO[id];
+    if (usePhoto && !photoReady(id)) {
+      const want = id;
+      loadPhoto(id).then(tex => { if (!tex || R.sceneryId !== want || !R.photo) { if (!tex && R.sceneryId === want) showPainted(want); return; } R.photoTex = { id: want, ...tex }; showScenery(want); });
+      if (!R.sceneries[id] && !Object.values(R.sceneries).some(g => g.visible)) { /* first open: show painted while the photo loads */ }
+      if (R.dome.visible) return; // keep the previous photo until the new one arrives
+      return showPainted(id);
+    }
+    if (usePhoto) {
+      const u = R.dome.material.uniforms; u.uMap.value = R.photoTex.map; u.uSky.value = R.photoTex.sky; R.dome.visible = true;
+      for (const k in R.sceneries) R.sceneries[k].visible = false;
+      R.animated = (R.birdAnim || []).slice(); R.water = [];
+      return;
+    }
+    showPainted(id);
+  }
+  function showPainted(id) {
+    R.dome.visible = false;
     for (const k in R.sceneries) R.sceneries[k].visible = k === id;
     if (!R.sceneries[id]) { seed = 1000 + Object.keys(SCENERY).indexOf(id) * 77; const G = new T.Group(); R.out.add(G); const fa = R.animated.length, wa = R.water.length; SCENERY[id].build(G); R.sceneries[id] = G; G.userData.anim = R.animated.splice(fa); G.userData.water = R.water.splice(wa); }
     // only the visible scenery animates
@@ -674,10 +793,10 @@
 
   // ---------- public API ----------
   window.Room = {
-    WEATHER, SCENERY, CAMS,
+    WEATHER, SCENERY, CAMS, PHOTO,
     init(container, opts = {}) {
       if (R.renderer) return;
-      build(container, opts.quality || 'high');
+      build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;
       R.birdAnim = R.animated.splice(0); // birds (created first) stay animated for every scenery
       R.cb = opts.cb || {};
       showScenery(R.sceneryId); placeBook(); setCamera(false);
@@ -695,6 +814,7 @@
       if (s.scenery && SCENERY[s.scenery] && s.scenery !== R.sceneryId) { showScenery(s.scenery); env = true; }
       if (s.time != null) { R.userTime = s.time; env = true; }
       if (s.intensity != null) { R.intensity = s.intensity; env = true; }
+      if (s.photo != null && !!s.photo !== R.photo) { R.photo = !!s.photo; showScenery(R.sceneryId); }
       if (s.light != null) R.light = s.light;
       if (s.lamp != null) R.lamp = s.lamp;
       if (s.fire != null) { R.fire = s.fire; R.fireplace.visible = true; }
@@ -702,7 +822,7 @@
       if (env) R.tgt = params(R.weatherId);
       return this.env();
     },
-    env() { const w = WEATHER[R.weatherId], sc = SCENERY[R.sceneryId]; return { weather: R.weatherId, scenery: R.sceneryId, time: R.tgt.time, timeLocked: w.time != null, night: R.tgt.night, note: sc.space && (w.precip || w.lightning || w.fog > .01) ? 'In space, the weather shows only on the window glass and in the light.' : '' }; },
+    env() { const w = WEATHER[R.weatherId], sc = SCENERY[R.sceneryId]; return { weather: R.weatherId, scenery: R.sceneryId, time: R.tgt.time, timeLocked: w.time != null, night: R.tgt.night, photo: !!PHOTO[R.sceneryId], photoName: PHOTO[R.sceneryId] || '', note: sc.space && (w.precip || w.lightning || w.fog > .01) ? 'In space, the weather shows only on the window glass and in the light.' : '' }; },
     snap() { R.cur = R.tgt; },
     // the 4 screen-space corners of the open book's page area: TL, TR, BR, BL
     bookCorners() {

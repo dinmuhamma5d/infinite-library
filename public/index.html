@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Infinite Library</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23120c07%22/%3E%3Cpath d=%22M9 7h3v18H9zm5 0h3v18h-3zm5 2l3-1 4 16-3 1z%22 fill=%22%23d4a857%22/%3E%3C/svg%3E">
 <meta property="og:image" content="/thumb.jpg"><meta property="og:title" content="Infinite Library">
@@ -28,6 +28,9 @@ input[type=search],input[type=text],select,textarea{background:var(--panel);bord
 .muted{color:var(--muted)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
+canvas{touch-action:none}
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>
@@ -405,6 +408,7 @@ body.coarse #help,body.coarse #cross{display:none}
 .rr-sl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;font-size:13px;margin:8px 0}
 .rr-sl input{grid-column:1/-1;width:100%;accent-color:#d4a857}
 .rr-sl span{grid-row:1;grid-column:2;color:#b8a88a;font-variant-numeric:tabular-nums}
+.rr-note{font-size:12px;color:#9c8b6c;line-height:1.35;margin:-2px 0 6px}
 .rr-sl.sm{margin:4px 0;font-size:12px}
 .rr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}
 .rr-row select{background:#1c150f;border-color:rgba(212,168,87,.3);color:#efe6d4;min-height:36px;padding:4px 8px;font-size:14px}
@@ -448,11 +452,12 @@ body.coarse #help,body.coarse #cross{display:none}
 const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
 try {
   const THREE = await import('three');
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }] = await Promise.all([
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
-    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js')]);
+    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js'),
+    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/environments/RoomEnvironment.js')]);
   window.THREE = Object.assign({}, THREE);
-  window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass };
+  window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
   await load('world.js');
   await load('room.js');
 } catch (e) { console.error('3D engine failed to load', e); }
