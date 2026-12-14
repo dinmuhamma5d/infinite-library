@@ -834,8 +834,10 @@
       return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
     }
     const nx = p.x + (right*c + forward*s)*step, nz = p.z + (right*s - forward*c)*step;
-    if (clear(nx,p.z)) p.x=nx;
-    if (clear(p.x,nz)) p.z=nz;
+    // Never trap the reader: if the current spot is blocked (e.g. after switching rooms), any step is allowed.
+    const free = !clear(p.x,p.z);
+    if (free || clear(nx,p.z)) p.x=nx;
+    if (free || clear(p.x,nz)) p.z=nz;
     R.look.set(p.x+s*Math.cos(pitch),p.y+Math.sin(pitch),p.z-c*Math.cos(pitch));
   }
 
@@ -1068,7 +1070,8 @@
         });
         R.paperColor=M.page.color.clone(); M.page.color.set(0xffffff);
         M.page.map=print;
-        R.camera.position.set(1.5,1.58,1.18);
+        const ws = (R.kindDef && R.kindDef.def.walkStart) || { pos: [1.5, 1.58, 1.18] }; // each room has its own clear starting spot
+        R.camera.position.set(...ws.pos); if (ws.yaw != null) input.yaw = ws.yaw;
         R.camera.fov=68; R.camera.updateProjectionMatrix();
         R.book.visible=R.restSit.visible=R.restStand.visible=true;
         invalidateShadows();

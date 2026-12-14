@@ -746,8 +746,8 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js?v=perf2');
-  await load('room.js?v=rooms1');
-  await Promise.all([load('rooms/cat.js?v=rooms1'), load('rooms/fireplace.js?v=rooms1')]);
+  await load('room.js?v=rooms2');
+  await Promise.all([load('rooms/cat.js?v=rooms1'), load('rooms/fireplace.js?v=rooms2')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
 await load('roombook.js?v=rooms1');

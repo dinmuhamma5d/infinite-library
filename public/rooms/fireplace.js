@@ -18,6 +18,8 @@
     tint: { wall: 0xb39a84, panel: 0x5e3c26 },
     // Extra brightness for the fire light; it is the main light of this room.
     fire: { boost: 1.75, distance: 10, pos: [3.18, .72, .2] },
+    // Where walking mode starts in this room (clear of furniture), and the direction to face (yaw, radians).
+    walkStart: { pos: [-.6, 1.58, 2.2], yaw: 1.06 },
     // Camera overrides for some views: [camera position, look-at point, field of view].
     cams: { sitting: { wide: [[-2.3, 1.85, 2.75], [2.3, .75, -.35], 56] }, standing: { wide: [[-2.3, 1.85, 2.75], [2.3, .75, -.35], 56] } },
 
