@@ -200,5 +200,6 @@ app.get('/healthz', (req, res) => res.send('ok'));
 initDb().then(() => {
   app.listen(PORT, () => console.log('Infinite Library on :' + PORT));
   catalog.load();
+  setTimeout(() => dict.warm(), 4000);
   setInterval(() => catalog.load(true), 7 * 864e5).unref();
 }).catch(e => { console.error('startup failed', e); process.exit(1); });

@@ -67,14 +67,16 @@
     else {
       const tr = d.translation ? `<div class="dict-tr">${esc(d.translation)}</div>${d.alternatives && d.alternatives.length ? `<div class="dict-alt">${d.alternatives.map(esc).join(' · ')}</div>` : ''}${d.note ? `<p class="dict-note">${esc(d.note)}</p>` : ''}`
         : `<p class="dict-wait">${to === cur.from ? '' : 'Translation is unavailable right now. Try again later.'}</p>`;
-      const defs = (d.meanings || []).map(m => `<div class="dict-m"><i>${esc(m.pos)}</i><ol>${m.defs.map(x => `<li>${esc(x.d)}${x.ex ? `<em>“${esc(x.ex)}”</em>` : ''}</li>`).join('')}</ol></div>`).join('');
-      body = tr + (defs ? `<details class="dict-defs" ${innerWidth >= 640 ? 'open' : ''}><summary>Meaning in English</summary>${defs}</details>` : '');
+      const list = ms => (ms || []).map(m => `<div class="dict-m"><i>${esc(m.pos)}</i><ol>${m.defs.map(x => `<li>${esc(x.d)}${x.ex ? `<em>“${esc(x.ex)}”</em>` : ''}</li>`).join('')}</ol></div>`).join('');
+      const ru = list(d.meaningsRu), en = list(d.meanings);
+      body = tr + (ru ? `<details class="dict-defs" open><summary>Значения</summary>${ru}</details>` : '') +
+        (en ? `<details class="dict-defs" ${!ru && innerWidth >= 640 ? 'open' : ''}><summary>Meaning in English</summary>${en}</details>` : '');
     }
     card.innerHTML = `<div class="dict-h"><div><b>${esc(d && d.lemma && d.lemma !== cur.word.toLowerCase() ? d.lemma : cur.word)}</b>${d && d.phonetic ? `<span>${esc(d.phonetic)}</span>` : ''}</div>
       <div class="dict-hb"><button data-a="say" aria-label="Pronounce" title="Pronounce">🔊</button><button data-a="x" aria-label="Close">✕</button></div></div>
       ${body}
       <div class="dict-f">${langSel}<button data-a="save" class="${saved ? 'on' : ''}" ${!d || d.error ? 'disabled' : ''}>${saved ? '★ In my words' : '☆ Save word'}</button></div>
-      ${d && d.source ? `<small class="dict-src">${d.source === 'claude' ? 'Translated by Claude, using the sentence' : 'Translation: MyMemory'} · definitions: Free Dictionary API</small>` : ''}`;
+      ${d && d.source ? `<small class="dict-src">${{ claude: 'Translated by Claude, using the sentence', wiktionary: 'Перевод: Викисловарь (CC BY-SA)', mymemory: 'Translation: MyMemory' }[d.source] || ''} · English: Free Dictionary API</small>` : ''}`;
     place();
   }
   async function load() {
