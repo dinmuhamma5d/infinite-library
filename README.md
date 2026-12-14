@@ -33,4 +33,4 @@ potted_plant_04, mantel_clock_01.
 
 <!-- auto-deploy check 2026-12-14T14:30:00Z -->
 
-The shelf books and lanterns were built in Blender 4.5. The editable scene is in `tools/Bindings.blend`. Run `blender -b -P tools/bindings.py` to regenerate it and the compact runtime geometry in `public/bindings.json`.
+The books, lanterns, bookcase, writing desk and armchair were built in Blender 4.5. The editable scene is in `tools/Bindings.blend`. Run `blender -b -P tools/bindings.py` to regenerate it and the compact runtime geometry in `public/bindings.json`.

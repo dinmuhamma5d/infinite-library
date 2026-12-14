@@ -368,7 +368,26 @@
       wall: tex(256, 256, (g, w, h) => { g.fillStyle = '#c8b89c'; g.fillRect(0, 0, w, h); grain(g, w, h, 5000, .05); }, [5, 3]),
       panel: tex(256, 128, (g, w, h) => { g.fillStyle = '#4a3020'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 6; g.strokeRect(14, 14, w - 28, h - 28); g.strokeStyle = 'rgba(255,220,170,.12)'; g.lineWidth = 2; g.strokeRect(20, 20, w - 40, h - 40); grain(g, w, h, 1500, .08); }, [6, 1]),
       wood: tex(256, 256, (g, w, h) => { g.fillStyle = '#6b4226'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(30,15,5,${rr(.06, .2)})`; g.beginPath(); const y = rr(0, h); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + rr(-6, 6), w * .7, y + rr(-6, 6), w, y + rr(-4, 4)); g.stroke(); } grain(g, w, h, 1500, .06); }, [1, 1]),
-      rug: tex(512, 512, (g, w, h) => { g.fillStyle = '#5a1e1e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9a25a'; g.lineWidth = 10; g.strokeRect(24, 24, w - 48, h - 48); g.strokeStyle = '#2a3a5a'; g.lineWidth = 18; g.strokeRect(54, 54, w - 108, h - 108); g.fillStyle = '#c9a25a'; g.save(); g.translate(w / 2, h / 2); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-6, 30, 12, 110); } g.restore(); g.fillStyle = '#7a2a22'; g.beginPath(); g.arc(w / 2, h / 2, 40, 0, 7); g.fill(); grain(g, w, h, 6000, .08); }),
+      rug: tex(1024, 704, (g,w,h) => {
+        g.fillStyle='#582329'; g.fillRect(0,0,w,h);
+        for(const [margin,width,color] of [[10,5,'#b78656'],[34,36,'#173739'],[56,4,'#d1a865'],[70,2,'#b78656']]){
+          g.strokeStyle=color; g.lineWidth=width; g.strokeRect(margin,margin,w-margin*2,h-margin*2);
+        }
+        function rosette(x,y,r) {
+          g.save(); g.translate(x,y); g.beginPath();
+          for(let i=0;i<16;i++){
+            const a=i*Math.PI/8,d=i%2?r*.52:r;
+            g.lineTo(Math.cos(a)*d,Math.sin(a)*d);
+          }
+          g.closePath();g.fillStyle='#25403b';g.fill();g.stroke();
+          g.fillStyle='#c39059';g.beginPath();g.arc(0,0,r*.21,0,7);g.fill();g.restore();
+        }
+        for(let x=32;x<w;x+=32)for(const y of [34,h-34])rosette(x,y,12);
+        for(let y=64;y<h-40;y+=32)for(const x of [34,w-34])rosette(x,y,12);
+        for(let y=112;y<h-85;y+=60)for(let x=112;x<w-85;x+=80)rosette(x,y,18);
+        rosette(w/2,h/2,236);rosette(w/2,h/2,105);
+        grain(g,w,h,30000,.12);
+      }),
       fireStone: tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5048'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 * 24; x < w; x += 48) { g.fillStyle = `hsl(30,${rr(6, 14)}%,${rr(38, 52)}%)`; g.fillRect(x + 2, y + 2, 44, 28); } grain(g, w, h, 3000, .1); }, [2, 2])
     };
   }
@@ -382,9 +401,9 @@
     M.frame = new T.MeshStandardMaterial({ map: R.tx.wood, color: 0x987355, roughness: .42 });
     M.brass = new T.MeshStandardMaterial({ color: 0xc9a25a, roughness: .3, metalness: .85 });
     M.velvet = new T.MeshStandardMaterial({ color: 0x5e1c22, roughness: .95 });
-    M.leather = new T.MeshStandardMaterial({ color: 0x5a2e1c, roughness: .55 });
+    M.leather = new T.MeshStandardMaterial({ color: 0x15453e, roughness: .55 });
     M.curtain = new T.MeshStandardMaterial({ color: 0x3f5a4a, roughness: .95, side: T.DoubleSide });
-    M.ceiling = new T.MeshStandardMaterial({ color: 0xe0d6c4, roughness: 1 });
+    M.ceiling = new T.MeshStandardMaterial({ map:R.tx.wall, color: 0xf9e4c2, roughness: 1 });
     M.stone = new T.MeshStandardMaterial({ map: R.tx.fireStone, roughness: .9 });
     M.page = new T.MeshStandardMaterial({ color: 0xf3ead4, roughness: .9 });
     M.cover = new T.MeshStandardMaterial({ color: 0x5a1e1a, roughness: .6 });
@@ -393,6 +412,13 @@
   const BOXG = (w, h, d) => new T.BoxGeometry(w, h, d);
 
   const WIN = { x0: -1.35, x1: 1.35, y0: .95, y1: 3.05, z: -3 };
+  function furniture(parent, name, z = 0) {
+    for (const [finish, material] of [['Walnut',M.dark],['Brass',M.brass],['Hide',M.leather]]) {
+      const geometry = Bindings[name+finish];
+      if (geometry) add(parent, geometry, material, 0, 0, z);
+    }
+  }
+
   function buildRoom(S) {
     // floor, ceiling, walls with a window opening in the far wall
     add(S, new T.PlaneGeometry(9, 9), M.floor, 0, 0, .5, -Math.PI / 2, 0, 0, false);
@@ -408,6 +434,30 @@
     // wainscot panelling and skirting
     for (const s of [-1, 1]) add(S, new T.PlaneGeometry(9, 1), M.panel, s * (W - .01), .5, .5, 0, -s * Math.PI / 2, 0, false);
     add(S, new T.PlaneGeometry(W * 2, .9), M.panel, 0, .45, wz + .01, 0, 0, 0, false);
+    // Coffered ceiling, chair rails, picture mouldings and parquet border.
+    const wood = [], gilt = [];
+    for (const sign of [-1,1]) {
+      for (const [y,h,d] of [[.08,.16,.09],[1,.08,.08],[3.39,.11,.12],[3.5,.12,.22]]) {
+        wood.push({x:sign*(W-d/2), y, z:1, w:d,h,d:8});
+        if (sign<0) wood.push({x:0,y,z:wz+d/2,w:8,h,d});
+      }
+      gilt.push({x:sign*3.91,y:1,z:1,w:.01,h:.012,d:8},
+        {x:sign*3.7,y:.002,z:1,w:.018,h:.003,d:8},
+        {x:0,y:.002,z:1+sign*3.7,w:7.4,h:.003,d:.018});
+      for (let j=0;j<5;j++) {
+        const x=sign*3.973,z=-2.2+j*1.6;
+        for (const side of [-1,1]) {
+          wood.push({x,y:2.2,z:z+side*.71,w:.045,h:1.95,d:.036},
+            {x,y:2.2+side*.96,z,w:.045,h:.035,d:1.42});
+        }
+      }
+    }
+    for(let j=-3;j<=3;j+=2) {
+      wood.push({x:j,y:3.53,z:1,w:.13,h:.14,d:8},{x:0,y:3.53,z:1+j,w:8,h:.14,d:.13});
+      gilt.push({x:j,y:3.455,z:1,w:.012,h:.01,d:8},{x:0,y:3.455,z:1+j,w:8,h:.01,d:.012});
+    }
+    add(S,mergeBoxes(wood,1.2),M.dark,0,0,0);
+    add(S,mergeBoxes(gilt,1),M.brass,0,0,0,0,0,0,false);
     // window frame, sill, mullions
     const fr = new T.Group(); S.add(fr); const fw = .09;
     add(fr, BOXG(WIN.x1 - WIN.x0 + .3, .12, .5), M.frame, 0, WIN.y0 - .02, wz + .1);
@@ -440,12 +490,14 @@
       add(S, g, M.curtain, s * 1.75, 1.75, wz + .2);
     }
     add(S, new T.CylinderGeometry(.025, .025, 4.2, 8), M.brass, 0, 3.32, wz + .2, 0, 0, Math.PI / 2);
+    for (const sign of [-1,1]) {
+      add(S,new T.CylinderGeometry(.018,.018,.79,10),M.brass,sign*1.75,1.34,wz+.39,0,0,Math.PI/2);
+      add(S,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
+    }
     // rug, bookshelf, plant, picture
     add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
-    add(shelf, BOXG(2.4,2.6,.04), M.dark, 0,1.3,-.18);
-    for (const x of [-1.15,0,1.15]) add(shelf,BOXG(.09,2.6,.4),M.dark,x,1.3,0);
-    for (let j=0;j<=5;j++) add(shelf,BOXG(2.4,.065,.42),M.wood,0,.1+j*.48,0);
+    furniture(shelf, 'case');
     const volumes = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
     volumes.position.set(0,.1,-.16); volumes.castShadow=true;
     const plant = new T.Group(); S.add(plant); R.plantProc = plant;
@@ -466,10 +518,7 @@
 
     // ---- sitting: desk, book rest, lamp, chair, tea ----
     const sit = new T.Group(); S.add(sit); R.sitGroup = sit;
-    add(sit, BOXG(1.7, .06, .85), M.wood, 0, .76, -2.25);
-    for (const x of [-.78, .78]) for (const z of [-2.6, -1.9]) add(sit, BOXG(.07, .73, .07), M.dark, x, .365, z);
-    add(sit, BOXG(1.5, .14, .02), M.dark, 0, .66, -1.84);
-    add(sit, BOXG(.16, .02, .02), M.brass, 0, .66, -1.825);
+    furniture(sit, 'desk', -2.25);
     // a low wooden book rest that tilts the book toward the reader
     const rest = new T.Group(); rest.position.set(0, .9, -2.3); rest.rotation.x = .95; sit.add(rest); R.restSit = rest;
     add(rest, BOXG(.7, .02, .48), M.dark, 0, 0, 0); add(rest, BOXG(.7, .035, .035), M.dark, 0, .02, .24);
@@ -479,16 +528,41 @@
     add(lamp, new T.CylinderGeometry(.09, .11, .03, 20), M.brass, 0, .015, 0); add(lamp, new T.CylinderGeometry(.012, .012, .42, 10), M.brass, 0, .23, 0);
     R.shade = add(lamp, new T.CylinderGeometry(.08, .17, .16, 24, 1, true), new T.MeshStandardMaterial({ color: 0x1f5a3a, roughness: .35, emissive: 0x0f3020, emissiveIntensity: .4, side: T.DoubleSide }), 0, .46, 0);
     R.bulb = add(lamp, new T.SphereGeometry(.035, 12, 8), new T.MeshBasicMaterial({ color: 0xfff0c8 }), 0, .43, 0, 0, 0, 0, false);
+    for (const [y,r] of [[.38,.17],[.54,.08]]) add(lamp,new T.TorusGeometry(r,.005,6,32),M.brass,0,y,0,Math.PI/2);
     // tea cup and spare books
-    add(sit, new T.CylinderGeometry(.04, .03, .07, 16), new T.MeshStandardMaterial({ color: 0xf2efe8, roughness: .3 }), .58, .825, -2.3);
-    add(sit, new T.CylinderGeometry(.075, .075, .006, 20), new T.MeshStandardMaterial({ color: 0xf2efe8, roughness: .3 }), .58, .793, -2.3);
-    [[.15, .06, 0x2a3a5a], [.14, .05, 0x5a1e1e], [.13, .04, 0x2f4a2a]].reduce((y, [w, h, c]) => { add(sit, BOXG(.24, h, .32), new T.MeshStandardMaterial({ color: c, roughness: .6 }), .56, y + h / 2, -2.52, 0, rr(-.3, .3)); return y + h; }, .79);
+    const china = new T.MeshStandardMaterial({color:0xebe0c9,roughness:.23});
+    add(sit,new T.CylinderGeometry(.04,.028,.068,24,1,true),china,.565,.832,-2.21);
+    add(sit,new T.TorusGeometry(.021,.004,6,24),china,.606,.834,-2.21);
+    add(sit,new T.TorusGeometry(.04,.0018,6,32),M.brass,.565,.866,-2.21,Math.PI/2);
+    add(sit,new T.CircleGeometry(.039,32),new T.MeshStandardMaterial({color:0x48210e,roughness:.16}),.565,.86,-2.21,-Math.PI/2);
+    add(sit,new T.CylinderGeometry(.075,.068,.008,32),china,.565,.794,-2.21);
+    const stack=new T.InstancedMesh(Bindings.folio,Bindings.material,3);
+    let bottom=.79;
+    for(const [i,h] of [.052,.047,.041].entries()){
+      const m=new T.Matrix4().makeRotationY([.07,-.15,.18][i]);
+      m.multiply(new T.Matrix4().makeRotationZ(Math.PI/2)).scale(new T.Vector3(h,.29-i*.014,.213-i*.008));
+      m.setPosition(.615,bottom+h/2,-2.49);stack.setMatrixAt(i,m);bottom+=h;
+    }
+    stack.castShadow=stack.receiveShadow=true; sit.add(stack);
     // armchair behind the reader
     const ch = new T.Group(); ch.position.set(0, 0, -.95); sit.add(ch); R.chair = ch;
-    add(ch, BOXG(.86, .16, .8), M.leather, 0, .42, 0); add(ch, BOXG(.86, .9, .16), M.leather, 0, .85, .36, -.12);
-    for (const s of [-1, 1]) { add(ch, BOXG(.14, .32, .82), M.leather, s * .5, .58, 0); add(ch, new T.CylinderGeometry(.08, .08, .82, 12), M.leather, s * .5, .75, 0, Math.PI / 2); }
-    for (const x of [-.36, .36]) for (const z of [-.32, .32]) add(ch, new T.CylinderGeometry(.03, .02, .34, 8), M.dark, x, .17, z);
+    furniture(ch, 'chair');
 
+    const shade = new T.MeshBasicMaterial({map:tex(128,128,g=>{
+      const fade=g.createRadialGradient(64,64,0,64,64,64);
+      fade.addColorStop(0,'#180c05db');fade.addColorStop(.54,'#170b0688');fade.addColorStop(1,'#170b0600');
+      g.fillStyle=fade;g.fillRect(0,0,128,128);
+    }),transparent:true,depthWrite:false});
+    const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),shade,10);
+    let count=0;
+    function contact(x,z,w,d){
+      shadows.setMatrixAt(count++,new T.Matrix4().makeRotationX(-Math.PI/2).scale(new T.Vector3(w,d,1)).setPosition(x,.009,z));
+    }
+    contact(0,-.95,1.65,1.42);contact(0,-2.25,2.65,1.65);
+    for(const sign of [-1,1])for(const end of [-1,1]){
+      contact(.42*sign,-.95+.29*end,.3,.29);contact(.75*sign,-2.25+.34*end,.32,.29);
+    }
+    sit.add(shadows);
     // ---- standing: lectern beside the window ----
     const st = new T.Group(); S.add(st); R.standGroup = st;
     const lec = new T.Group(); lec.position.set(1.85, 0, -1.95); lec.rotation.y = .62; st.add(lec);
@@ -573,13 +647,13 @@
       mat.normalMap = tx(n + '_nor', false, rep); mat.normalScale.set(nScale, nScale);
       mat.roughnessMap = tx(n + '_rough', false, rep); mat.roughness = rough; mat.needsUpdate = true;
     };
-    pbr(M.floor, 'floor', [3, 3], { color: 0xd8c0a8 });
-    pbr(M.wall, 'wall', [2.5, 1.5], { color: 0xf2e6d0 });
+    pbr(M.floor, 'floor', [3, 3], { color: 0xc8ad8d, nScale:.7, rough:.82 });
+    pbr(M.wall, 'wall', [2.5, 1.5], { color: 0x8faca0 });
     pbr(M.wood, 'wood', [1, 1], { color: 0xe0c0a0 });
     pbr(M.dark, 'dark', [1, 1], { color: 0x9a7a62 });
     pbr(M.curtain, 'velvet', [2, 3], { map: false, nScale: .8 });
     pbr(M.velvet, 'velvet', [2, 2], { map: false });
-    pbr(M.leather, 'leather', [1.5, 1.5], { color: 0xc89070 });
+    pbr(M.leather, 'leather', [1.5, 1.5], { map:false, nScale:.6, rough:.75 });
     pbr(M.stone, 'stone', [1.5, 1], { color: 0xe8dccc });
     // CC0 models: a real potted plant and a mantel clock
     if (!A.GLTFLoader) return;
@@ -626,11 +700,11 @@
     R.hemi = new T.HemisphereLight(0xffffff, 0x3a2a1a, .35); S.add(R.hemi);
     R.sun = new T.DirectionalLight(0xffffff, 2); R.sun.castShadow = !lo; R.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
     Object.assign(R.sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 40 }); R.sun.shadow.bias = -.0006; R.sun.target.position.set(0, .5, -1); S.add(R.sun, R.sun.target);
-    R.winLight = new T.PointLight(0xbcd4e8, 1.2, 9, 1.6); R.winLight.position.set(0, 2, -2.5); S.add(R.winLight);
+    R.winLight = new T.PointLight(0xbcd4e8, 1.2, 9, 1.6); R.winLight.position.set(0, 2.45, -2.65); S.add(R.winLight);
     R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = hi; R.lampLight.shadow.mapSize.set(512, 512);
-    R.bulb.add(R.lampLight);
+    R.lampLight.position.set(0,-.07,.035); R.bulb.add(R.lampLight);
     R.sun.shadow.autoUpdate = R.lampLight.shadow.autoUpdate = false;
-    R.fireLight = new T.PointLight(0xff8a3a, 1.4, 6, 1.6); S.add(R.fireLight);
+    R.fireLight = new T.PointLight(0xff923f, 1.4, 6, 1.6); R.fireLight.position.set(3.12,.62,.2); S.add(R.fireLight);
     R.cur = params(R.weatherId); R.tgt = R.cur;
     setTimeout(upgradeRoom, 50);
   }
@@ -738,8 +812,8 @@
     // The shadow camera retains the sun position from the last rendered map.
     if (R.sun.castShadow && R.sun.shadow.camera.position.distanceToSquared(R.sun.position) > .0001) R.sun.shadow.needsUpdate = true;
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
-    R.hemi.intensity = (.12 + .5 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
-    const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (1.2 + .9 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
+    R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
+    const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
     R.glass.visible = E.glass > .001 || E.frost > .001;
     const gu = R.glass.material.uniforms; gu.uTime.value = t; gu.uRain.value = E.glass; gu.uFrost.value = E.frost;
@@ -771,7 +845,7 @@
 
   // ---------- reading positions and camera layouts ----------
   const CAMS = {
-    sitting: { eye: [[0, 1.27, -1.38], [0, .82, -2.28], 52], shoulder: [[.62, 1.62, -.55], [-.05, .86, -2.3], 50], wide: [[2.4, 1.85, 1.6], [-.3, 1.2, -2.6], 52], front: [[0, 1.25, -.6], [0, 1.05, -3], 62] },
+    sitting: { eye: [[0, 1.27, -1.38], [0, .82, -2.28], 52], shoulder: [[.62, 1.62, -.55], [-.05, .86, -2.3], 50], wide: [[2.55, 1.7, 1.28], [-1.15, 1.28, -1.58], 56], front: [[0, 1.25, -.6], [0, 1.05, -3], 62] },
     standing: { eye: [[1.78, 1.68, -1.42], [1.42, 1.08, -2.12], 52], shoulder: [[2.5, 1.95, -.65], [1.1, 1.12, -2.4], 50], wide: [[-1.6, 1.8, 1.4], [1.1, 1.3, -2.5], 52], front: [[.3, 1.5, -.8], [.1, 1.3, -3], 62] }
   };
   function invalidateShadows() {
