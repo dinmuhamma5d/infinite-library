@@ -585,6 +585,7 @@
       o.position.set(pos[0] - c.x, pos[1] - b2.min.y, pos[2] - c.z); o.rotation.y = ry;
       o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) m.material.envMapIntensity = .5; } });
       parent.add(o); done && done(o);
+      invalidateShadows();
     }, undefined, e => console.warn('model failed', url, e));
     place('/assets/models/potted_plant_04/potted_plant_04.gltf', R.in, [-2.4, 0, -2.5], 1.25, .6, () => { R.plantProc.visible = false; });
     place('/assets/models/mantel_clock_01/mantel_clock_01.gltf', R.fireplace, [.55, 1.42, .05], .32, 0);
@@ -621,7 +622,9 @@
     R.sun = new T.DirectionalLight(0xffffff, 2); R.sun.castShadow = !lo; R.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
     Object.assign(R.sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 40 }); R.sun.shadow.bias = -.0006; R.sun.target.position.set(0, .5, -1); S.add(R.sun, R.sun.target);
     R.winLight = new T.PointLight(0xbcd4e8, 1.2, 9, 1.6); R.winLight.position.set(0, 2, -2.5); S.add(R.winLight);
-    R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = hi; R.lampLight.shadow.mapSize.set(512, 512); S.add(R.lampLight);
+    R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = hi; R.lampLight.shadow.mapSize.set(512, 512);
+    R.bulb.add(R.lampLight);
+    R.sun.shadow.autoUpdate = R.lampLight.shadow.autoUpdate = false;
     R.fireLight = new T.PointLight(0xff8a3a, 1.4, 6, 1.6); S.add(R.fireLight);
     R.cur = params(R.weatherId); R.tgt = R.cur;
     setTimeout(upgradeRoom, 50);
@@ -676,7 +679,7 @@
   // ---------- per-frame ----------
   let lastT = performance.now();
   function frame(now) {
-    if (!R.on) return; requestAnimationFrame(frame);
+    if (!R.on) return; R.frameId = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; const t = (now - R.t0) / 1000;
     // ease toward the target environment (smooth weather / time transitions)
     R.cur = blend(R.cur, R.tgt, 1 - Math.exp(-dt * 1.6)); const E = R.cur;
@@ -724,6 +727,8 @@
     // inside: daylight through the window, lamp, fire
     const outB = Math.max(E.day * (1 - E.oc * .55), .02 + E.moon * .05);
     R.sun.position.copy(E.sunDir).multiplyScalar(20).add(R.sun.target.position); R.sun.color.copy(E.sunCol); R.sun.intensity = 3 * E.sunAmt * (E.sunDir.y > 0 ? 1 : 0) + R.flash * 3;
+    // The shadow camera retains the sun position from the last rendered map.
+    if (R.sun.castShadow && R.sun.shadow.camera.position.distanceToSquared(R.sun.position) > .0001) R.sun.shadow.needsUpdate = true;
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
     R.hemi.intensity = (.12 + .5 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (1.2 + .9 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
@@ -744,7 +749,11 @@
     sitting: { eye: [[0, 1.27, -1.38], [0, .82, -2.28], 52], shoulder: [[.62, 1.62, -.55], [-.05, .86, -2.3], 50], wide: [[2.4, 1.85, 1.6], [-.3, 1.2, -2.6], 52], front: [[0, 1.25, -.6], [0, 1.05, -3], 62] },
     standing: { eye: [[1.78, 1.68, -1.42], [1.42, 1.08, -2.12], 52], shoulder: [[2.5, 1.95, -.65], [1.1, 1.12, -2.4], 50], wide: [[-1.6, 1.8, 1.4], [1.1, 1.3, -2.5], 52], front: [[.3, 1.5, -.8], [.1, 1.3, -3], 62] }
   };
+  function invalidateShadows() {
+    R.sun.shadow.needsUpdate = R.lampLight.shadow.needsUpdate = true;
+  }
   function placeBook() {
+    invalidateShadows();
     const rest = R.mode === 'sitting' ? R.restSit : R.restStand; rest.updateMatrixWorld(true);
     rest.add(R.book); R.book.position.set(0, .02, -.02); R.book.rotation.set(0, 0, 0);
     R.sitGroup.visible = R.mode === 'sitting'; R.standGroup.visible = R.mode === 'standing';
@@ -803,8 +812,8 @@
       addEventListener('resize', () => this.resize());
     },
     get ready() { return !!R.renderer; },
-    start() { if (R.on || !R.renderer) return; R.on = true; lastT = performance.now(); requestAnimationFrame(frame); },
-    stop() { R.on = false; },
+    start() { if (R.on || !R.renderer) return; R.on = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },
+    stop() { R.on = false; cancelAnimationFrame(R.frameId); },
     resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c) return; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); },
     set(s) {
       let env = false, cam = false;

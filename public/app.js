@@ -125,7 +125,7 @@ function startWorld() {
   setTimeout(async () => {
     try {
       await World.init($('#gl'), {
-        quality,
+        quality, map: drawMini,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
         openBook: id => openReader(id, { origin: '3d' }), toast,
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
@@ -135,7 +135,6 @@ function startWorld() {
       setTimeout(() => $('#loader').classList.add('hidden'), 350);
       World.setPersonal(Store.all('s_').sort((a, b) => b.at - a.at).map(s => s.bookId));
       if (view !== 'library') World.pause();
-      drawMini();
     } catch (e) { console.error(e); msg.textContent = 'The 3D view could not start on this device (' + (e.message || e) + '). Try the Low graphics setting, or use the Catalog.'; }
   }, 60);
 }
@@ -163,10 +162,12 @@ $('#gl').addEventListener('pointermove', e => { const t = $('#tip'); if (!t.clas
 
 // minimap
 const mini = $('#miniCv'), mg = mini.getContext('2d');
-function drawMini() {
-  requestAnimationFrame(drawMini);
-  if (!worldReady || view !== 'library') return;
+let lastMap;
+function drawMini(pos, yaw, currentRoom) {
+  if (lastMap && lastMap.room === currentRoom && Math.abs(lastMap.yaw - yaw) < .003 &&
+      Math.hypot(lastMap.pos.x - pos.x, lastMap.pos.z - pos.z) < .03) return;
   const L = World.layout, s = 2.6, c = 170, st = World.state();
+  lastMap = st;
   mg.clearRect(0, 0, 340, 340);
   const P = (x, z) => [c + x * s, c + z * s];
   World.WINGS.forEach((w, i) => {

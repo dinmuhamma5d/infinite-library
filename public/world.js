@@ -64,19 +64,33 @@
       }
       noise(g, w, h, 3000, .08);
     }, [6, 6]);
-    TEX.marble = canvasTex(1024, 1024, (g, w, h) => {
+    TEX.marble = canvasTex(1024 * TS, 1024 * TS, (g, w, h) => {
+      g.scale(TS, TS); w /= TS; h /= TS;
       const cx = w / 2, cy = h / 2;
       g.fillStyle = '#cfc4b0'; g.fillRect(0, 0, w, h);
-      const rings = [[500, '#b9ab92'], [470, '#e2d8c4'], [360, '#5b3b2a'], [345, '#d8ccb4'], [250, '#a88a5f'], [240, '#e6dcc8'], [120, '#3c2a20'], [110, '#d4c6a8']];
+      const rings = [[500,'#413737'], [470,'#c49c5a'], [466,'#dad1bf'], [356,'#b18c4e'], [352,'#283442'], [296,'#b18c4e'], [292,'#e5dbc6'], [208,'#5a4439'], [201,'#d2ad63'], [196,'#36404a'], [148,'#b88d55'], [143,'#d4c6a8']];
       rings.forEach(([r, c]) => { g.fillStyle = c; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); });
       g.strokeStyle = 'rgba(60,40,20,.35)'; g.lineWidth = 2;
       for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 250, cy + Math.sin(a) * 250); g.lineTo(cx + Math.cos(a) * 345, cy + Math.sin(a) * 345); g.stroke(); }
-      g.fillStyle = '#7a5a34';
-      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.save(); g.translate(cx + Math.cos(a) * 420, cy + Math.sin(a) * 420); g.rotate(a + Math.PI / 4); g.fillRect(-14, -14, 28, 28); g.restore(); }
+      g.save(); g.translate(cx, cy);
+      for (let i = 0; i < 72; i++) {
+        g.rotate(Math.PI / 36);
+        g.strokeStyle = '#c39a57'; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(-14, 324); g.lineTo(0, 301); g.lineTo(14, 324); g.lineTo(0, 347); g.closePath(); g.stroke();
+        g.fillStyle = '#f4da96'; g.beginPath(); g.arc(0, 324, 3, 0, 7); g.fill();
+        if (i % 4 === 0) {
+          g.fillStyle = '#453a38'; g.beginPath(); g.moveTo(0, 366); g.lineTo(15, 415); g.lineTo(0, 456); g.lineTo(-15, 415); g.closePath(); g.fill();
+        }
+      }
+      g.restore();
       g.save(); g.translate(cx, cy);
       for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillStyle = i % 2 ? '#8b6a3e' : '#c8a870'; g.beginPath(); g.moveTo(0, 0); g.lineTo(14, 100); g.lineTo(0, 108); g.lineTo(-14, 100); g.fill(); }
       g.restore();
       for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(90,70,50,${rr(.03, .1)})`; g.lineWidth = rr(.5, 2); g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-80, 80); y += rr(-80, 80); g.lineTo(x, y); } g.stroke(); }
+      const shade = g.createRadialGradient(cx, cy, 120, cx, cy, 512);
+      shade.addColorStop(0, '#140f0bba'); shade.addColorStop(.12, '#140f0b00');
+      shade.addColorStop(.7, '#140f0b00'); shade.addColorStop(1, '#140f0bc0');
+      g.fillStyle = shade; g.fillRect(0, 0, w, h);
       noise(g, w, h, 6000, .05);
     });
     TEX.stone = canvasTex(512 * TS, 512 * TS, (g, w, h) => {
@@ -109,18 +123,40 @@
         g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, r * rh, w, 10);
       }
     });
+    TEX.binding = canvasTex(64, 256, g => {
+      const curve = g.createLinearGradient(0, 0, 64, 0);
+      curve.addColorStop(0, '#494949'); curve.addColorStop(.24, '#fff'); curve.addColorStop(.7, '#ccc'); curve.addColorStop(1, '#555');
+      g.fillStyle = curve; g.fillRect(0, 0, 64, 256);
+      g.fillStyle = '#555'; g.fillRect(5, 54, 54, 60);
+      g.fillStyle = '#fff1bf';
+      for (const y of [10, 20, 48, 117, 222, 232]) g.fillRect(0, y, 64, 4);
+      for (const y of [67, 76, 85, 94]) g.fillRect(14, y, 36, 3);
+    });
     TEX.pages = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#efe4cc'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(120,100,70,${rr(.05, .2)})`; g.fillRect(0, y, w, 1); } });
-    TEX.sky = canvasTex(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0c1424'); gr.addColorStop(.45, '#33405a'); gr.addColorStop(.75, '#b9825a'); gr.addColorStop(1, '#f0c48a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    TEX.sky = canvasTex(1024, 512, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#101b3b'); gr.addColorStop(.65, '#3a6383'); gr.addColorStop(1, '#f2b675');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff7da';
+      for (let i = 0; i < 800; i++) { g.globalAlpha = rr(.2, .9); g.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+    });
     TEX.glass = canvasTex(256, 512, (g, w, h) => {
       g.fillStyle = '#1a1208'; g.fillRect(0, 0, w, h);
-      const cols = ['#e8b860', '#d9a24c', '#f3d48c', '#a8b8c8', '#c07850', '#efe0b0'];
-      for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) {
-        g.fillStyle = cols[Math.floor(rnd() * cols.length)]; g.globalAlpha = rr(.55, .95); g.fillRect(x + 2, y + 2, 28, 28);
+      const cols = ['#4975a4', '#91c4d1', '#e7bb71', '#5584a3', '#ba5242', '#ffe5a6'];
+      for (let y = 0; y < h; y += 24) for (let x = 0; x <= w; x += 24) {
+        g.save(); g.translate(x + (y % 48 ? 12 : 0), y); g.scale(1, 2); g.rotate(Math.PI / 4);
+        g.fillStyle = cols[Math.floor(rnd() * cols.length)]; g.fillRect(-7.8, -7.8, 15.6, 15.6); g.restore();
       }
-      g.globalAlpha = 1; g.strokeStyle = '#120c06'; g.lineWidth = 5;
-      g.beginPath(); g.arc(w / 2, h * .3, 70, 0, 7); g.stroke(); g.beginPath(); g.arc(w / 2, h * .3, 40, 0, 7); g.stroke();
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * 40, h * .3 + Math.sin(a) * 40); g.lineTo(w / 2 + Math.cos(a) * 70, h * .3 + Math.sin(a) * 70); g.stroke(); }
-      g.beginPath(); g.moveTo(w / 2, h * .45); g.lineTo(w / 2, h); g.stroke();
+      g.strokeStyle = '#161118'; g.lineWidth = 7;
+      for (const x of [64, 128, 192]) { g.beginPath(); g.moveTo(x, 260); g.lineTo(x, h); g.stroke(); }
+      g.translate(w / 2, 222); g.fillStyle = '#364976';
+      g.beginPath(); g.arc(0, 0, 81, 0, 7); g.fill(); g.stroke();
+      g.lineWidth = 3;
+      for (let i = 0; i < 12; i++) {
+        g.rotate(Math.PI / 6); g.fillStyle = i % 2 ? '#e79053' : '#ffeead';
+        g.beginPath(); g.ellipse(0, 45, 11, 30, 0, 0, 7); g.fill(); g.stroke();
+      }
+      g.fillStyle = '#ffdc8a'; g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); g.stroke();
     });
     TEX.dust = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,210,1)'); gr.addColorStop(.4, 'rgba(255,230,190,.35)'); gr.addColorStop(1, 'rgba(255,220,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   }
@@ -240,20 +276,38 @@
     const M = {};
     const BQ = QUALITY[W.q].bump;
     M.wood = new T.MeshStandardMaterial({ map: TEX.wood, roughness: .55, metalness: .05, color: 0xb08a66, bumpMap: BQ ? TEX.wood : null, bumpScale: .006 });
-    M.darkWood = new T.MeshStandardMaterial({ color: 0x3a2414, roughness: .6, map: TEX.wood });
-    M.shelfWood = new T.MeshStandardMaterial({ color: 0x5a3820, roughness: .65 });
+    M.darkWood = new T.MeshStandardMaterial({ color: 0xa48b78, roughness: .48, map: TEX.wood });
+    M.shelfWood = new T.MeshStandardMaterial({ color: 0x573321, roughness: .55 });
+    M.floor = M.wood;
     M.stone = new T.MeshStandardMaterial({ map: TEX.stone, roughness: .9, color: 0xd8ccb8, bumpMap: BQ ? TEX.stone : null, bumpScale: .03 });
-    M.stoneTrim = new T.MeshStandardMaterial({ color: 0xbfae94, roughness: .8 });
+    M.stoneTrim = new T.MeshStandardMaterial({ color: 0xa49988, roughness: .74 });
     M.plaster = new T.MeshStandardMaterial({ map: TEX.plaster, roughness: .95, side: T.BackSide, color: 0x9a8670, bumpMap: BQ ? TEX.plaster : null, bumpScale: .02 });
-    M.marble = new T.MeshStandardMaterial({ map: TEX.marble, roughness: .5, metalness: .0, color: 0x6e6456 });
-    M.brass = new T.MeshStandardMaterial({ color: 0xc9a25a, roughness: .35, metalness: .85 });
+    M.marble = new T.MeshStandardMaterial({ map: TEX.marble, roughness: .28, color: 0x857e77 });
+    if (BQ) {
+      const loader = new T.TextureLoader();
+      const surface = (file, x, y, srgb = false) => {
+        const tex = loader.load('/assets/tex/' + file + '.jpg');
+        tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(x, y); tex.anisotropy = 4;
+        if (srgb) tex.colorSpace = T.SRGBColorSpace;
+        return tex;
+      };
+      M.floor = new T.MeshStandardMaterial({ map: surface('floor_col', 4, 7, true), color: 0xb7977c,
+        normalMap: surface('floor_nor', 4, 7), roughnessMap: surface('floor_rough', 4, 7), roughness: .8 });
+      M.darkWood.map = surface('dark_col', 2, 1, true);
+      M.stoneTrim.map = surface('wall_col', 2, 3, true);
+      M.stoneTrim.normalMap = surface('wall_nor', 2, 3);
+      M.stoneTrim.normalScale.setScalar(.45);
+    }
+    M.brass = new T.MeshStandardMaterial({ color: 0xe0b56b, roughness: .32, metalness: BQ ? .72 : .28 });
     M.iron = new T.MeshStandardMaterial({ color: 0x222020, roughness: .5, metalness: .7 });
     M.spines = new T.MeshStandardMaterial({ map: TEX.spines, roughness: .8 });
-    M.book = new T.MeshStandardMaterial({ roughness: .7 });
+    TEX.spines.wrapS = TEX.spines.wrapT = T.RepeatWrapping;
+    M.book = new T.MeshStandardMaterial({ roughness: .7, color: 0x302122 });
     M.glass = new T.MeshStandardMaterial({ color: 0xbfd2e0, transparent: true, opacity: .16, roughness: .05, metalness: .2, side: T.DoubleSide, depthWrite: false });
     const post = QUALITY[W.q].post;
-    M.window = new T.MeshBasicMaterial({ map: TEX.glass, color: new T.Color(0xb0a090).multiplyScalar(post ? 1.7 : 1) });
-    M.lamp = new T.MeshBasicMaterial({ color: new T.Color(0xffd9a0).multiplyScalar(post ? 3.2 : 1) });
+    M.window = new T.MeshBasicMaterial({ map: TEX.glass, color: new T.Color(0xfff8eb).multiplyScalar(post ? 2.6 : 1.3) });
+    M.lamp = new T.MeshBasicMaterial({ color: new T.Color(0xffc779).multiplyScalar(post ? 5 : 1.5) });
+    M.halo = new T.SpriteMaterial({ map: TEX.dust, color: 0xffac5e, opacity: .5, blending: T.AdditiveBlending, depthWrite: false });
     M.green = new T.MeshStandardMaterial({ color: 0x1f5a3a, roughness: .3, emissive: 0x0a2a18, emissiveIntensity: .6 });
     M.velvet = new T.MeshStandardMaterial({ color: 0x5a1a1a, roughness: .95 });
     M.bust = new T.MeshStandardMaterial({ color: 0xe8e0d2, roughness: .45 });
@@ -276,9 +330,9 @@
     // back panel with spines (starting above near rows if near books)
     const panelY0 = nearBooks ? y0 + 2.5 : y0 + .1;
     const pg = new T.PlaneGeometry(length, y1 - panelY0);
-    const tex = M.spines.map; const pm = M.spines.clone(); pm.map = tex.clone(); pm.map.needsUpdate = true;
-    pm.map.wrapS = pm.map.wrapT = T.RepeatWrapping; pm.map.repeat.set(length / 4, (y1 - panelY0) / 1.9);
-    const panel = new T.Mesh(pg, pm); panel.position.set(mid.x + nx * .05, (panelY0 + y1) / 2, mid.z + nz * .05); panel.rotation.y = ry; panel.receiveShadow = true; group.add(panel);
+    const uv = pg.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length / 4, uv.getY(i) * (y1 - panelY0) / 1.9);
+    const panel = new T.Mesh(pg, M.spines); panel.position.set(mid.x + nx * .05, (panelY0 + y1) / 2, mid.z + nz * .05); panel.rotation.y = ry; panel.receiveShadow = true; group.add(panel);
     // vertical uprights every ~1.8 m
     const n = Math.max(1, Math.round(length / 1.8));
     for (let i = 0; i <= n; i++) {
@@ -324,16 +378,24 @@
     const pages = new T.Mesh(new T.BoxGeometry(cw * .96, ch * .96, cd - 2 * bd), W.M.pages); pages.position.x = cw * .02; g.add(pages);
     // front cover on hinge at spine (x = -cw/2)
     const hinge = new T.Group(); hinge.position.set(-cw / 2, 0, cd / 2 - bd / 2);
-    const fm = [leather, leather, leather, leather, front, leather];
-    const cover = new T.Mesh(new T.BoxGeometry(cw, ch, bd), fm); cover.position.x = cw / 2; hinge.add(cover); g.add(hinge);
+    // BoxGeometry puts the printed face (+Z) fifth. Draw the four edges together.
+    const board = new T.BoxGeometry(cw, ch, bd);
+    board.clearGroups(); board.addGroup(0, 24, 0); board.addGroup(24, 6, 1); board.addGroup(30, 6, 0);
+    const cover = new T.Mesh(board, [leather, front]); cover.position.x = cw / 2; hinge.add(cover); g.add(hinge);
     g.userData.hinge = hinge; g.userData.frontMat = front; g.userData.pages = pages;
-    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.root = g; } });
+    g.traverse(o => { if (o.isMesh) o.userData.root = g; });
     return g;
   }
 
   // ---------- builders ----------
   function buildHall(M, batch, nearList) {
     const S = W.scene;
+    function lantern(a, r, y) {
+      const at = (dy, radius = r) => new T.Vector3(Math.sin(a) * radius, y + dy, Math.cos(a) * radius);
+      batch.add(M.lamp, at(0), [.23, .54, .23], a);
+      for (const dy of [-.32, .32]) batch.add(M.brass, at(dy), [.35, .1, .35], a);
+      const halo = new T.Sprite(M.halo); halo.position.copy(at(0, r - .18)); halo.scale.setScalar(2.8); S.add(halo);
+    }
     // floor
     const floor = new T.Mesh(new T.CircleGeometry(HR, 96), M.marble); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
     // gallery floors (rings) and railings
@@ -382,21 +444,32 @@
     const up = new T.Mesh(new T.CylinderGeometry(HR + .6, HR + .6, 16, 72, 1, true), M.plaster); up.position.y = 16; S.add(up);
     for (let l = 1; l < GAL.length; l++) {
       const n = 27;
+      const g = new T.Group(); g.position.y = GAL[l]; S.add(g);
+      const sb = new BoxBatch();
       for (let k = 0; k < n; k++) {
         const s0 = k / n * Math.PI * 2, s1 = (k + 1) / n * Math.PI * 2;
         const p0 = new T.Vector3(Math.sin(s0) * (HR - .1), 0, Math.cos(s0) * (HR - .1)), p1 = new T.Vector3(Math.sin(s1) * (HR - .1), 0, Math.cos(s1) * (HR - .1));
         const d = p1.clone().sub(p0); const L = d.length(); d.normalize();
-        const g = new T.Group(); g.position.y = GAL[l]; S.add(g);
-        const sb = new BoxBatch(); shelfRun(sb, g, M, p1, -d.x, -d.z, L, 0, 6.8, false, null); sb.build(g);
+        shelfRun(sb, g, M, p1, -d.x, -d.z, L, 0, 6.8, false, null);
       }
+      sb.build(g);
     }
     // cornice + columns between doors
     const cor = new T.Mesh(new T.TorusGeometry(HR - .2, .45, 8, 96), M.stoneTrim); cor.rotation.x = Math.PI / 2; cor.position.y = 24; S.add(cor);
     for (let i = 0; i < WINGS.length; i++) {
       const a = wingAngle(i) + seg / 2;
       const col = new T.Mesh(new T.CylinderGeometry(.55, .65, 24, 16), M.stoneTrim); col.position.set(Math.sin(a) * (HR - .7), 12, Math.cos(a) * (HR - .7)); col.castShadow = true; S.add(col);
+      for (const y of [.2, 6.95, 14.95, 22.95]) {
+        batch.add(M.shelfWood, new T.Vector3(col.position.x, y, col.position.z), [1.38, .4, 1.38], a);
+        batch.add(M.brass, new T.Vector3(col.position.x, y + .23, col.position.z), [1.42, .06, 1.42], a);
+      }
+      batch.add(M.brass, new T.Vector3(Math.sin(a) * 16.52, 3, Math.cos(a) * 16.52), [.08, .08, .58], a);
+      lantern(a, 16.28, 3.34);
     }
     // glass dome
+    const sky = new T.Mesh(new T.SphereGeometry(HR + 1, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2),
+      new T.MeshBasicMaterial({ map: TEX.sky, side: T.BackSide, fog: false }));
+    sky.position.y = 24; S.add(sky);
     const dome = new T.Mesh(new T.SphereGeometry(HR, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), M.glass); dome.position.y = 24; dome.renderOrder = 2; S.add(dome);
     for (let i = 0; i < 18; i++) {
       const rib = new T.Mesh(new T.TorusGeometry(HR, .1, 5, 32, Math.PI / 2), M.iron);
@@ -415,8 +488,17 @@
     const helix = new T.CatmullRomCurve3(Array.from({ length: 60 }, (_, k) => { const kk = k / 59 * steps; const a = kk * .38; return new T.Vector3(Math.sin(a) * 2.75, kk * 16 / steps + 1.05, Math.cos(a) * 2.75); }));
     S.add(new T.Mesh(new T.TubeGeometry(helix, 400, .045, 6, false), M.brass));
     // round librarian desk around the stair
-    const desk = new T.Mesh(new T.CylinderGeometry(4.4, 4.4, 1, 48, 1, true, 0.6, Math.PI * 2 - 1.2), M.darkWood); desk.position.y = .5; S.add(desk);
-    const top = new T.Mesh(new T.RingGeometry(3.8, 4.6, 48, 1, 0.6, Math.PI * 2 - 1.2), M.wood); top.rotation.x = -Math.PI / 2; top.position.y = 1.01; S.add(top);
+    const desk = new T.Mesh(new T.CylinderGeometry(4.4, 4.4, 1, 96), M.darkWood); desk.position.y = .5; S.add(desk);
+    const top = new T.Mesh(new T.RingGeometry(3.8, 4.6, 96), M.wood); top.rotation.x = -Math.PI / 2; top.position.y = 1.01; S.add(top);
+    for (const [r, y] of [[4.4, .11], [4.4, .88], [4.59, .99]]) {
+      const band = new T.Mesh(new T.TorusGeometry(r, .032, 6, 96), M.brass);
+      band.rotation.x = Math.PI / 2; band.position.y = y; S.add(band);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      batch.add(M.shelfWood, new T.Vector3(Math.sin(a) * 4.4, .5, Math.cos(a) * 4.4), [.075, .73, .055], a);
+      if (i % 6 === 3) lantern(a, 4.17, 1.38);
+    }
     // chandelier
     const ch = new T.Group(); ch.position.y = 20;
     ch.add(new T.Mesh(new T.TorusGeometry(5, .08, 6, 64), M.brass)); ch.children[0].rotation.x = Math.PI / 2;
@@ -425,7 +507,7 @@
     for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; const chain = new T.Mesh(new T.CylinderGeometry(.02, .02, 4.5), M.brass); chain.position.set(Math.sin(a) * 2.5, 2.2, Math.cos(a) * 2.5); chain.lookAt(0, 4.4, 0); chain.rotateX(Math.PI / 2); ch.add(chain); }
     S.add(ch);
     addPointLight(new T.Vector3(0, 19, 0), 0xffcf8f, 1.6, 60);
-    addPointLight(new T.Vector3(0, 11, 0), 0xffd7a0, .8, 30);
+    addPointLight(new T.Vector3(0, 5, 5), 0xffca83, 1.35, 15);
     // light shafts from the dome
     for (let i = 0; i < 6; i++) {
       const sh = new T.Mesh(new T.CylinderGeometry(rr(1, 2), rr(2.5, 4), 30, 20, 1, true), shaftMaterial(0xffdfae, .1));
@@ -443,23 +525,25 @@
 
   function buildWing(i, M) {
     const room = WINGS[i], wa = wingAngle(i);
-    const G = new T.Group(); G.rotation.y = wa; W.scene.add(G);
-    const batch = new BoxBatch(), nearList = [];
+    const corridor = new T.Group(); corridor.rotation.y = wa; W.scene.add(corridor);
+    const trim = new BoxBatch();
     const forb = room.id === 'forbidden', pers = room.id === 'personal';
     const L = W1 - W0, wh = WING_H;
     // corridor
     const cl = COR1 - COR0;
-    const cf = new T.Mesh(new T.PlaneGeometry(CORW * 2 + .4, cl), M.wood); cf.rotation.x = -Math.PI / 2; cf.position.set(0, 0, (COR0 + COR1) / 2); cf.receiveShadow = true; G.add(cf);
+    const cf = new T.Mesh(new T.PlaneGeometry(CORW * 2 + .4, cl), M.floor); cf.rotation.x = -Math.PI / 2; cf.position.set(0, 0, (COR0 + COR1) / 2); cf.receiveShadow = true; corridor.add(cf);
     for (const s of [-1, 1]) {
-      const cw = new T.Mesh(new T.PlaneGeometry(cl, 6), M.stone); cw.position.set(s * (CORW + .2), 3, (COR0 + COR1) / 2); cw.rotation.y = -s * Math.PI / 2; cw.receiveShadow = true; G.add(cw);
+      const cw = new T.Mesh(new T.PlaneGeometry(cl, 6), M.stone); cw.position.set(s * (CORW + .2), 3, (COR0 + COR1) / 2); cw.rotation.y = -s * Math.PI / 2; cw.receiveShadow = true; corridor.add(cw);
       // corridor shelves, low
-      const sg = new T.Group(); G.add(sg);
-      shelfRun(batch, sg, M, new T.Vector3(s * (CORW + .15), 0, s < 0 ? COR1 - .5 : COR0 + 2), 0, s < 0 ? -1 : 1, cl - 2.5, 0, 3.4, false, null);
+      shelfRun(trim, corridor, M, new T.Vector3(s * (CORW + .15), 0, s < 0 ? COR1 - .5 : COR0 + 2), 0, s < 0 ? -1 : 1, cl - 2.5, 0, 3.4, false, null);
     }
-    const cv = new T.Mesh(vaultGeo(CORW * 2 + .4, 3, cl), M.plaster); cv.position.set(0, 6, COR0); G.add(cv);
-    for (let z = COR0 + 2; z < COR1; z += 3) { const rib = new T.Mesh(archBand(CORW * 2 + .4, 3, .25, 0, .3), M.stoneTrim); rib.position.set(0, 6, z); G.add(rib); }
+    trim.build(corridor);
+    const cv = new T.Mesh(vaultGeo(CORW * 2 + .4, 3, cl), M.plaster); cv.position.set(0, 6, COR0); corridor.add(cv);
+    for (let z = COR0 + 2; z < COR1; z += 3) { const rib = new T.Mesh(archBand(CORW * 2 + .4, 3, .25, 0, .3), M.stoneTrim); rib.position.set(0, 6, z); corridor.add(rib); }
     // wing floor/walls/vault
-    const wf = new T.Mesh(new T.PlaneGeometry(WW * 2 + .6, L), M.wood); wf.rotation.x = -Math.PI / 2; wf.position.set(0, 0, (W0 + W1) / 2); wf.receiveShadow = true; G.add(wf);
+    const G = new T.Group(); corridor.add(G);
+    const batch = new BoxBatch(), nearList = [];
+    const wf = new T.Mesh(new T.PlaneGeometry(WW * 2 + .6, L), M.floor); wf.rotation.x = -Math.PI / 2; wf.position.set(0, 0, (W0 + W1) / 2); wf.receiveShadow = true; G.add(wf);
     for (const s of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(L, wh), M.stone); w.position.set(s * (WW + .3), wh / 2, (W0 + W1) / 2); w.rotation.y = -s * Math.PI / 2; w.receiveShadow = true; G.add(w); }
     // entrance wall with opening
     for (const s of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(WW - CORW, wh), M.stone); w.position.set(s * (CORW + (WW - CORW) / 2 + .2), wh / 2, W0); G.add(w); }
@@ -506,8 +590,10 @@
       const chain = new T.Mesh(new T.CylinderGeometry(.02, .02, 10), M.iron); chain.position.set(0, 14.4, z); G.add(chain);
     }
     const lc = forb ? 0xb04030 : new T.Color(room.color).lerp(new T.Color(0xffd29a), .65).getHex();
-    const lp = new T.Vector3(); G.updateMatrixWorld();
-    addPointLight(G.localToWorld(lp.set(0, 9, W0 + 13)), lc, forb ? .9 : 1.3, 34);
+    const detail = new T.Group(), distant = new BoxBatch(); G.add(detail);
+    const wing = { group: G, detail, portal: new T.Sphere(toWorld(i, W0, 0, 3), 4.6),
+      lightPos: toWorld(i, W0 + 13, 0, 8), color: lc, intensity: forb ? .9 : 1.5 };
+    W.wings.push(wing);
 
     // display stand with this room's catalog books
     const list = pers ? [] : BOOKS.filter(b => b.room === room.id && !b.online);
@@ -515,33 +601,38 @@
     const tiers = Math.max(1, Math.ceil(list.length / PER)), sw = Math.max(2.2, Math.min(list.length, PER) * .75 + .6);
     for (let t = 0; t < tiers; t++) {
       const z = standZ + t * .5, top = 1.1 + t * .55;
-      batch.add(M.shelfWood, new T.Vector3(0, top / 2, z), [sw, top, .5], 0);
+      batch.add(M.darkWood, new T.Vector3(0, top / 2, z), [sw, top, .5], 0);
       batch.add(M.wood, new T.Vector3(0, top + .03, z - .02), [sw + .1, .06, .58], 0);
+      batch.add(M.brass, new T.Vector3(0, top, z - .31), [sw + .1, .028, .025], 0);
     }
-    batch.add(M.darkWood, new T.Vector3(0, 1.1 + tiers * .55, standZ + tiers * .5 - .2), [sw, .4, .1], 0);
+    for (const y of [.1, .55]) batch.add(M.brass, new T.Vector3(0, y, standZ - .26), [sw, .025, .02], 0);
+    for (const side of [-1, 1]) batch.add(M.shelfWood, new T.Vector3(side * (sw / 2 - .1), .55, standZ - .26), [.14, 1.1, .06], 0);
     const sgn = new T.Mesh(new T.PlaneGeometry(1.3, .25), new T.MeshBasicMaterial({ map: canvasTex(512, 96, (g, w, h) => { g.fillStyle = '#1c120a'; g.fillRect(0, 0, w, h); g.fillStyle = '#e0c48a'; g.font = '600 34px "Cinzel", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pers ? 'YOUR SAVED BOOKS' : 'FROM THIS WING', w / 2, h / 2); }) }));
     sgn.position.set(0, .8, standZ - .26); sgn.rotation.y = Math.PI; G.add(sgn);
     function placeBooks(arr, group) {
       arr.forEach((b, k) => {
         const r = ROOMS.find(x => x.id === b.room);
         const g = makeBookMesh(b, r, 1);
+        g.userData.room = room.id;
         const t = Math.floor(k / PER), inRow = Math.min(PER, arr.length - t * PER), x = (k % PER - (inRow - 1) / 2) * .75;
         g.position.set(-x, 1.13 + t * .55 + .25, standZ + t * .5); g.rotation.y = Math.PI; g.rotation.x = -.12;
         group.add(g); W.books.set(room.id + ':' + b.id, g); W.clickables.push(g);
+        if (!pers) distant.add(M.book, g.position, [.34, .48, .075], 0);
       });
     }
-    placeBooks(list, G);
-    if (pers) { W.personalGroup = new T.Group(); G.add(W.personalGroup); W.personalPlace = placeBooks; }
+    placeBooks(list, detail);
+    wing.far = new T.Group(); G.add(wing.far); distant.build(wing.far);
+    if (pers) { W.personalGroup = new T.Group(); detail.add(W.personalGroup); W.personalPlace = placeBooks; }
     // door back to hall
     const back = new T.Mesh(new T.BoxGeometry(CORW * 2, 6, .5), new T.MeshBasicMaterial({ visible: false }));
     back.position.set(0, 3, W0 + .6); G.add(back); back.userData = { kind: 'door', room: 'hall', label: 'Return to the Grand Hall' }; W.clickables.push(back);
 
     decorate(room.id, G, M, batch, i);
-    batch.build(G, QUALITY[W.q].shadows); nearMesh(nearList, G);
+    batch.build(G); nearMesh(nearList, detail);
   }
   function nearMesh(list, parent) {
     if (!list.length) return;
-    const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: .75 }), list.length);
+    const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ map: TEX.binding, roughness: .65 }), list.length);
     const m = new T.Matrix4(), qq = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3();
     list.forEach(([p, sz, ry, col], k) => { e.set(0, ry, 0); qq.setFromEuler(e); s.set(sz[0], sz[1], sz[2]); m.compose(p, qq, s); im.setMatrixAt(k, m); im.setColorAt(k, col); });
     im.instanceColor.needsUpdate = true; im.receiveShadow = true; parent.add(im); W.nearCount = (W.nearCount || 0) + list.length;
@@ -638,7 +729,7 @@
       batch.add(M.darkWood, new T.Vector3(0, .5, W1 - 4.8), [1.4, .08, .8], 0);
     } else if (id === 'forbidden') {
       // iron gate at hall end of the corridor
-      const gate = new T.Group(); gate.position.set(0, 0, COR0 + 2); G.add(gate);
+      const gate = new T.Group(); gate.position.set(0, 0, COR0 + 2); G.parent.add(gate);
       const bars = new T.Group(); gate.add(bars);
       for (let x = -CORW; x <= CORW + .01; x += .35) { const b = new T.Mesh(new T.CylinderGeometry(.03, .03, 6), M.iron); b.position.set(x, 3, 0); bars.add(b); const tip = new T.Mesh(new T.ConeGeometry(.06, .2, 6), M.iron); tip.position.set(x, 6.1, 0); bars.add(tip); }
       for (const y of [.6, 3, 5.4]) { const r = new T.Mesh(new T.BoxGeometry(CORW * 2, .06, .06), M.iron); r.position.y = y; bars.add(r); }
@@ -800,13 +891,15 @@
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', () => { W.mouse.set(-9, -9); });
     el.addEventListener('wheel', e => { e.preventDefault(); W.fovT = Math.max(24, Math.min(78, W.fovT + e.deltaY * .03)); }, { passive: false });
+  }
+  function bindKeyboard() {
     addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,select')) return; W.keys[e.code] = true; if (e.code === 'KeyF' && W.running && !e.repeat) setFly(!W.fly); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && W.running) e.preventDefault(); });
     addEventListener('keyup', e => { W.keys[e.code] = false; });
     addEventListener('blur', () => { W.keys = {}; });
   }
   function pick() {
     W.ray.setFromCamera(W.mouse, W.camera); W.ray.far = 40;
-    const hits = W.ray.intersectObjects(W.clickables, true);
+    const hits = W.ray.intersectObjects(W.targets, true);
     for (const h of hits) { let o = h.object; const root = o.userData.root || o; if (root.userData && root.userData.kind) { if (root.userData.kind === 'gate' && W.gateOpen) continue; return root; } }
     return null;
   }
@@ -821,11 +914,37 @@
   }
 
   // ---------- loop ----------
+  function updateTargets() {
+    W.targets = W.clickables.filter(o => {
+      const d = o.userData;
+      if (d.kind === 'book') return d.float ? W.room === 'hall' : d.room === W.room;
+      return d.kind !== 'shelf' || d.room === W.room;
+    });
+  }
+  const frustum = new T.Frustum(), viewProjection = new T.Matrix4();
+  function updateWings(reg) {
+    W.camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(W.camera.projectionMatrix, W.camera.matrixWorldInverse));
+    W.wings.forEach(({ group, portal, detail, far }, i) => {
+      const { along, lat } = toLocal(i, W.pos.x, W.pos.z);
+      // Extend the diagonal between opposite corridor corners back into the hall.
+      const width = CORW + .3;
+      const limit = width * (1 + 2 * Math.max(0, COR0 - along) / (W0 - COR0));
+      group.visible = reg?.wing === i || (along < COR0 && Math.abs(lat) <= limit && frustum.intersectsSphere(portal));
+      detail.visible = reg?.wing === i;
+      far.visible = !detail.visible;
+    });
+    if (W.wingLight) {
+      const wing = W.wings[reg?.wing];
+      W.wingLight.intensity = wing ? wing.intensity * Math.min(1, Math.max(0, (reg.along - COR0) / 10)) : 0;
+      if (wing) { W.wingLight.position.copy(wing.lightPos); W.wingLight.color.setHex(wing.color); }
+    }
+  }
   function frame(now) {
     if (!W.running) return;
-    requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - W.lastT) / 1000 || .016); W.lastT = now; const t = now / 1000;
-    W.fpsN++; W.fpsT += dt; if (W.fpsT > .5) { W.fps = Math.round(W.fpsN / W.fpsT); W.fpsN = 0; W.fpsT = 0; W.cb.fps && W.cb.fps(W.fps); }
+    W.frameId = requestAnimationFrame(frame);
+    const elapsed = Math.max(0, (now - W.lastT) / 1000), dt = Math.min(.05, elapsed); W.lastT = now; const t = now / 1000;
+    W.fpsN++; W.fpsT += elapsed; if (W.fpsT > .5) { W.fps = Math.round(W.fpsN / W.fpsT); W.fpsN = 0; W.fpsT = 0; W.cb.fps && W.cb.fps(W.fps); }
     // movement
     if (W.travel) {
       const tr = W.travel; tr.t += dt / tr.dur; const k = ease(Math.min(1, tr.t));
@@ -856,7 +975,9 @@
     W.fov += (W.fovT - W.fov) * Math.min(1, dt * 8); W.camera.fov = W.fov; W.camera.updateProjectionMatrix();
     // room tracking
     const reg = regionAt(W.pos.x, W.pos.z); const rid = reg ? reg.id : W.room;
-    if (rid !== W.room) { W.room = rid; W.cb.room && W.cb.room(rid); }
+    updateWings(reg);
+    if (rid !== W.room) { W.room = rid; updateTargets(); W.cb.room && W.cb.room(rid); }
+    W.cb.map && W.cb.map(W.pos, W.yaw, W.room);
     const fogT = W.room === 'forbidden' ? .05 : .011; W.scene.fog.density += (fogT - W.scene.fog.density) * Math.min(1, dt * 2);
     // floaters & animations
     for (const f of W.floaters) { if (!f.paused) f.a += f.sp * dt; f.g.position.set(Math.sin(f.a) * f.r, f.y + Math.sin(t * .8 + f.bob) * .18, Math.cos(f.a) * f.r); if (!f.paused) f.g.rotation.set(Math.sin(t * .5 + f.bob) * .08, f.a, 0); }
@@ -881,54 +1002,57 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q];
     if (W.renderer) { W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null;
+    W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
     const R = new T.WebGLRenderer({ antialias: Q.aa && !usePost, powerPreference: 'high-performance' });
     R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr)); R.setSize(container.clientWidth, container.clientHeight);
-    R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .9;
+    R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = usePost ? T.NoToneMapping : T.ACESFilmicToneMapping; R.toneMappingExposure = .9;
     R.shadowMap.enabled = Q.shadows; R.shadowMap.type = T.PCFSoftShadowMap;
+    // Only the fixed hall architecture casts into the sun map.
+    R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = Q.shadows;
     container.appendChild(R.domElement); R.domElement.style.cursor = 'grab'; R.domElement.style.touchAction = 'none';
     W.renderer = R;
     const S = new T.Scene(); W.scene = S; S.background = TEX.sky; S.fog = new T.FogExp2(0x1a120a, .011);
     W.camera = new T.PerspectiveCamera(W.fov, container.clientWidth / container.clientHeight, .05, 200);
     W.M = mats();
-    S.add(new T.HemisphereLight(0xffe4b8, 0x2a1a0e, Q.lights ? .55 : 1.0));
-    S.add(new T.AmbientLight(0x3a2a1a, Q.lights ? .25 : .5));
-    const sun = new T.DirectionalLight(0xffe0b0, .7); sun.position.set(12, 50, 8); sun.target.position.set(0, 0, 0); S.add(sun); S.add(sun.target);
+    S.add(new T.HemisphereLight(0xc6dcff, 0x996f56, Q.lights ? .72 : 1.18));
+    S.add(new T.AmbientLight(0xffe3c8, .19));
+    const sun = new T.DirectionalLight(0xffe3bb, 1.05); sun.position.set(22, 50, 12); sun.target.position.set(0, 0, 0); S.add(sun); S.add(sun.target);
     if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadowMap || 2048, Q.shadowMap || 2048); const c = sun.shadow.camera; c.left = -20; c.right = 20; c.top = 20; c.bottom = -20; c.near = 20; c.far = 80; sun.shadow.bias = -.0005; }
     const batch = new BoxBatch(); const nearList = [];
     buildHall(W.M, batch, nearList);
     W.nearCount = 0;
+    W.wingLight = addPointLight(new T.Vector3(), 0xffffff, 0, 34);
     WINGS.forEach((_, i) => buildWing(i, W.M));
     batch.build(S, Q.shadows); nearMesh(nearList, S);
     buildDust(Q.dust);
     if (Q.env) { // one-time cube capture for reflections on marble/brass
-      const rt = new T.WebGLCubeRenderTarget(256); const cc = new T.CubeCamera(.5, 100, rt); cc.position.set(7, 3, 0); S.add(cc);
+      const rt = new T.WebGLCubeRenderTarget(128); const cc = new T.CubeCamera(.5, 100, rt); cc.position.set(7, 3, 0);
+      W.wings.forEach(({ group }) => { group.visible = false; });
       const hide = []; S.traverse(o => { if (o.isPoints || (o.material && o.material.blending === T.AdditiveBlending)) { hide.push(o); o.visible = false; } });
       cc.update(R, S); hide.forEach(o => o.visible = true);
-      const pm = new T.PMREMGenerator(R); const env = pm.fromCubemap(rt.texture).texture; pm.dispose();
-      [W.M.marble, W.M.brass, W.M.glass, W.M.wood, W.M.iron].forEach(m => { m.envMap = env; m.envMapIntensity = m === W.M.wood ? .35 : 1; m.needsUpdate = true; });
+      const pm = new T.PMREMGenerator(R); const env = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose();
+      [W.M.marble, W.M.brass, W.M.glass, W.M.wood, W.M.floor, W.M.darkWood, W.M.iron].forEach(m => { m.envMap = env; m.envMapIntensity = m === W.M.brass || m === W.M.marble ? 1 : .4; m.needsUpdate = true; });
     }
     if (W.gateOpen && W.gate) W.gate.bars.position.y = 5.6;
-    W.composer = null;
+    W.composer = W.finalPass = W.bloom = null;
     if (usePost) {
       const A = window.THREE_ADDONS, size = R.getDrawingBufferSize(new T.Vector2());
       const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: Q.samples || 0 });
       const comp = new A.EffectComposer(R, rt);
+      comp.setSize(container.clientWidth, container.clientHeight);
       comp.addPass(new A.RenderPass(S, W.camera));
       const bloom = new A.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), Q.bloom, .55, .92); comp.addPass(bloom);
       const fin = new A.ShaderPass(finalShader()); comp.addPass(fin);
       W.composer = comp; W.finalPass = fin; W.bloom = bloom;
     }
-    bindInputOnce(R.domElement);
+    bindInput(R.domElement);
     setPersonal(W.personal);
     W.cb.built && W.cb.built({ meshes: countMeshes(), near: W.nearCount || 0 });
   }
   function countMeshes() { let n = 0; W.scene.traverse(o => { if (o.isMesh) n++; }); return n; }
-  let bound = null;
-  function bindInputOnce(el) { if (bound === el) return; bound = el; bindInput(el); }
   function setPersonal(ids) {
     W.personal = ids || [];
     if (!W.personalGroup) return;
@@ -936,6 +1060,7 @@
     for (const k of [...W.books.keys()]) if (k.startsWith('personal:')) W.books.delete(k);
     const arr = W.personal.map(id => BOOKS.find(b => b.id === id)).filter(Boolean).slice(0, 14);
     W.personalPlace(arr, W.personalGroup);
+    updateTargets();
   }
 
   window.World = {
@@ -944,14 +1069,29 @@
       W.cb = opts || {};
       try { await Promise.race([document.fonts && document.fonts.load('600 24px "Cinzel"'), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
       build(container, opts.quality || 'medium');
+      bindKeyboard();
       W.yaw = yawFacing(0, -1); W.pos.set(0, EYE, 13.5);
       addEventListener('resize', () => this.resize());
       this.resume();
     },
-    resize() { const c = W.renderer.domElement.parentElement; if (!c) return; W.renderer.setSize(c.clientWidth, c.clientHeight); if (W.composer) { W.composer.setPixelRatio(W.renderer.getPixelRatio()); W.composer.setSize(c.clientWidth, c.clientHeight); } W.camera.aspect = c.clientWidth / c.clientHeight; W.camera.updateProjectionMatrix(); },
-    setQuality(q) { const c = W.renderer.domElement.parentElement; build(c, q); },
-    resume() { if (W.running) return; W.running = true; W.lastT = performance.now(); requestAnimationFrame(frame); },
-    pause() { W.running = false; W.keys = {}; },
+    resize() {
+      const c = W.renderer.domElement.parentElement;
+      if (!c || !c.clientWidth || !c.clientHeight) return;
+      W.renderer.setSize(c.clientWidth, c.clientHeight);
+      if (W.composer) W.composer.setSize(c.clientWidth, c.clientHeight);
+      W.camera.aspect = c.clientWidth / c.clientHeight; W.camera.updateProjectionMatrix();
+    },
+    setQuality(q) {
+      if (!W.running) { W.pendingQuality = q; return; }
+      if (q !== W.q) build(W.renderer.domElement.parentElement, q);
+    },
+    resume() {
+      if (W.running) return;
+      W.running = true;
+      if (W.pendingQuality) { this.setQuality(W.pendingQuality); W.pendingQuality = null; }
+      this.resize(); W.lastT = performance.now(); W.frameId = requestAnimationFrame(frame);
+    },
+    pause() { W.running = false; cancelAnimationFrame(W.frameId); W.keys = {}; },
     travelTo, closeBook,
     openBookById(id) {
       const b = BOOKS.find(x => x.id === id); if (!b || W.travel) return;
