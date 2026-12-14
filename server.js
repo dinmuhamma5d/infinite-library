@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 const catalog = require('./lib/catalog');
 const { split } = require('./lib/text');
+const dict = require('./lib/dict');
 
 const PORT = process.env.PORT || 3000;
 const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -159,6 +160,14 @@ async function runTool(name, input, actions) {
   if (name === 'open_book') { actions.push({ type: 'open', bookId: String(input.bookId), index: input.index ?? null }); return 'opened'; }
   return { error: 'unknown tool' };
 }
+// Word lookup for the reader: definitions + translation (Claude if a key is set, else a free public service).
+app.get('/api/dict', wrap(async (req, res) => {
+  if (limited('dict:' + req.ip, 240, 3600e3)) return res.status(429).json({ error: 'Too many lookups this hour. Try again a little later.' });
+  const out = await dict.lookup({ word: req.query.w, ctx: String(req.query.ctx || '').slice(0, 600), from: String(req.query.from || 'en').slice(0, 5), to: String(req.query.to || 'ru').slice(0, 5),
+    key: AI_KEY && process.env.DICT_AI !== 'off' ? AI_KEY : '', model: process.env.DICT_MODEL || 'claude-haiku-5-5' });
+  if (out.error) return res.status(400).json(out);
+  res.set('cache-control', 'private, max-age=86400').json({ ...out, languages: dict.LANGS });
+}));
 app.post('/api/librarian', auth, wrap(async (req, res) => {
   if (!AI_KEY) return res.status(503).json({ demo: true, error: 'AI is not configured on this server.' });
   if (limited('ai:' + req.user.id, 40, 3600e3)) return res.status(429).json({ error: 'The librarian has answered many questions this hour. Please wait a little.' });

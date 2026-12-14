@@ -201,12 +201,15 @@
       if (B.zoom) { if (e.isPrimary) book.setPointerCapture(e.pointerId); moveLens(e); return; }
       const r = book.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
       d = { x: e.clientX, y: e.clientY, dir: two() ? (right ? 1 : -1) : (right ? 1 : -1), w: two() ? r.width / 2 : r.width, started: false, t: performance.now() };
+      // press and hold a word: dictionary card instead of a page turn
+      const dd0 = d; d.hold = setTimeout(() => { if (d === dd0 && !d.started && window.Dict) { d.lookup = Dict.at(d.x, d.y, lookupOpts()); } }, 450);
       try { book.setPointerCapture(e.pointerId); } catch (_) {}
     });
     book.addEventListener('pointermove', e => {
       if (B.zoom) return e.isPrimary && moveLens(e);
       if (!d) return; const dx = e.clientX - d.x;
       if (!d.started && Math.abs(dx) > 10) {
+        clearTimeout(d.hold); if (d.lookup) return;
         const t = target(d.dir); if (!t) { d = null; return; }
         d.started = true; B.dragging = true; prepDrag(d.dir);
       }
@@ -214,6 +217,7 @@
     });
     const end = e => {
       if (!d) return; const dd = d; d = null; B.dragging = false;
+      clearTimeout(dd.hold); if (dd.lookup) return;
       if (!dd.started) { if (performance.now() - dd.t < 500 && !window.getSelection().toString()) turn(dd.dir); return; }
       const dbl = two(), k = dd.k || 0, leaf = $('#rrLeaf');
       const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -180 * k : -180 * (1 - k));
@@ -221,7 +225,9 @@
       else { const back = dbl || dd.dir > 0 ? 0 : -180; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.turning = false; show(); }); }
     };
     book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
+    book.addEventListener('contextmenu', e => { if (!window.Dict) return; e.preventDefault(); if (d) { clearTimeout(d.hold); d = null; B.dragging = false; } Dict.at(e.clientX, e.clientY, lookupOpts()); });
   }
+  function lookupOpts() { return { from: (B.book && B.book.lang) || 'en', bookId: B.book && B.book.id }; }
   function prepDrag(dir) { // set up the leaf exactly as turn() does, without animating
     const t = target(dir); if (!t) return;
     B.turning = true;
@@ -462,6 +468,7 @@
     show(); place();
     $('#rrTypeV').textContent = B.s.size + 'px';
     if (opts.animate !== false) openingAnim();
+    try { if (!localStorage.getItem('il_dict_hint')) { localStorage.setItem('il_dict_hint', '1'); setTimeout(() => B.cb.toast && B.cb.toast('Tip: press and hold any word to see its translation'), 2600); } } catch (_) {}
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
   }

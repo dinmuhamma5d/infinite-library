@@ -723,6 +723,11 @@ function renderMine() {
   if (mtab === 'history') body.innerHTML = hist.length ? `<div class="list">${hist.map(h => { const p = progressOf(h.bookId); return bookRow(h.bookId, `<div class="muted" style="font-size:13px;margin-top:4px">Opened ${when(h.at)}${p ? ' · ' + Math.round(p.pct * 100) + '% · ' + esc(p.chTitle || '') : ''}</div>${p ? `<div class="prog" style="margin-top:6px"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}`); }).join('')}</div>` : `<div class="empty">Books you open will be listed here.</div>`;
   if (mtab === 'bookmarks') body.innerHTML = marks.length ? `<div class="list">${marks.map(m => { const b = book(m.bookId); return b ? `<div class="item"><div class="tx"><b>${esc(b.title)}</b><p>${esc(m.label)}</p><small>${when(m.at)}</small></div><button class="btn" data-goto="${m.bookId}" data-ch="${m.ch}" data-pi="${m.pi}">Open</button><button class="btn icon ghost" data-del="${esc(m.id)}" aria-label="Delete bookmark">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ❑ button while reading to mark a place.</div>`;
   if (mtab === 'notes') body.innerHTML = notes.length ? `<div class="list">${notes.map(n => { const b = book(n.bookId); return b ? `<div class="item"><div class="tx"><small>${esc(b.title)} · ${esc(n.chTitle)} · ${when(n.at)}</small><p>${esc(n.text)}</p></div><button class="btn" data-goto="${n.bookId}" data-ch="${n.ch}" data-pi="${n.pi}">Open</button><button class="btn icon ghost" data-del="${esc(n.id)}" aria-label="Delete note">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ✎ button while reading to write notes on a passage.</div>`;
+  if (mtab === 'words') {
+    const vs = Store.all('v_').sort((a, b) => b.at - a.at);
+    body.innerHTML = vs.length ? `<div class="list">${vs.map(v => { const b = book(v.bookId); return `<div class="item"><div class="tx"><b style="font:600 18px var(--serif)">${esc(v.word)}</b> ${v.phonetic ? `<span class="muted" style="font-size:13px">${esc(v.phonetic)}</span>` : ''}<p style="margin:2px 0">${esc(v.translation)}${v.alternatives && v.alternatives.length ? ` <span class="muted">· ${v.alternatives.map(esc).join(' · ')}</span>` : ''}</p>${v.ctx ? `<small style="font-style:italic">“${esc(v.ctx.slice(0, 160))}”</small><br>` : ''}<small>${b ? esc(b.title) + ' · ' : ''}${when(v.at)}</small></div><button class="btn ghost" data-del="${esc(v.id)}">Remove</button></div>`; }).join('')}</div>`
+      : `<div class="empty">No saved words yet. While reading, press and hold any word (or double-click it in the text view) and tap “Save word”.</div>`;
+  }
   if (mtab === 'collections') {
     body.innerHTML = `<form id="newColl" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap"><input type="text" id="ncName" placeholder="New collection name, e.g. Summer reading" maxlength="60" style="flex:1 1 220px"><button class="btn pri">Create collection</button></form>` +
       (colls.length ? colls.map(c => `<section class="coll"><header><h3>${esc(c.name)}</h3><div style="display:flex;gap:6px"><button class="btn ghost" data-ren="${esc(c.id)}">Rename</button><button class="btn ghost" data-delc="${esc(c.id)}">Delete</button></div></header>${(c.books || []).length ? `<div class="shelf">${c.books.map(id => book(id) ? `<div style="flex:0 0 130px;position:relative">${card(book(id), true)}<button class="btn icon ghost" style="position:absolute;top:4px;right:4px;background:var(--panel)" data-rm="${esc(c.id)}" data-b2="${id}" aria-label="Remove from collection">✕</button></div>` : '').join('')}</div>` : `<p class="muted">Empty. Add books from any book’s detail card.</p>`}</section>`).join('') : `<div class="empty">Group books into collections — a course, a theme, a reading list.</div>`);
@@ -738,6 +743,18 @@ $('#mbody').addEventListener('click', e => {
   if (t.dataset.rm) { e.stopPropagation(); toggleInColl(t.dataset.rm, t.dataset.b2); }
   if (t.dataset.ren) { const c = Store.get(t.dataset.ren); const h = t.closest('.coll').querySelector('h3'); const inp = document.createElement('input'); inp.type = 'text'; inp.value = c.name; inp.maxLength = 60; h.replaceWith(inp); inp.focus(); const done = () => { const v = inp.value.trim(); if (v && v !== c.name) Store.set(t.dataset.ren, { ...c, name: v }); else renderMine(); }; inp.onblur = done; inp.onkeydown = k => { if (k.key === 'Enter') inp.blur(); }; }
 }, true);
+
+
+// ---------- dictionary: saved words and lookups in the plain-text reader ----------
+const vocabId = w => { let h = 2166136261; for (const c of w.toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return 'v_' + h.toString(36); };
+if (window.Dict) {
+  Dict.isSaved = w => !!Store.get(vocabId(w));
+  Dict.onSave = e => { Store.set(vocabId(e.word), { type: 'vocab', word: e.word, form: e.form, translation: e.translation || '', alternatives: e.alternatives || [], to: e.to, phonetic: e.phonetic || '', ctx: e.ctx || '', bookId: e.bookId || '', at: Date.now() }); toast('Saved to My Library → Words'); };
+  Dict.onRemove = w => { Store.del(vocabId(w)); toast('Removed from your words'); };
+  const txt = $('#text');
+  txt.addEventListener('dblclick', e => { if (e.target.closest('h2,button')) return; Dict.at(e.clientX, e.clientY, { from: (R && R.b && R.b.lang) || 'en', bookId: R && R.id }); });
+  Dict.holdToLookup(txt, (x, y) => Dict.at(x, y, { from: (R && R.b && R.b.lang) || 'en', bookId: R && R.id }));
+}
 
 // ---------- universe ----------
 Universe.init($('#uv'), { select: n => uPanel(n) });

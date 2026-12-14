@@ -438,7 +438,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
   <div id="storeNote"></div>
   <div class="stats" id="stats"></div>
   <div class="tabs" role="tablist" id="mtabs">
-    <button role="tab" data-t="saved">Saved</button><button role="tab" data-t="collections">Collections</button><button role="tab" data-t="history">Recently opened</button><button role="tab" data-t="bookmarks">Bookmarks</button><button role="tab" data-t="notes">Notes</button>
+    <button role="tab" data-t="saved">Saved</button><button role="tab" data-t="collections">Collections</button><button role="tab" data-t="history">Recently opened</button><button role="tab" data-t="bookmarks">Bookmarks</button><button role="tab" data-t="notes">Notes</button><button role="tab" data-t="words">Words</button>
   </div>
   <div id="mbody"></div>
 </div></section>
@@ -677,6 +677,22 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrNoteBtn.on{color:#f3dfae;border-color:rgba(212,168,87,.6)}
 /* quick text size */
 #rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:64px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
+
+/* dictionary card */
+#dictCard{position:fixed;z-index:90;width:min(380px,calc(100vw - 24px));max-height:min(70vh,520px);overflow:auto;background:rgba(20,15,10,.96);color:#efe6d4;border:1px solid rgba(212,168,87,.35);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:14px 16px 12px;font:14px/1.45 var(--sans);backdrop-filter:blur(14px)}
+#dictCard.dsheet{left:max(8px,env(safe-area-inset-left))!important;right:max(8px,env(safe-area-inset-right));top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:auto;border-radius:18px}
+.dict-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dict-h b{font:600 22px var(--serif);color:#f3dfae;margin-right:8px}.dict-h span{color:#b8a88a;font-size:13px}
+.dict-hb{display:flex;gap:6px}.dict-hb button,.dict-f button{min-width:40px;height:40px;border-radius:10px;border:1px solid rgba(212,168,87,.3);background:rgba(0,0,0,.25);color:#efe6d4;font-size:15px}
+.dict-tr{font:600 20px var(--serif);color:#fff2d0;margin:8px 0 2px}
+.dict-alt{color:#cdbfa6;font-size:14px}.dict-note{color:#b8a88a;font-size:13px;margin:6px 0 0}
+.dict-wait{color:#b8a88a;margin:10px 0}
+.dict-defs{margin-top:10px;border-top:1px solid rgba(212,168,87,.15);padding-top:8px}.dict-defs summary{cursor:pointer;color:#d4a857;font-size:12.5px;letter-spacing:.04em}
+.dict-m i{color:#d4a857;font-size:12.5px}.dict-m ol{margin:4px 0 8px;padding-left:20px}.dict-m li{margin:3px 0}.dict-m em{display:block;color:#a8987e;font-size:13px}
+.dict-f{display:flex;gap:8px;margin-top:12px}.dict-f select{flex:1;background:#1c150f;border:1px solid rgba(212,168,87,.3);color:#efe6d4;border-radius:10px;min-height:40px;padding:0 8px}
+.dict-f button{padding:0 12px;font-size:13.5px}.dict-f button.on{background:#d4a857;color:#1a1208;border-color:#d4a857}
+.dict-src{display:block;margin-top:8px;color:#8f826a;font-size:11px}
+.rr-book{-webkit-touch-callout:none}
 #rrFade{position:absolute;inset:0;z-index:7;background:#0b0806;opacity:0;pointer-events:none;transition:opacity .35s ease}
 #rrFade.on{opacity:1}
 #rrType output{min-width:52px;text-align:center;font:600 13px var(--sans);font-variant-numeric:tabular-nums}
@@ -750,8 +766,9 @@ try {
   await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
-await load('roombook.js?v=rooms1');
-await load('app.js?v=perf2');
+await load('dict.js?v=dict2');
+await load('roombook.js?v=dict1');
+await load('app.js?v=dict1');
 </script>
 </body>
 </html>
