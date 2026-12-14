@@ -443,7 +443,7 @@
     try { await Promise.race([document.fonts.load(B.s.size+'px '+FONTS[B.s.font]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
     if (!B.open || B.book!==opts.book) return;
     if (window.Room) {
-      if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
+      if (!Room.ready) Room.init($('#rrGl'), { scenery:B.s.scenery, photo:B.s.windowStyle !== 'painted', quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
     } else { B.s.view = 'front'; }
     B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));

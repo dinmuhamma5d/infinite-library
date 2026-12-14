@@ -15,7 +15,7 @@
   const QUALITY = {
     low:    { dpr: 0.8, shadows: false, dust: 500,  lights: false, env: false, aa: false, post: false, tex: 1, bump: false },
     medium: { dpr: 1.0, shadows: false,  dust: 1400, lights: true,  env: true,  aa: true,  post: true,  tex: 1, bump: true, samples: 0, bloom: .35 },
-    high:   { dpr: 1.5, shadows: true,   dust: 3000, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .45, shadowMap: 2048 },
+    high:   { dpr: 1.5, shadows: true,   dust: 3000, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 0, bloom: .45, shadowMap: 2048 },
     ultra:  { dpr: 2.0, shadows: true,   dust: 4500, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .5, shadowMap: 4096 }
   };
 
@@ -336,6 +336,14 @@
   }
 
   // ---------- builders ----------
+  function archRow(parent, geometry, material, y, start, end, step) {
+    const count=Math.ceil((end-start)/step);
+    const ribs=new T.InstancedMesh(geometry, material, count);
+    const matrix=new T.Matrix4();
+    for (let i=0;i<count;i++) ribs.setMatrixAt(i,matrix.makeTranslation(0,y,start+i*step));
+    parent.add(ribs);
+  }
+
   function buildHall(M, batch) {
     const S = W.scene;
     function lantern(a, r, y) {
@@ -468,10 +476,17 @@
     }
     // floating catalog books orbiting above the hall
     const featured = []; WINGS.forEach(w => featured.push(...BOOKS.filter(b => b.room === w.id && !b.online).slice(0, 3)));
+    // A distant volume uses one draw. Keep the hinged model for close inspection.
+    const closed=new T.BoxGeometry(.34*1.3,.48*1.3,.075*1.3);
+    const uv=closed.attributes.uv;
+    for (let i=0;i<uv.count;i++) if (closed.attributes.normal.getZ(i)<.5) uv.setXY(i,.04,.06);
     featured.forEach((b, k) => {
       const room = ROOMS.find(r => r.id === b.room);
       const g = makeBookMesh(b, room, 1.3);
       const f = { g, r: 7 + (k % 3) * 1.1, a: k / featured.length * Math.PI * 2, y: 4.2 + (k % 5) * .9, sp: .035 + (k % 4) * .006, bob: rnd() * 6, paused: false };
+      f.proxy=new T.Mesh(closed,g.userData.frontMat);
+      f.proxy.raycast=()=>{};
+      g.add(f.proxy);
       g.userData.float = f; W.floaters.push(f); W.books.set('float:' + b.id, g); W.clickables.push(g); S.add(g);
     });
   }
@@ -492,7 +507,7 @@
     }
     trim.build(corridor);
     const cv = new T.Mesh(vaultGeo(CORW * 2 + .4, 3, cl), M.plaster); cv.position.set(0, 6, COR0); corridor.add(cv);
-    for (let z = COR0 + 2; z < COR1; z += 3) { const rib = new T.Mesh(archBand(CORW * 2 + .4, 3, .25, 0, .3), M.stoneTrim); rib.position.set(0, 6, z); corridor.add(rib); }
+    archRow(corridor, W.corridorArch, M.stoneTrim, 6, COR0+2, COR1, 3);
     // wing floor/walls/vault
     const G = new T.Group(); corridor.add(G);
     const batch = new BoxBatch();
@@ -504,7 +519,7 @@
     const ent = new T.Mesh(archBand(CORW * 2 + 1.2, 6.4, .6, 0, 1), M.stoneTrim); ent.position.set(0, 0, W0); G.add(ent);
     const endw = new T.Mesh(new T.PlaneGeometry(WW * 2 + .6, wh), M.stone); endw.position.set(0, wh / 2, W1); endw.rotation.y = Math.PI; G.add(endw);
     const vault = new T.Mesh(vaultGeo(WW * 2 + .6, 7, L), M.plaster); vault.position.set(0, wh, W0); G.add(vault);
-    for (let z = W0 + 2; z < W1; z += 4) { const rib = new T.Mesh(archBand(WW * 2 + .6, 7, .35, 0, .4), M.stoneTrim); rib.position.set(0, wh, z); G.add(rib); }
+    archRow(G, W.wingArch, M.stoneTrim, wh, W0+2, W1, 4);
     // tall gothic window at the end + shafts
     const wg = new T.ShapeGeometry(archFill(5, 11)); { const pa = wg.attributes.position, uv = wg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (pa.getX(k) + 2.5) / 5, pa.getY(k) / 11); }
     const win = new T.Mesh(wg, M.window); win.position.set(0, 3.5, W1 - .05); win.rotation.y = Math.PI; G.add(win);
@@ -900,6 +915,7 @@
   function frame(now) {
     if (!W.running) return;
     W.frameId = requestAnimationFrame(frame);
+    if (document.hidden) return;
     const elapsed = Math.max(0, (now - W.lastT) / 1000), dt = Math.min(.05, elapsed); W.lastT = now; const t = now / 1000;
     W.fpsN++; W.fpsT += elapsed; if (W.fpsT > .5) { W.fps = Math.round(W.fpsN / W.fpsT); W.fpsN = 0; W.fpsT = 0; W.cb.fps && W.cb.fps(W.fps); }
     // movement
@@ -967,6 +983,11 @@
     const fogT = W.room === 'forbidden' ? .05 : .011; W.scene.fog.density += (fogT - W.scene.fog.density) * Math.min(1, dt * 2);
     // floaters & animations
     for (const f of W.floaters) {
+      const far=!f.paused && f.g.position.distanceToSquared(W.pos)>20;
+      if (f.far!==far) {
+        f.far=far;
+        for (const part of f.g.children) part.visible=part===f.proxy ? far : !far;
+      }
       if (f.paused) continue;
       if (!reducedMotion.matches) {
         f.a += f.sp * dt;
@@ -996,16 +1017,22 @@
       if (!d.float && !reducedMotion.matches) book.position.z = d.restZ - .16*d.lift;
     }
     W.renderer.toneMappingExposure = .9 * W.light;
-    // On high, shed multisampling once if sustained frame times exceed 30 ms.
-    // Preserve native resolution, lighting and book detail. Ultra stays fixed.
-    if (W.q === 'high' && W.composer?.readBuffer.samples && elapsed < .1) {
+    // Lower 3D resolution in steps only after sustained slow frames.
+    if (W.q !== 'ultra' && elapsed > 0 && elapsed < .25) {
       W.sampleTime += elapsed;
-      if (++W.sampleFrames === 24) {
-        if (W.sampleTime > .72) {
-          for (const target of [W.composer.readBuffer, W.composer.writeBuffer]) {
-            target.dispose();
-            target.samples = 0;
-          }
+      if (++W.sampleFrames === 20) {
+        if (W.sampleTime > .52 && W.renderer.getPixelRatio() > .7) {
+          const ratio = Math.max(.66, W.renderer.getPixelRatio()*.82);
+          W.renderer.setPixelRatio(ratio);
+          W.composer?.setPixelRatio(ratio);
+        }
+        W.fastSamples = W.sampleTime < .36 ? W.fastSamples+1 : 0;
+        const maxRatio = Math.min(devicePixelRatio || 1, QUALITY[W.q].dpr);
+        if (W.fastSamples >= 8 && W.renderer.getPixelRatio() < maxRatio) {
+          const ratio = Math.min(maxRatio,W.renderer.getPixelRatio()+.1);
+          W.renderer.setPixelRatio(ratio);
+          W.composer?.setPixelRatio(ratio);
+          W.fastSamples=0;
         }
         W.sampleFrames = W.sampleTime = 0;
       }
@@ -1017,8 +1044,8 @@
 
   // ---------- public API ----------
   function build(container, q) {
-    W.q = q; const Q = QUALITY[q];
-    if (W.renderer) { W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
+    W.q = q; const Q = QUALITY[q]; W.fastSamples=0;
+    if (W.renderer) { W.bloom?.dispose(); W.finalPass?.dispose(); W.composer?.dispose(); W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
     W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
@@ -1044,6 +1071,8 @@
     buildHall(W.M, batch);
 
     W.wingLight = addPointLight(new T.Vector3(), 0xffffff, 0, 34);
+    W.corridorArch=archBand(CORW*2+.4,3,.25,0,.3);
+    W.wingArch=archBand(WW*2+.6,7,.35,0,.4);
     WINGS.forEach((_, i) => buildWing(i, W.M));
     batch.build(S, Q.shadows);
     S.updateMatrixWorld(true);
@@ -1054,12 +1083,8 @@
     }
     W.lastShelfPos = new T.Vector3(Infinity,0,0);
     buildDust(Q.dust);
-    if (Q.env) { // one-time cube capture for reflections on marble/brass
-      const rt = new T.WebGLCubeRenderTarget(128); const cc = new T.CubeCamera(.5, 100, rt); cc.position.set(7, 3, 0);
-      W.wings.forEach(({ group }) => { group.visible = false; });
-      const hide = []; S.traverse(o => { if (o.isPoints || (o.material && o.material.blending === T.AdditiveBlending)) { hide.push(o); o.visible = false; } });
-      cc.update(R, S); hide.forEach(o => o.visible = true);
-      const pm = new T.PMREMGenerator(R); const env = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose();
+    if (Q.env && W.hallEnv) {
+      const env=W.hallEnv;
       [W.M.marble, W.M.brass, W.M.glass, W.M.wood, W.M.floor, W.M.darkWood, W.M.iron].forEach(m => { m.envMap = env; m.envMapIntensity = m === W.M.brass || m === W.M.marble ? 1 : .4; m.needsUpdate = true; });
     }
     if (W.gateOpen && W.gate) W.gate.bars.position.y = 5.6;
@@ -1099,6 +1124,14 @@
     async init(container, opts) {
       W.cb = opts || {};
       try { await Promise.race([document.fonts && document.fonts.load('600 24px "Cinzel"'), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+      // Prefiltered 128px hall cubemap in Three's packed CubeUV layout.
+      try {
+        const env=await new T.TextureLoader().loadAsync('/assets/tex/hall-env.png');
+        env.mapping=T.CubeUVReflectionMapping;
+        env.flipY=false; env.colorSpace=T.SRGBColorSpace;
+        env.generateMipmaps=false; env.minFilter=T.LinearFilter;
+        W.hallEnv=env;
+      } catch { W.hallEnv=null; }
       build(container, opts.quality || 'medium');
       bindKeyboard();
       W.yaw = yawFacing(0, -1); W.pos.set(0, EYE, 13.5);

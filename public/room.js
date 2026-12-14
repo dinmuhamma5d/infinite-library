@@ -405,7 +405,8 @@
     M.curtain = new T.MeshStandardMaterial({ color: 0x3f5a4a, roughness: .95, side: T.DoubleSide });
     M.ceiling = new T.MeshStandardMaterial({ map:R.tx.wall, color: 0xf9e4c2, roughness: 1 });
     M.stone = new T.MeshStandardMaterial({ map: R.tx.fireStone, roughness: .9 });
-    M.page = new T.MeshStandardMaterial({ color: 0xf3ead4, roughness: .9 });
+    R.blankPaper=tex(1,1,g=>{g.fillStyle='#fff';g.fillRect(0,0,1,1);});
+    M.page = new T.MeshStandardMaterial({ map:R.blankPaper, color: 0xf3ead4, roughness: .9 });
     M.cover = new T.MeshStandardMaterial({ color: 0x5a1e1a, roughness: .6 });
   }
   function add(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true) { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m; }
@@ -498,7 +499,7 @@
     add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
     furniture(shelf, 'case');
-    const volumes = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
+    const volumes = R.sideBooks = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
     volumes.position.set(0,.1,-.16); volumes.castShadow=true;
     // The rear wall is visible when the reader turns away from the window.
     add(S,new T.PlaneGeometry(8,3.6),M.wall,0,1.8,5,0,Math.PI,0,false);
@@ -640,12 +641,13 @@
   function upgradeRoom() {
     const lo = R.q === 'low', A = window.THREE_ADDONS || {}, rd = R.renderer;
     // soft reflections for wood, brass and leather
-    if (A.RoomEnvironment && !lo) { const pm = new T.PMREMGenerator(rd); R.in.environment = pm.fromScene(new A.RoomEnvironment(), .04).texture; pm.dispose(); }
+    if (A.RoomEnvironment && R.q === 'ultra') { const pm = new T.PMREMGenerator(rd); R.in.environment = pm.fromScene(new A.RoomEnvironment(), .04).texture; pm.dispose(); }
     for (const k in M) if (M[k].isMeshStandardMaterial) M[k].envMapIntensity = .35;
     M.brass.envMapIntensity = 1;
+    if (!R.in.environment) M.brass.metalness = .36;
     if (lo) return; // keep the light preset light
-    const L = new T.TextureLoader(), aniso = Math.min(8, rd.capabilities.getMaxAnisotropy());
-    const tx = (n, srgb, rep) => { const t = L.load(`/assets/tex/${n}.jpg`); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = aniso; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+    const L = new T.TextureLoader(), aniso = Math.min(4, rd.capabilities.getMaxAnisotropy());
+    const tx = (n, srgb, rep) => { const t = L.load(`/assets/tex/${n}.jpg`, () => { R.dirty=true; }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = aniso; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
     const pbr = (mat, n, rep, { color = 0xffffff, map = true, rough = 1, nScale = 1 } = {}) => {
       if (map) { mat.map = tx(n + '_col', true, rep); mat.color.set(color); }
       mat.normalMap = tx(n + '_nor', false, rep); mat.normalScale.set(nScale, nScale);
@@ -677,9 +679,11 @@
 
   // ---------- building the scene ----------
   function build(container, q) {
+    R.motionTime=R.motionFrames=0;
     R.q = q; const hi = q === 'high' || q === 'ultra', lo = q === 'low';
-    const rd = new T.WebGLRenderer({ antialias: !lo, powerPreference: 'high-performance' });
-    rd.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : q === 'medium' ? 1.25 : q === 'ultra' ? 2 : 1.5));
+    const rd = new T.WebGLRenderer({ antialias: q === 'ultra', preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    R.maxDpr = Math.min(devicePixelRatio || 1, lo ? .85 : q === 'medium' ? 1 : q === 'ultra' ? 2 : 1.25);
+    rd.setPixelRatio(R.maxDpr);
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;
     rd.shadowMap.enabled = !lo; rd.shadowMap.type = T.PCFSoftShadowMap; rd.autoClear = false;
     container.appendChild(rd.domElement); rd.domElement.style.display = 'block';
@@ -706,12 +710,12 @@
     R.sun = new T.DirectionalLight(0xffffff, 2); R.sun.castShadow = !lo; R.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
     Object.assign(R.sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 40 }); R.sun.shadow.bias = -.0006; R.sun.target.position.set(0, .5, -1); S.add(R.sun, R.sun.target);
     R.winLight = new T.PointLight(0xbcd4e8, 1.2, 9, 1.6); R.winLight.position.set(0, 2.45, -2.65); S.add(R.winLight);
-    R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = hi; R.lampLight.shadow.mapSize.set(512, 512);
+    R.lampLight = new T.PointLight(0xffc98a, 1.6, 4.5, 1.8); R.lampLight.castShadow = q === 'ultra'; R.lampLight.shadow.mapSize.set(512, 512);
     R.lampLight.position.set(0,-.07,.035); R.bulb.add(R.lampLight);
     R.sun.shadow.autoUpdate = R.lampLight.shadow.autoUpdate = false;
     R.fireLight = new T.PointLight(0xff923f, 1.4, 6, 1.6); R.fireLight.position.set(3.12,.62,.2); S.add(R.fireLight);
     R.cur = params(R.weatherId); R.tgt = R.cur;
-    setTimeout(upgradeRoom, 50);
+    upgradeRoom();
   }
 
   // ---------- environment state: time of day + weather blended ----------
@@ -764,6 +768,10 @@
   let lastT = performance.now();
   const windowFrustum = new T.Frustum(), viewProjection = new T.Matrix4();
   const windowBounds = new T.Box3(new T.Vector3(WIN.x0,WIN.y0,WIN.z-.1),new T.Vector3(WIN.x1,WIN.y1,WIN.z));
+  function setRoomRatio(ratio) {
+    R.renderer.setPixelRatio(ratio);
+    for (const p of [R.snow,R.petals,R.leaves,R.ff]) p.material.uniforms.uPx.value=ratio;
+  }
   function moveReader(dt) {
     const {keys,x,z,yaw,pitch} = R.walk;
     const held = (a,b) => Number(keys.has(a) || keys.has(b));
@@ -787,12 +795,29 @@
   function frame(now) {
     if (!R.on) return; R.frameId = requestAnimationFrame(frame);
     // The page is animated independently in CSS. Leave the GPU free during turns.
+    if (document.hidden) return;
     const busy = R.cb.busy?.();
     const moving = R.walk && (R.walk.changed || R.walk.keys.size || R.walk.x || R.walk.z);
-    if (!moving && !R.camT && !R.reproject && now-lastT < (busy ? 140 : 32)) return;
+    const active = moving || R.camT;
+    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : 40)) return;
+    if (moving && R.q !== 'ultra') {
+      const elapsed=now-lastT;
+      if (elapsed>0 && elapsed<250) {
+        R.motionTime+=elapsed;
+        if (++R.motionFrames===18) {
+          const ratio=R.renderer.getPixelRatio();
+          if (R.motionTime>510 && ratio>.68) {
+            setRoomRatio(Math.max(.66,ratio*.8));
+            R.reproject=true;
+          }
+          R.motionTime=R.motionFrames=0;
+        }
+      }
+    } else R.motionTime=R.motionFrames=0;
     const dt = Math.min(.15, (now - lastT) / 1000); lastT = now; const t = (now - R.t0) / 1000;
     // ease toward the target environment (smooth weather / time transitions)
-    R.cur = blend(R.cur, R.tgt, 1 - Math.exp(-dt * 1.6)); const E = R.cur;
+    if (R.cur !== R.tgt) R.cur = now>R.transitionUntil ? R.tgt : blend(R.cur,R.tgt,1-Math.exp(-dt*1.6));
+    const E = R.cur;
     // sky
     const su = R.sky.material.uniforms;
     su.uTop.value.copy(E.top); su.uHor.value.copy(E.hor); su.uSunDir.value.copy(E.sunDir); su.uSunCol.value.copy(E.sunCol); su.uSunAmt.value = E.sunAmt;
@@ -855,7 +880,10 @@
       R.camera.lookAt(R.look);
       R.camera.updateMatrixWorld();
       R.reproject = false;
-      const close = R.camera.position.z > 1.8;
+      const nearSide = R.camera.position.x < -1.25;
+      R.sideBooks.geometry = nearSide ? Bindings.folio : Bindings.distant;
+      R.sideBooks.material = nearSide ? Bindings.material : Bindings.farMaterial;
+      const close = R.camera.position.z > 2.6;
       for (const books of R.rearBooks) {
         books.geometry = close ? Bindings.folio : Bindings.distant;
         books.material = close ? Bindings.material : Bindings.farMaterial;
@@ -876,11 +904,19 @@
       R.dome.position.y = garden ? -340 : -85;
       R.cb.frame?.(t);
     }
+    // Preserve the desk while the window animates. Refresh everything for
+    // camera changes, assets, weather transitions and lightning.
+    const partial = !moved && !R.walk && !R.dirty && !R.flash && !R.wasFlash &&
+      (R.layout==='eye' || R.layout==='front') && now>R.transitionUntil && now-R.lastFull<800;
+    R.wasFlash=R.flash;
+    if (!partial) { R.lastFull=now; R.dirty=false; }
+    rd.setScissorTest(partial);
     rd.clear();
     rd.setScissorTest(!R.walk);
     if (!R.walk || R.windowVisible) rd.render(R.out, R.camera);
-    rd.setScissorTest(false);
+    rd.setScissorTest(partial);
     rd.clearDepth(); rd.render(R.in, R.camera);
+    rd.setScissorTest(false);
   }
 
   // ---------- reading positions and camera layouts ----------
@@ -889,7 +925,7 @@
     standing: { eye: [[1.78, 1.68, -1.42], [1.42, 1.08, -2.12], 52], shoulder: [[2.5, 1.95, -.65], [1.1, 1.12, -2.4], 50], wide: [[-1.6, 1.8, 1.4], [1.1, 1.3, -2.5], 52], front: [[.3, 1.5, -.8], [.1, 1.3, -3], 62] }
   };
   function invalidateShadows() {
-    R.sun.shadow.needsUpdate = R.lampLight.shadow.needsUpdate = true;
+    R.dirty=true; R.sun.shadow.needsUpdate = R.lampLight.shadow.needsUpdate = true;
   }
   function placeBook() {
     invalidateShadows();
@@ -919,9 +955,8 @@
     if (usePhoto && !photoReady(id)) {
       const want = id;
       loadPhoto(id).then(tex => { if (!tex || R.sceneryId !== want || !R.photo) { if (!tex && R.sceneryId === want) showPainted(want); return; } R.photoTex = { id: want, ...tex }; showScenery(want); });
-      if (!R.sceneries[id] && !Object.values(R.sceneries).some(g => g.visible)) { /* first open: show painted while the photo loads */ }
-      if (R.dome.visible) return; // keep the previous photo until the new one arrives
-      return showPainted(id);
+      // Keep the previous background or sky until the photograph arrives.
+      return;
     }
     if (usePhoto) {
       const u = R.dome.material.uniforms; u.uMap.value = R.photoTex.map; u.uSky.value = R.photoTex.sky; R.dome.visible = true;
@@ -947,8 +982,7 @@
       build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;
       R.birdAnim = R.animated.splice(0); // birds (created first) stay animated for every scenery
       R.cb = opts.cb || {};
-      showScenery(R.sceneryId); placeBook(); setCamera(false);
-      addEventListener('resize', () => this.resize());
+      showScenery(opts.scenery || R.sceneryId); placeBook(); setCamera(false);
     },
     enterStudy() {
       if (!R.on) return;
@@ -983,13 +1017,14 @@
           });
         });
         R.paperColor=M.page.color.clone(); M.page.color.set(0xffffff);
-        M.page.map=print; M.page.needsUpdate=true;
+        M.page.map=print;
         R.camera.position.set(1.5,1.58,1.18);
         R.camera.fov=68; R.camera.updateProjectionMatrix();
         R.book.visible=R.restSit.visible=R.restStand.visible=true;
         invalidateShadows();
       } else {
-        M.page.color.copy(R.paperColor); M.page.map.dispose(); M.page.map=null; M.page.needsUpdate=true;
+        if (R.renderer.getPixelRatio() !== R.maxDpr) setRoomRatio(R.maxDpr);
+        M.page.color.copy(R.paperColor); M.page.map.dispose(); M.page.map=R.blankPaper;
         placeBook(); setCamera(false);
       }
     },
@@ -998,6 +1033,7 @@
     stop() { R.on = false; cancelAnimationFrame(R.frameId); },
     resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c || !c.clientWidth || !c.clientHeight) return; R.reproject = true; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); },
     set(s) {
+      R.dirty=true;
       let env = false, cam = false;
       if (s.mode && s.mode !== R.mode) { R.mode = s.mode; cam = true; }
       if (s.layout && s.layout !== R.layout) { R.layout = s.layout; cam = true; }
@@ -1010,11 +1046,11 @@
       if (s.lamp != null) R.lamp = s.lamp;
       if (s.fire != null) { R.fire = s.fire; R.fireplace.visible = true; }
       if (cam) { placeBook(); setCamera(true); }
-      if (env) R.tgt = params(R.weatherId);
+      if (env) { R.tgt = params(R.weatherId); R.transitionUntil=performance.now()+2700; }
       return this.env();
     },
     env() { const w = WEATHER[R.weatherId], sc = SCENERY[R.sceneryId]; return { weather: R.weatherId, scenery: R.sceneryId, time: R.tgt.time, timeLocked: w.time != null, night: R.tgt.night, photo: !!PHOTO[R.sceneryId], photoName: PHOTO[R.sceneryId] || '', note: sc.space && (w.precip || w.lightning || w.fog > .01) ? 'In space, the weather shows only on the window glass and in the light.' : '' }; },
-    snap() { R.cur = R.tgt; },
+    snap() { R.transitionUntil=0; R.cur = R.tgt; },
     // the 4 screen-space corners of the open book's page area: TL, TR, BR, BL
     bookCorners() {
       if (!R.book.visible) return null;
@@ -1038,7 +1074,7 @@
       for (const [x, y] of [[0, 0], [pw, 0], [pw, ph], [0, ph]]) if (e[3] * x + e[7] * y + e[15] <= 0) return null;
       return e;
     },
-    setBookLook(paper, cover) { if (paper) M.page.color.set(paper); if (cover) M.cover.color.set(cover); },
+    setBookLook(paper, cover) { R.dirty=true; if (paper) M.page.color.set(paper); if (cover) M.cover.color.set(cover); },
     ambience() { // levels for the sound engine, from weather + scenery + room
       const w = WEATHER[R.weatherId], sc = SCENERY[R.sceneryId], E = R.tgt, s = { ...w.sound };
       const I = R.intensity;
