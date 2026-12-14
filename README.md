@@ -47,7 +47,3 @@ background music (play/pause, next/previous, shuffle, volume, piece list; lock-s
 room ambience, and page-turn / book sounds. Settings are remembered.
 Music: seven Chopin pieces recorded by Musopen, public domain (CC0), from https://archive.org/details/musopen-chopin
 (re-encoded to 80 kbps and loudness-matched).
-
-## Audiobook
-- **Device voice:** the browser's own speech synthesis (Web Speech API) reads the open page sentence by sentence, highlights the sentence and turns pages.
-- **Human reader:** free public-domain recordings by [LibriVox](https://librivox.org) volunteers, found through the LibriVox API (`/api/audio/:id`, `lib/audio.js`) and streamed from the Internet Archive. Listening position is saved per book.

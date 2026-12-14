@@ -592,8 +592,6 @@ function openRoom(b, data, ch, pi, w, animate) {
     newRoomId: () => 'r_' + rid(),
     saveRoom: r => Store.set(r.id, { type: 'room-design', name: r.name, cfg: r.cfg, at: Date.now() }),
     deleteRoom: id => Store.del(id),
-    audioPos: () => Store.get('a_' + b.id) || null,
-    saveAudioPos: v => Store.set('a_' + b.id, { type: 'audio-pos', bookId: b.id, lvId: v.lvId, sec: v.sec, t: v.t, at: Date.now() }),
     addNote: n => { Store.set('n_' + rid(), { type: 'note', bookId: b.id, ch: n.ch, pi: n.pi, w: n.w, chTitle: n.chTitle, text: n.text, at: Date.now() }); },
     delNote: id => { Store.del(id); toast('Note deleted'); },
     ask: () => openChat({ bookId: b.id }),

@@ -682,51 +682,6 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 
 /* room builder */
 #rrBuild{right:0}
-/* audiobook */
-.rr-pg mark.ab-hl,.rr-pg h2.ab-hl{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
-#rrListen.on{color:#1a140c;background:var(--gold,#d4a857)}
-#ab{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;width:min(440px,calc(100% - 16px));z-index:9;background:rgba(18,14,10,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(212,168,87,.28);border-radius:18px;padding:10px 12px 10px;color:#efe6d4;font:14px var(--sans);box-shadow:0 12px 40px rgba(0,0,0,.45)}
-#ab.hidden{display:none}
-#ab button{font:inherit;color:inherit;cursor:pointer}
-.ab-top{display:flex;align-items:center;gap:8px}
-.ab-seg{display:flex;background:rgba(255,255,255,.06);border-radius:999px;padding:3px;flex:1;min-width:0}
-.ab-seg button{flex:1;border:0;background:none;border-radius:999px;padding:6px 8px;font-size:13px;color:#b8a88a;white-space:nowrap}
-.ab-seg button[aria-pressed=true]{background:rgba(212,168,87,.9);color:#1a140c;font-weight:600}
-.ab-x{border:0;background:none;width:34px;height:34px;border-radius:50%;color:#b8a88a}
-.ab-what{margin:8px 2px 4px;min-height:36px;line-height:1.3}
-.ab-what b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ab-what span{display:block;font-size:12px;color:#b8a88a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ab-link{border:0;background:none;padding:0;color:#e8c47e!important;text-decoration:underline;font-size:13px!important}
-.ab-ctl{display:flex;align-items:center;justify-content:center;gap:6px}
-.ab-ctl>button{border:1px solid rgba(212,168,87,.25);background:rgba(255,255,255,.04);height:40px;min-width:44px;border-radius:999px;display:grid;place-items:center;font-size:13px!important;font-variant-numeric:tabular-nums}
-.ab-ctl .ab-play{width:54px;height:54px;border-radius:50%;background:#d4a857;color:#1a140c!important;border:0}
-.ab-ctl .ab-play:disabled{opacity:.4;cursor:default}
-.ab-pill{padding:0 10px}
-.ab-pill.on{border-color:#d4a857!important;color:#e8c47e!important}
-.ab-seek{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#b8a88a;font-variant-numeric:tabular-nums}
-.ab-seek.hidden{display:none}
-.ab-seek input{flex:1;accent-color:#d4a857}
-.ab-more{margin-top:10px;border-top:1px solid rgba(212,168,87,.15);padding-top:10px;display:grid;gap:8px}
-.ab-more.hidden{display:none}
-.ab-more label{display:flex;align-items:center;gap:8px;font-size:13px;color:#b8a88a}
-.ab-more select{flex:1;min-width:0;background:#221b14;color:#efe6d4;border:1px solid rgba(212,168,87,.3);border-radius:10px;padding:7px 8px;font:13px var(--sans)}
-.ab-src{margin:0;font-size:12px;color:#9d8f75;line-height:1.4}
-.ab-src a{color:#e8c47e}
-.ab-note{font-size:12px;color:#e8c47e;margin-top:6px}
-.ab-note:empty{display:none}
-#ab.playing .ab-play{box-shadow:0 0 0 6px rgba(212,168,87,.18)}
-#ab .ab-mini{display:none}
-#ab.mini{padding:6px 6px 6px 6px;border-radius:999px;width:min(420px,calc(100% - 16px))}
-#ab.mini>*:not(.ab-mini){display:none!important}
-#ab.mini .ab-mini{display:flex;align-items:center;gap:6px}
-.ab-mini .ab-play{width:42px;height:42px;border-radius:50%;background:#d4a857;color:#1a140c!important;border:0;display:grid;place-items:center;flex:none}
-.ab-mini .ab-play svg{width:18px;height:18px}
-.ab-mw{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0 4px;line-height:1.25}
-.ab-mw b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ab-mw span{display:block;font-size:11px;color:#b8a88a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:1000px){#ab:not(.mini){left:14px;transform:none;width:316px;bottom:64px}#ab:not(.mini) .ab-ctl{gap:4px}#ab:not(.mini) .ab-pill{padding:0 8px}}
-@media(max-width:600px){#ab{bottom:60px;padding:8px 10px}.ab-ctl{gap:5px}.ab-ctl>button{min-width:40px;height:38px}.ab-ctl .ab-play{width:50px;height:50px}}
-
 @media(max-width:600px) and (orientation:portrait){#rrBuild{top:auto;left:0;width:100%;height:52dvh;bottom:58px;border-radius:18px 18px 0 0;border-left:0;border-top:1px solid rgba(212,168,87,.25)}}
 .rr-bld-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rr-bld-row .btn{min-height:40px;font-size:13px}
 .rr-bld-act{display:flex;gap:8px;margin:14px 0 6px}.rr-bld-act .btn{flex:1;justify-content:center;min-height:44px}
@@ -808,7 +763,6 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
   <div class="rr-bar" id="rrFoot">
     <button class="rr-b" id="rrPrev" aria-label="Previous page">‹</button>
     <button class="rr-b" id="rrTypeBtn" aria-label="Text size" title="Text size (+ / −)">Aa</button>
-    <button class="rr-b" id="rrListen" aria-label="Listen: audiobook" title="Listen (L)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg></button>
     <span id="rrPage"></span><div class="rr-prog"><i id="rrPct" style="width:0"></i></div>
     <button class="rr-b" id="rrNext" aria-label="Next page">›</button>
   </div>
@@ -842,10 +796,10 @@ try {
   await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3'), load('rooms/custom.js?v=build1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
-await load('sound.js?v=ab1');
+await load('sound.js?v=snd1');
 await load('dict.js?v=dict3');
-await load('audiobook.js?v=ab2'); await load('roombook.js?v=ab1');
-await load('app.js?v=ab1');
+await load('roombook.js?v=build2');
+await load('app.js?v=build1');
 </script>
 </body>
 </html>

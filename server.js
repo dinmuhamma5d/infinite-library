@@ -8,7 +8,6 @@ const os = require('os');
 const catalog = require('./lib/catalog');
 const { split } = require('./lib/text');
 const dict = require('./lib/dict');
-const audio = require('./lib/audio');
 
 const PORT = process.env.PORT || 3000;
 const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -162,14 +161,6 @@ async function runTool(name, input, actions) {
   return { error: 'unknown tool' };
 }
 // Word lookup for the reader: definitions + translation (Claude if a key is set, else a free public service).
-app.get('/api/audio/:id', wrap(async (req, res) => {
-  const id = req.params.id; if (!/^\d{1,6}$/.test(id)) return res.status(400).json({ error: 'Bad id' });
-  if (limited('a:' + req.ip, 120, 3600e3)) return res.status(429).json({ error: 'Too many requests. Try again later.' });
-  if (!catalog.size()) await catalog.load();
-  const b = catalog.get(id); if (!b) return res.json({ found: false });
-  try { const v = await audio.lookup(b, TEXT_DIR); res.setHeader('Cache-Control', 'public, max-age=3600'); res.json(v); }
-  catch (e) { console.warn('librivox', e.message); res.json({ found: false, error: 'LibriVox is not answering right now.' }); }
-}));
 app.get('/api/dict', wrap(async (req, res) => {
   if (limited('dict:' + req.ip, 240, 3600e3)) return res.status(429).json({ error: 'Too many lookups this hour. Try again a little later.' });
   const out = await dict.lookup({ word: req.query.w, ctx: String(req.query.ctx || '').slice(0, 600), from: String(req.query.from || 'en').slice(0, 5), to: String(req.query.to || 'ru').slice(0, 5),
