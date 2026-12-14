@@ -254,7 +254,7 @@
     M.stone = new T.MeshStandardMaterial({ map: TEX.stone, roughness: .9, color: 0xd8ccb8, bumpMap: BQ ? TEX.stone : null, bumpScale: .03 });
     M.stoneTrim = new T.MeshStandardMaterial({ color: 0xa49988, roughness: .74 });
     M.plaster = new T.MeshStandardMaterial({ map: TEX.plaster, roughness: .95, side: T.BackSide, color: 0x9a8670, bumpMap: BQ ? TEX.plaster : null, bumpScale: .02 });
-    M.marble = new T.MeshStandardMaterial({ map: TEX.marble, roughness: .28, color: 0x857e77 });
+    M.marble = new T.MeshStandardMaterial({ map: TEX.marble, roughness: .3, color: 0x77706a });
     if (BQ) {
       const loader = new T.TextureLoader();
       const surface = (file, x, y, srgb = false) => {
@@ -432,9 +432,12 @@
     for (let k = 0; k < steps; k++) {
       const a = k * .38, y = k * (16 / steps) + .1;
       batch.add(M.wood, new T.Vector3(Math.sin(a) * 1.6, y, Math.cos(a) * 1.6), [2.4, .1, .7], a + Math.PI / 2);
-      if (k % 2 === 0) batch.add(M.brass, new T.Vector3(Math.sin(a) * 2.75, y + .5, Math.cos(a) * 2.75), [.04, 1, .04], a);
+      if (k % 2 === 0 && y > 1.02) batch.add(M.brass, new T.Vector3(Math.sin(a) * 2.75, y + .5, Math.cos(a) * 2.75), [.04, 1, .04], a); // posts hidden inside the desk are skipped
     }
-    const helix = new T.CatmullRomCurve3(Array.from({ length: 60 }, (_, k) => { const kk = k / 59 * steps; const a = kk * .38; return new T.Vector3(Math.sin(a) * 2.75, kk * 16 / steps + 1.05, Math.cos(a) * 2.75); }));
+    const k0 = Math.ceil((1.02 - .1) * steps / 16); // the handrail starts at the first step above the desk top
+    const helix = new T.CatmullRomCurve3(Array.from({ length: 60 }, (_, k) => { const kk = k0 + k / 59 * (steps - k0); const a = kk * .38; return new T.Vector3(Math.sin(a) * 2.75, kk * 16 / steps + .1 + .95, Math.cos(a) * 2.75); }));
+    { const a = k0 * .38, y = k0 * 16 / steps + .1; const post = new T.Mesh(new T.CylinderGeometry(.045, .055, .95, 10), M.brass); post.position.set(Math.sin(a) * 2.75, y + .475, Math.cos(a) * 2.75); S.add(post);
+      const knob = new T.Mesh(new T.SphereGeometry(.07, 12, 8), M.brass); knob.position.set(post.position.x, y + 1.0, post.position.z); S.add(knob); }
     S.add(new T.Mesh(new T.TubeGeometry(helix, 400, .045, 6, false), M.brass));
     // round librarian desk around the stair
     const desk = new T.Mesh(new T.CylinderGeometry(4.4, 4.4, 1, 96), M.darkWood); desk.position.y = .5; S.add(desk);
@@ -457,6 +460,7 @@
     S.add(ch);
     addPointLight(new T.Vector3(0, 19, 0), 0xffcf8f, 1.6, 60);
     addPointLight(new T.Vector3(0, 5, 5), 0xffca83, 1.35, 15);
+    addPointLight(new T.Vector3(0, 11, 0), 0xffc88a, .75, 26); // soft fill for the upper galleries
     // light shafts from the dome
     for (let i = 0; i < 6; i++) {
       const sh = new T.Mesh(new T.CylinderGeometry(rr(1, 2), rr(2.5, 4), 30, 20, 1, true), shaftMaterial(0xffdfae, .1));
@@ -1030,9 +1034,10 @@
     const S = new T.Scene(); W.scene = S; S.background = TEX.sky; S.fog = new T.FogExp2(0x1a120a, .011);
     W.camera = new T.PerspectiveCamera(W.fov, container.clientWidth / container.clientHeight, .05, 200);
     W.M = mats();
-    S.add(new T.HemisphereLight(0xc6dcff, 0x996f56, Q.lights ? .72 : 1.18));
-    S.add(new T.AmbientLight(0xffe3c8, .19));
-    const sun = new T.DirectionalLight(0xffe3bb, 1.05); sun.position.set(22, 50, 12); sun.target.position.set(0, 0, 0); S.add(sun); S.add(sun.target);
+    // Warm candle-lit balance. Low has no point lights, so its fill is warmer rather than brighter.
+    S.add(Q.lights ? new T.HemisphereLight(0xc9d6f2, 0x8a6248, .66) : new T.HemisphereLight(0xffdcb0, 0x5e3f2a, .95));
+    S.add(new T.AmbientLight(0xffe0c0, Q.lights ? .17 : .22));
+    const sun = new T.DirectionalLight(0xffe3bb, Q.lights ? .92 : .8); sun.position.set(22, 50, 12); sun.target.position.set(0, 0, 0); S.add(sun); S.add(sun.target);
     if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadowMap || 2048, Q.shadowMap || 2048); const c = sun.shadow.camera; c.left = -20; c.right = 20; c.top = 20; c.bottom = -20; c.near = 20; c.far = 80; sun.shadow.bias = -.0005; }
     const batch = new BoxBatch();
     W.shelves = []; W.nearCount = 0;
