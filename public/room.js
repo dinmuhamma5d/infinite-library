@@ -44,7 +44,7 @@
 
   // ---------- shared state ----------
   const R = {
-    photo: true, on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
+    photo: true, kind: 'study', kinds: {}, kindDef: null, fireBoost: 1, on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
     cur: null, tgt: null, sceneries: {}, foliageMats: [], snowMats: [], ridges: [], animated: [], t0: performance.now(), flash: 0, nextBolt: 4, cb: {}, camT: null
   };
 
@@ -496,7 +496,7 @@
       add(S,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
     }
     // rug, bookshelf, plant, picture
-    add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
+    R.rug = add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
     furniture(shelf, 'case');
     const volumes = R.sideBooks = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
@@ -637,6 +637,47 @@
   function photoReady(id) { return R.photoTex && R.photoTex.id === id; }
 
 
+
+  // ---------- room kinds: the study (built above) and extra rooms from /rooms/*.js ----------
+  // A kind adds its own group to the shared shell and may replace the fireplace, rug, tint and cameras.
+  const flameMaterial = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: GLSL_NOISE + 'uniform float uTime,uOn; varying vec2 vUv; void main(){ vec2 uv=vUv; float n=fbm(vec2(uv.x*4.,uv.y*3.-uTime*2.2)); float shape=(1.-uv.y)*(1.-abs(uv.x-.5)*2.2); float f=smoothstep(.15,.65,n*shape*1.8); vec3 c=mix(vec3(1.,.25,.02),vec3(1.,.85,.4),f); gl_FragColor=vec4(c*f*1.6*uOn,f*uOn); }' });
+  function kindList() { return { study: { name: 'Reading study' }, ...Object.fromEntries(Object.entries(window.RoomKinds || {}).map(([k, v]) => [k, { name: v.name, note: v.note }])) }; }
+  function setKind(id) {
+    const defs = window.RoomKinds || {};
+    if (id !== 'study' && !defs[id]) id = 'study';
+    if (!R.studyRefs) R.studyRefs = { flames: R.flames, fireplace: R.fireplace, firePos: R.fireLight.position.clone(), fireDist: R.fireLight.distance, wall: M.wall.color.clone(), panel: M.panel.color.clone() };
+    if (R.kind && R.kinds[R.kind]) R.kinds[R.kind].group.visible = false;
+    const st = R.studyRefs, lounge = id !== 'study';
+    let k = null;
+    if (lounge) {
+      if (!R.kinds[id]) {
+        seed = 4242;
+        k = defs[id].build({ T, M, R, add, box: BOXG, tex, rr, rnd, flameMaterial, WIN, Bindings: window.Bindings });
+        k.def = defs[id]; R.in.add(k.group); R.kinds[id] = k;
+      }
+      k = R.kinds[id]; k.group.visible = true;
+    }
+    R.kind = id; R.kindDef = k;
+    st.fireplace.visible = !lounge; R.rug.visible = !lounge;
+    R.flames = lounge && k.flames ? k.flames : st.flames;
+    const f = lounge ? k.def.fire || {} : {};
+    R.fireBoost = f.boost || 1;
+    if (f.pos) R.fireLight.position.set(...f.pos); else R.fireLight.position.copy(st.firePos);
+    R.fireLight.distance = f.distance || st.fireDist;
+    const tint = lounge ? k.def.tint || {} : {};
+    M.wall.color.set(tint.wall != null ? tint.wall : st.wall); M.panel.color.set(tint.panel != null ? tint.panel : st.panel);
+    invalidateShadows(); R.dirty = true; R.reproject = true;
+  }
+  function pickAt(clientX, clientY) {
+    const k = R.kindDef; if (!k || !k.pick || !k.pick.length) return false;
+    const r = R.renderer.domElement.getBoundingClientRect(), v = new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1);
+    const ray = new T.Raycaster(); ray.setFromCamera(v, R.camera);
+    const hit = ray.intersectObjects(k.pick, false)[0]; if (!hit) return false;
+    k.onPick && k.onPick(hit.object, R.camera.position.clone()); R.dirty = true; return true;
+  }
+
   // ---------- photographic materials (CC0 Poly Haven textures) and models, loaded after the room is visible ----------
   function upgradeRoom() {
     const lo = R.q === 'low', A = window.THREE_ADDONS || {}, rd = R.renderer;
@@ -687,6 +728,11 @@
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;
     rd.shadowMap.enabled = !lo; rd.shadowMap.type = T.PCFSoftShadowMap; rd.autoClear = false;
     container.appendChild(rd.domElement); rd.domElement.style.display = 'block';
+    { // taps on things in the room (the cat): a short press without dragging
+      let down = null;
+      rd.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, performance.now()]; });
+      rd.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && performance.now() - down[2] < 500) pickAt(e.clientX, e.clientY); down = null; });
+    }
     R.renderer = rd;
     R.camera = new T.PerspectiveCamera(50, container.clientWidth / container.clientHeight, .02, 3000);
     // outside
@@ -783,6 +829,7 @@
       if (Math.abs(x)>3.74 || z< -2.5 || z>4.74) return false;
       if (x< -3.3 && z> -2 && z<.8 || Math.abs(x)<2.85 && z>4.28) return false;
       if (x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
+      if (R.kindDef && R.kindDef.block && R.kindDef.block(x,z)) return false;
       if (R.mode==='standing') return Math.hypot(x-1.85,z+1.95)>.63;
       return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
     }
@@ -799,7 +846,7 @@
     const busy = R.cb.busy?.();
     const moving = R.walk && (R.walk.changed || R.walk.keys.size || R.walk.x || R.walk.z);
     const active = moving || R.camT;
-    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : 40)) return;
+    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : R.kindDef ? 33 : 40)) return;
     if (moving && R.q !== 'ultra') {
       const elapsed=now-lastT;
       if (elapsed>0 && elapsed<250) {
@@ -867,7 +914,8 @@
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
     R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
-    const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
+    if (R.kindDef && R.kindDef.tick && R.kindDef.tick(t, dt)) R.dirty = true;
+    const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light * R.fireBoost; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
     R.glass.visible = E.glass > .001 || E.frost > .001;
     const gu = R.glass.material.uniforms; gu.uTime.value = t; gu.uRain.value = E.glass; gu.uFrost.value = E.frost;
     R.renderer.toneMappingExposure = .95 + (1 - outB) * .25;
@@ -933,9 +981,11 @@
     rest.add(R.book); R.book.position.set(0, .02, -.02); R.book.rotation.set(0, 0, 0);
     R.sitGroup.visible = R.mode === 'sitting'; R.standGroup.visible = R.mode === 'standing';
     R.book.visible = R.layout !== 'front'; R.restSit.visible = R.restStand.visible = R.layout !== 'front';
+    if (R.chair) R.chair.visible = R.layout !== 'front'; // the camera sits in the reader's chair in the front and window views
   }
   function setCamera(animate) {
-    const [p, l, fov] = CAMS[R.mode][R.layout] || CAMS[R.mode].eye;
+    const ko = R.kindDef && R.kindDef.def.cams && R.kindDef.def.cams[R.mode] && R.kindDef.def.cams[R.mode][R.layout];
+    const [p, l, fov] = ko || CAMS[R.mode][R.layout] || CAMS[R.mode].eye;
     let p1 = new T.Vector3(...p), l1 = new T.Vector3(...l);
     if (R.layout === 'eye') { // sit or stand squarely in front of the open book, with the window above it
       R.book.updateMatrixWorld(true); const c = new T.Vector3(0, .03, 0).applyMatrix4(R.book.matrixWorld);
@@ -976,7 +1026,7 @@
 
   // ---------- public API ----------
   window.Room = {
-    WEATHER, SCENERY, CAMS, PHOTO,
+    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef && R.kindDef.cat; },
     init(container, opts = {}) {
       if (R.renderer) return;
       build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;
@@ -1042,9 +1092,10 @@
       if (s.time != null) { R.userTime = s.time; env = true; }
       if (s.intensity != null) { R.intensity = s.intensity; env = true; }
       if (s.photo != null && !!s.photo !== R.photo) { R.photo = !!s.photo; showScenery(R.sceneryId); }
+      if (s.kind && s.kind !== R.kind) { setKind(s.kind); cam = true; }
       if (s.light != null) R.light = s.light;
       if (s.lamp != null) R.lamp = s.lamp;
-      if (s.fire != null) { R.fire = s.fire; R.fireplace.visible = true; }
+      if (s.fire != null) { R.fire = s.fire; R.fireplace.visible = R.kind === 'study'; }
       if (cam) { placeBook(); setCamera(true); }
       if (env) { R.tgt = params(R.weatherId); R.transitionUntil=performance.now()+2700; }
       return this.env();
@@ -1084,7 +1135,7 @@
       if (['cabin', 'lake', 'japanese', 'mountains'].includes(R.sceneryId) && E.day > .3 && !w.precip) s.forest = Math.max(s.forest || 0, .35);
       if (E.night > .6 && !w.precip && !sc.space && R.sceneryId !== 'city' && R.sceneryId !== 'snowpeaks') s.insects = Math.max(s.insects || 0, .4);
       if (R.sceneryId === 'snowpeaks') s.storm = Math.max(s.storm || 0, w.precip ? .4 : .12);
-      if (R.fire) s.fire = .55;
+      if (R.fire) s.fire = R.kind === 'study' ? .55 : .85;
       return s;
     },
     _R: R

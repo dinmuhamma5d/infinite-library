@@ -9,7 +9,7 @@
   const COVER = { oxblood: '#5a1e1a', navy: '#1e2a4a', forest: '#1f3a2a', ebony: '#1a1714', tan: '#8a5a32' };
   const FONTS = { garamond: '"EB Garamond", Georgia, serif', literata: 'Literata, Georgia, serif', crimson: '"Crimson Pro", Georgia, serif', baskerville: '"Libre Baskerville", Georgia, serif' };
   const VIEWS = { eye: 'At the desk', shoulder: 'Over the shoulder', wide: 'Whole room', front: 'Book in front', window: 'Window focus' };
-  const DEFAULTS = { mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
+  const DEFAULTS = { mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', kind: 'study', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
     paper: 'cream', cover: 'oxblood', font: 'literata', size: 21, leading: 1.5, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
 
   const B = { open: false, s: { ...DEFAULTS }, book: null, data: null, ch: 0, page: 0, pages: {}, turning: false, cb: {}, marks: [], measure: null };
@@ -274,6 +274,7 @@
       <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
       <section><h4>Weather</h4>${chips('weather', W(), s.weather)}
         <label class="rr-sl">Intensity <input type="range" min="0" max="1" step=".05" value="${s.intensity}" data-k="intensity"><span>${Math.round(s.intensity * 100)}%</span></label></section>
+      <section><h4>Room</h4>${chips('kind', window.Room ? Room.KINDS : { study: { name: 'Reading study' } }, s.kind || 'study')}${(window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].note) ? `<p class="rr-note">${esc(Room.KINDS[s.kind].note)} · tap the cat to pet it.</p>` : ''}</section>
       <section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
       <section><h4>Time of day</h4><label class="rr-sl">Time <input type="range" min="0" max="23.75" step=".25" value="${s.time}" data-k="time" ${env.timeLocked ? 'disabled' : ''}><span>${timeLabel(env.timeLocked ? env.time : s.time)}</span></label>${env.timeLocked ? `<div class="rr-note">Set by the “${esc(W()[s.weather].name)}” weather. Pick another weather to change the time.</div>` : ''}</section>
       <section><h4>Lighting</h4><label class="rr-sl">Room light <input type="range" min=".3" max="1.8" step=".05" value="${s.light}" data-k="light"><span>${Math.round(s.light * 100)}%</span></label>
@@ -318,6 +319,8 @@
     const s = B.s;
     if (window.Room && Room.ready) {
       const view = s.view === 'window' ? 'front' : s.view;
+      if (ch.kind && ch.kind !== Room.kind && !live) { switchRoom(ch.kind); }
+      else if (!ch.kind) Room.set({ kind: s.kind || 'study' });
       Room.set({ photo: s.windowStyle !== 'painted', mode: s.mode, layout: view, weather: s.weather, scenery: s.scenery, time: s.time, intensity: s.intensity, light: s.light, lamp: s.lamp, fire: s.fire });
       Room.setBookLook(PAPER[s.paper][0], COVER[s.cover]);
       ambience();
@@ -329,7 +332,7 @@
     if (ch.font) document.fonts.load(s.size+'px '+FONTS[s.font]).then(()=>{
       if (B.open && B.s.font===ch.font) { B.pages={}; relayout(); }
     }).catch(()=>{});
-    if (ch.weather || ch.scenery || ch.windowStyle) setTimeout(renderSettings, 30);
+    if (ch.weather || ch.scenery || ch.windowStyle || ch.kind) setTimeout(renderSettings, 30);
     save();
   }
   function relayout() { if (!B.data) return; const loc = B.loc || locOf(B.ch, B.page); B.page = norm(findPage(loc.ch, loc.pi, loc.w)); show(); place(); }
@@ -351,6 +354,15 @@
   function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
 
 
+
+  // ---------- moving between rooms: fade out, swap the room, fade in ----------
+  let switching = null;
+  function switchRoom(kind) {
+    if (!window.Room || !Room.ready) return;
+    const f = $('#rrFade'); clearTimeout(switching);
+    f.classList.add('on');
+    switching = setTimeout(() => { Room.set({ kind }); place(); ambience(); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }, 360);
+  }
   // ---------- the cover: opening and closing the book ----------
   function renderCover(el) {
     el.textContent = ''; el.className = 'rr-pg cover';
