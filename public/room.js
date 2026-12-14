@@ -643,11 +643,19 @@
   const flameMaterial = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: GLSL_NOISE + 'uniform float uTime,uOn; varying vec2 vUv; void main(){ vec2 uv=vUv; float n=fbm(vec2(uv.x*4.,uv.y*3.-uTime*2.2)); float shape=(1.-uv.y)*(1.-abs(uv.x-.5)*2.2); float f=smoothstep(.15,.65,n*shape*1.8); vec3 c=mix(vec3(1.,.25,.02),vec3(1.,.85,.4),f); gl_FragColor=vec4(c*f*1.6*uOn,f*uOn); }' });
-  function kindList() { return { study: { name: 'Reading study' }, ...Object.fromEntries(Object.entries(window.RoomKinds || {}).map(([k, v]) => [k, { name: v.name, note: v.note }])) }; }
+  function kindList() { return { study: { name: 'Reading study' }, ...Object.fromEntries(Object.entries(window.RoomKinds || {}).filter(([k]) => !k.startsWith('__')).map(([k, v]) => [k, { name: v.name, note: v.note, custom: !!v.custom }])) }; }
+  // Register (or replace) a room kind and rebuild it if it was built already — used by the room builder.
+  function defineKind(id, def) {
+    window.RoomKinds = window.RoomKinds || {}; window.RoomKinds[id] = def;
+    const old = R.kinds[id];
+    if (old) { R.in.remove(old.group); old.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); delete R.kinds[id]; }
+    if (R.kind === id) { R.kind = null; R.kindDef = null; setKind(id); placeBook(); }
+  }
+  function removeKind(id) { const k = R.kinds[id]; if (k) { R.in.remove(k.group); delete R.kinds[id]; } if (window.RoomKinds) delete window.RoomKinds[id]; if (R.kind === id) { R.kind = null; setKind('study'); placeBook(); } }
   function setKind(id) {
     const defs = window.RoomKinds || {};
     if (id !== 'study' && !defs[id]) id = 'study';
-    if (!R.studyRefs) R.studyRefs = { flames: R.flames, fireplace: R.fireplace, firePos: R.fireLight.position.clone(), fireDist: R.fireLight.distance, wall: M.wall.color.clone(), panel: M.panel.color.clone() };
+    if (!R.studyRefs) R.studyRefs = { flames: R.flames, fireplace: R.fireplace, firePos: R.fireLight.position.clone(), fireDist: R.fireLight.distance, wall: M.wall.color.clone(), panel: M.panel.color.clone(), floor: M.floor.color.clone() };
     if (R.kind && R.kinds[R.kind]) R.kinds[R.kind].group.visible = false;
     const st = R.studyRefs, lounge = id !== 'study';
     let k = null;
@@ -663,11 +671,11 @@
     st.fireplace.visible = !lounge; R.rug.visible = !lounge;
     R.flames = lounge && k.flames ? k.flames : st.flames;
     const f = lounge ? k.def.fire || {} : {};
-    R.fireBoost = f.boost || 1;
+    R.fireBoost = f.boost ?? 1;
     if (f.pos) R.fireLight.position.set(...f.pos); else R.fireLight.position.copy(st.firePos);
     R.fireLight.distance = f.distance || st.fireDist;
     const tint = lounge ? k.def.tint || {} : {};
-    M.wall.color.set(tint.wall != null ? tint.wall : st.wall); M.panel.color.set(tint.panel != null ? tint.panel : st.panel);
+    M.wall.color.set(tint.wall != null ? tint.wall : st.wall); M.panel.color.set(tint.panel != null ? tint.panel : st.panel); M.floor.color.set(tint.floor != null ? tint.floor : st.floor);
     invalidateShadows(); R.dirty = true; R.reproject = true;
   }
   function pickAt(clientX, clientY) {
@@ -1028,7 +1036,7 @@
 
   // ---------- public API ----------
   window.Room = {
-    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef && R.kindDef.cat; },
+    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, defineKind, removeKind, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef && R.kindDef.cat; },
     init(container, opts = {}) {
       if (R.renderer) return;
       build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;

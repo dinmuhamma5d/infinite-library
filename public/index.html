@@ -679,6 +679,17 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:64px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
 
 
+
+/* room builder */
+#rrBuild{right:0}
+@media(max-width:600px) and (orientation:portrait){#rrBuild{top:auto;left:0;width:100%;height:52dvh;bottom:58px;border-radius:18px 18px 0 0;border-left:0;border-top:1px solid rgba(212,168,87,.25)}}
+.rr-bld-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rr-bld-row .btn{min-height:40px;font-size:13px}
+.rr-bld-act{display:flex;gap:8px;margin:14px 0 6px}.rr-bld-act .btn{flex:1;justify-content:center;min-height:44px}
+.rr-bld-act .pri{background:#d4a857!important;color:#1a1208!important;border-color:#d4a857!important}
+.rr-bname{display:grid;gap:6px;font-size:13px;margin:6px 0 4px}.rr-bname input{background:rgba(0,0,0,.3);border:1px solid rgba(212,168,87,.3);color:#efe6d4;border-radius:10px;min-height:42px;padding:0 10px}
+.rr-row.col{flex-direction:column;align-items:stretch;gap:6px}.rr-row.col .rr-seg{flex-wrap:wrap}
+.rr-sw{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.rr-sw button{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.15);padding:0}
+.rr-sw button[aria-pressed=true]{border-color:#f3dfae;box-shadow:0 0 0 2px #d4a857}
 /* music & sounds panel */
 #snd{position:fixed;z-index:88;top:calc(var(--topH) + var(--sat) + 6px);right:max(8px,var(--sar));width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - var(--topH) - var(--sat) - 18px);overflow:auto;border-radius:16px;padding:14px 16px 12px;font:14px/1.4 var(--sans);overscroll-behavior:contain}
 #rr ~ #snd,#snd{background:rgba(20,15,10,.95)}
@@ -758,6 +769,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
   <aside class="rr-drawer hidden" id="rrSet" aria-label="Room settings"></aside>
   <nav class="rr-drawer hidden" id="rrToc" aria-label="Contents"></nav>
   <aside class="rr-drawer hidden" id="rrNotes" aria-label="Notes"></aside>
+  <aside class="rr-drawer hidden" id="rrBuild" aria-label="Room builder"></aside>
   <div id="rrFade"></div>
   <div id="rrType" class="hidden" role="group" aria-label="Text size"><button class="rr-b" id="rrTypeMinus" aria-label="Smaller text">A−</button><output id="rrTypeV">17px</output><button class="rr-b" id="rrTypePlus" aria-label="Larger text">A+</button></div>
 </div>
@@ -780,14 +792,14 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js?v=perf2');
-  await load('room.js?v=rooms2');
-  await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3')]);
+  await load('room.js?v=build1');
+  await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3'), load('rooms/custom.js?v=build1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
 await load('sound.js?v=snd1');
 await load('dict.js?v=dict3');
-await load('roombook.js?v=snd1');
-await load('app.js?v=snd1');
+await load('roombook.js?v=build2');
+await load('app.js?v=build1');
 </script>
 </body>
 </html>

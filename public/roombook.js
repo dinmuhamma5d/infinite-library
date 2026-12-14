@@ -281,7 +281,8 @@
       <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
       <section><h4>Weather</h4>${chips('weather', W(), s.weather)}
         <label class="rr-sl">Intensity <input type="range" min="0" max="1" step=".05" value="${s.intensity}" data-k="intensity"><span>${Math.round(s.intensity * 100)}%</span></label></section>
-      <section><h4>Room</h4>${chips('kind', window.Room ? Room.KINDS : { study: { name: 'Reading study' } }, s.kind || 'study')}${(window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].note) ? `<p class="rr-note">${esc(Room.KINDS[s.kind].note)} · tap the cat to pet it.</p>` : ''}</section>
+      <section><h4>Room</h4>${chips('kind', window.Room ? Room.KINDS : { study: { name: 'Reading study' } }, s.kind || 'study')}${(window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].note) ? `<p class="rr-note">${esc(Room.KINDS[s.kind].note)} · tap the cat to pet it.</p>` : ''}
+        ${window.CustomRoom ? `<div class="rr-bld-row"><button class="btn" data-build="new">＋ Create room</button>${window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].custom ? `<button class="btn" data-build="edit">✎ Edit “${esc(Room.KINDS[s.kind].name)}”</button>` : ''}</div>` : ''}</section>
       <section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
       <section><h4>Time of day</h4><label class="rr-sl">Time <input type="range" min="0" max="23.75" step=".25" value="${s.time}" data-k="time" ${env.timeLocked ? 'disabled' : ''}><span>${timeLabel(env.timeLocked ? env.time : s.time)}</span></label>${env.timeLocked ? `<div class="rr-note">Set by the “${esc(W()[s.weather].name)}” weather. Pick another weather to change the time.</div>` : ''}</section>
       <section><h4>Lighting</h4><label class="rr-sl">Room light <input type="range" min=".3" max="1.8" step=".05" value="${s.light}" data-k="light"><span>${Math.round(s.light * 100)}%</span></label>
@@ -304,6 +305,7 @@
     const p = $('#rrSet');
     p.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) return toggleDrawer('#rrSet', false);
+      const bb = e.target.closest('[data-build]'); if (bb) return openBuilder(bb.dataset.build === 'edit' ? B.s.kind : null);
       const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k; if (!k) return;
       apply({ [k]: b.dataset.v }); renderSettings();
     });
@@ -351,7 +353,7 @@
   }
   function ambience() { if (window.RoomAudio && window.Room && Room.ready) RoomAudio.setAuto(Room.ambience()); }
 
-  function toggleDrawer(sel, force) { const d = $(sel); if (!d) return; const on = force ?? d.classList.contains('hidden'); if (on) ['#rrSet', '#rrToc', '#rrNotes'].forEach(x => x !== sel && $(x) && $(x).classList.add('hidden')); d.classList.toggle('hidden', !on); if (on && sel === '#rrNotes') renderNotes(); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
+  function toggleDrawer(sel, force) { const d = $(sel); if (!d) return; const on = force ?? d.classList.contains('hidden'); if (on) ['#rrSet', '#rrToc', '#rrNotes', '#rrBuild'].forEach(x => x !== sel && $(x) && $(x).classList.add('hidden')); d.classList.toggle('hidden', !on); if (on && sel === '#rrNotes') renderNotes(); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
   function renderToc() {
     const d = $('#rrToc');
     d.innerHTML = `<div class="rr-sh"><h3>Contents</h3><button class="btn icon ghost" data-x aria-label="Close contents">✕</button></div>` +
@@ -361,6 +363,75 @@
   function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
 
 
+
+
+  // ---------- room builder: design your own room, preview it live, save it to your account ----------
+  const BLD = { id: null, cfg: null, name: '', isNew: false, prevKind: null, prevView: null, orig: null };
+  function registerRooms() { if (!window.CustomRoom || !window.Room) return; for (const r of (B.cb.rooms ? B.cb.rooms() : [])) { window.RoomKinds = window.RoomKinds || {}; window.RoomKinds[r.id] = CustomRoom.make(r.cfg, r.name); } }
+  function previewRoom() {
+    Room.defineKind(BLD.id, CustomRoom.make(BLD.cfg, BLD.name || 'My room'));
+    if (Room.kind !== BLD.id) Room.set({ kind: BLD.id });
+    place();
+  }
+  function openBuilder(editId) {
+    if (!window.CustomRoom || !window.Room || !Room.ready) return;
+    const saved = editId && (B.cb.rooms ? B.cb.rooms() : []).find(r => r.id === editId);
+    Object.assign(BLD, { isNew: !saved, id: saved ? saved.id : '__draft', cfg: { ...CustomRoom.DEFAULTS, ...(saved ? saved.cfg : {}) }, name: saved ? saved.name : '',
+      prevKind: B.s.kind || 'study', prevView: B.s.view, orig: saved ? { cfg: { ...saved.cfg }, name: saved.name } : null });
+    if (B.walking) walk(false);
+    if (B.s.view !== 'wide') { B.s.view = 'wide'; Room.set({ layout: 'wide' }); }
+    previewRoom(); renderBuilder(); toggleDrawer('#rrBuild', true);
+  }
+  function closeBuilder(saveIt) {
+    if (saveIt) {
+      const name = (BLD.name || '').trim() || 'My room';
+      let id = BLD.id; if (BLD.isNew) { id = B.cb.newRoomId ? B.cb.newRoomId() : 'r_' + Date.now().toString(36); Room.removeKind('__draft'); }
+      B.cb.saveRoom && B.cb.saveRoom({ id, name, cfg: { ...BLD.cfg } });
+      Room.defineKind(id, CustomRoom.make(BLD.cfg, name)); B.s.kind = id; Room.set({ kind: id });
+      B.cb.toast && B.cb.toast('Room “' + name + '” saved');
+    } else {
+      if (BLD.isNew) Room.removeKind('__draft'); else if (BLD.orig) Room.defineKind(BLD.id, CustomRoom.make(BLD.orig.cfg, BLD.orig.name));
+      B.s.kind = BLD.prevKind; Room.set({ kind: BLD.prevKind });
+    }
+    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; const v = B.s.view === 'window' ? 'front' : B.s.view; Room.set({ layout: v }); }
+    toggleDrawer('#rrBuild', false); BLD.id = null; relayout(); save();
+  }
+  function deleteRoom() {
+    if (BLD.isNew) return closeBuilder(false);
+    const d = $('#rrBuild [data-bd=del]'); if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; return; }
+    B.cb.deleteRoom && B.cb.deleteRoom(BLD.id); Room.removeKind(BLD.id);
+    B.s.kind = 'study'; Room.set({ kind: 'study' }); toggleDrawer('#rrBuild', false); BLD.id = null;
+    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; Room.set({ layout: B.s.view === 'window' ? 'front' : B.s.view }); }
+    relayout(); save(); B.cb.toast && B.cb.toast('Room deleted');
+  }
+  function renderBuilder() {
+    const O = CustomRoom.OPTIONS, c = BLD.cfg, hex = n => '#' + n.toString(16).padStart(6, '0');
+    const field = (k, o) => {
+      if (o.type === 'color') return `<div class="rr-row"><span>${esc(o.label)}</span><div class="rr-sw" data-bk="${k}">${Object.entries(o.choices).map(([v, col]) => `<button data-bv="${v}" aria-pressed="${c[k] === v}" title="${v}" aria-label="${esc(o.label)}: ${v}" style="background:${hex(col)}"></button>`).join('')}</div></div>`;
+      if (o.type === 'bool') return `<div class="rr-row"><span>${esc(o.label)}</span><input type="checkbox" class="sw" data-bk="${k}" ${c[k] ? 'checked' : ''}></div>`;
+      return `<div class="rr-row col"><span>${esc(o.label)}</span><div class="rr-seg sm" data-bk="${k}">${Object.entries(o.choices).map(([v, l]) => `<button data-bv="${v}" aria-pressed="${c[k] === v}">${esc(l)}</button>`).join('')}</div></div>`;
+    };
+    const group = (title, keys) => `<section><h4>${title}</h4>${keys.map(k => field(k, O[k])).join('')}</section>`;
+    $('#rrBuild').innerHTML = `<div class="rr-sh"><h3>${BLD.isNew ? 'Create a room' : 'Edit room'}</h3><button class="btn icon ghost" data-bd="cancel" aria-label="Close without saving">✕</button></div>
+      <label class="rr-bname">Name<input type="text" id="rrBName" maxlength="40" placeholder="My room" value="${esc(BLD.name)}"></label>
+      ${group('Walls &amp; floor', ['wall', 'panel', 'floor'])}
+      ${group('Fireplace', ['hearth'])}
+      ${group('Furniture', ['seating', 'fabric', 'table', 'shelf', 'globe'])}
+      ${group('Rug &amp; light', ['rug', 'rugColor', 'light', 'art'])}
+      ${group('Pet', ['cat'])}
+      <div class="rr-bld-act"><button class="btn pri" data-bd="save">Save room</button><button class="btn" data-bd="cancel">Cancel</button>${BLD.isNew ? '' : '<button class="btn" data-bd="del">Delete</button>'}</div>
+      <p class="rr-note">Changes show in the room right away. Reading, walking and the window view work the same in every room.</p>`;
+  }
+  function bindBuilder() {
+    const d = $('#rrBuild');
+    d.addEventListener('click', e => {
+      const a = e.target.closest('[data-bd]'); if (a) { const k = a.dataset.bd; if (k === 'save') closeBuilder(true); else if (k === 'cancel') closeBuilder(false); else if (k === 'del') deleteRoom(); return; }
+      const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.parentElement.dataset.bk; if (!k) return;
+      BLD.cfg[k] = b.dataset.bv; b.parentElement.querySelectorAll('[data-bv]').forEach(x => x.setAttribute('aria-pressed', x === b)); previewRoom();
+    });
+    d.addEventListener('change', e => { const k = e.target.dataset.bk; if (k && e.target.type === 'checkbox') { BLD.cfg[k] = e.target.checked; previewRoom(); } });
+    d.addEventListener('input', e => { if (e.target.id === 'rrBName') BLD.name = e.target.value; });
+  }
 
   // ---------- moving between rooms: fade out, swap the room, fade in ----------
   let switching = null;
@@ -464,6 +535,7 @@
     try { await Promise.race([document.fonts.load(B.s.size+'px '+FONTS[B.s.font]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
     if (!B.open || B.book!==opts.book) return;
     if (window.Room) {
+      registerRooms();
       if (!Room.ready) Room.init($('#rrGl'), { scenery:B.s.scenery, photo:B.s.windowStyle !== 'painted', quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
     } else { B.s.view = 'front'; }
@@ -546,6 +618,7 @@
 
   function close() {
     if (B.walking) walk(false);
+    if (BLD.id) { try { closeBuilder(false); } catch (_) {} }
     if (!B.open) return; B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
@@ -572,7 +645,7 @@
     $('#rrMinus').onclick = () => changeFactor(-.5);
     $('#rrPlus').onclick = () => changeFactor(.5);
     $('#rrBack').onclick = closeBook;
-    bindNotes();
+    bindNotes(); bindBuilder();
     $('#rrNoteBtn').onclick = () => toggleDrawer('#rrNotes');
     $('#rrTypeBtn').onclick = e => { e.stopPropagation(); $('#rrType').classList.toggle('hidden'); $('#rrTypeV').textContent = B.s.size + 'px'; };
     $('#rrTypeMinus').onclick = () => typeSize(-1); $('#rrTypePlus').onclick = () => typeSize(1);
@@ -596,7 +669,7 @@
       if (!B.open || B.walking || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
-      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else if (!$('#rrNotes').classList.contains('hidden')) toggleDrawer('#rrNotes', false); else closeBook(); }
+      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else if (!$('#rrNotes').classList.contains('hidden')) toggleDrawer('#rrNotes', false); else if (!$('#rrBuild').classList.contains('hidden')) closeBuilder(false); else closeBook(); }
       else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleDrawer('#rrNotes'); }
       else if (e.key === 'Home') { e.preventDefault(); go(B.ch, 0, 0); }
