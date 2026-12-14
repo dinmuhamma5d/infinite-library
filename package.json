@@ -1,0 +1,10 @@
+{
+  "name": "infinite-library",
+  "version": "1.0.0",
+  "description": "An immersive 3D knowledge library with online access to the Project Gutenberg catalog.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "4.21.2", "pg": "8.13.1", "three": "0.152.2" }
+}

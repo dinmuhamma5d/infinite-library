@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinite Library</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23120c07%22/%3E%3Cpath d=%22M9 7h3v18H9zm5 0h3v18h-3zm5 2l3-1 4 16-3 1z%22 fill=%22%23d4a857%22/%3E%3C/svg%3E">
+<meta property="og:image" content="/thumb.jpg"><meta property="og:title" content="Infinite Library">
+<meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. An AI librarian and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4eee3,#0f0c09);--panel:light-dark(#fffaf2,#17120d);--panel2:light-dark(#efe6d6,#1f1812);--ink:light-dark(#221b13,#efe6d4);--muted:light-dark(#6c5d48,#a8987e);--gold:light-dark(#8f611a,#d4a857);--goldInk:light-dark(#fffaf2,#1a1208);--line:light-dark(rgba(120,90,40,.22),rgba(212,168,87,.2));--shadow:light-dark(0 8px 30px rgba(60,40,10,.12),0 10px 40px rgba(0,0,0,.45));--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sans:Inter,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-family:var(--disp);font-weight:600;line-height:1.1;margin:0}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 14px;min-height:40px;display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.btn:hover{border-color:var(--gold)}
+.btn.pri{background:var(--gold);color:var(--goldInk);border-color:var(--gold);font-weight:600}
+.btn.ghost{background:transparent}
+.icon{width:40px;height:40px;padding:0;justify-content:center}
+input[type=search],input[type=text],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;min-height:42px}
+.muted{color:var(--muted)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;inset:0 0 auto 0;height:58px;display:flex;align-items:center;gap:14px;padding:0 14px;z-index:30;background:linear-gradient(to bottom,rgba(12,9,6,.92),rgba(12,9,6,.7));color:#efe6d4;border-bottom:1px solid rgba(212,168,87,.18);backdrop-filter:blur(6px)}
+.brand{display:flex;flex-direction:column;line-height:1;white-space:nowrap}
+.brand b{font:600 19px var(--disp);letter-spacing:.04em;color:#e9cf93}
+.brand i{font:italic 13px var(--serif);color:#b8a88a;margin-top:3px}
+.nav{display:flex;gap:2px;margin-left:8px;overflow-x:auto;scrollbar-width:none}
+.nav button{background:none;border:0;color:#cdbf a6;color:#cdbfa6;padding:10px 12px;border-radius:8px;font-size:14px;white-space:nowrap;min-height:40px}
+.nav button[aria-current=true]{color:#f3dfae;background:rgba(212,168,87,.14)}
+.nav button:hover{color:#fff}
+.right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.right select{background:#1c150f;border-color:rgba(212,168,87,.25);color:#efe6d4;min-height:36px;padding:5px 8px;font-size:14px}
+.acct{font-size:13px;color:#b8a88a;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct b{color:#e9cf93;font-weight:500}
+.tbtn{background:#1c150f;border:1px solid rgba(212,168,87,.25);color:#efe6d4;border-radius:8px;min-height:36px;padding:0 10px;font-size:13px}
+.view{position:fixed;inset:58px 0 0 0;overflow:auto}
+@media(max-width:900px){.brand i,.acct{display:none}}
+@media(max-width:720px){.top{backdrop-filter:none}.nav{position:fixed;left:0;right:0;bottom:0;margin:0;height:60px;background:rgba(12,9,6,.96);border-top:1px solid rgba(212,168,87,.22);justify-content:space-around;padding:0 4px env(safe-area-inset-bottom);z-index:30}.nav button{flex:1;font-size:12px;padding:6px 2px}.view{bottom:60px}#chat{bottom:60px}.brand b{font-size:17px}}
+</style>
+<header class="top">
+  <div class="brand"><b>Infinite Library</b><i>Every book opens a universe.</i></div>
+  <nav class="nav" id="nav">
+    <button data-v="library">3D Library</button>
+    <button data-v="catalog">Catalog</button>
+    <button data-v="universe">Universe</button>
+    <button data-v="mine">My Library</button>
+    <button id="navChat">Librarian</button>
+  </nav>
+  <div class="right">
+    <span class="acct" id="acct">Connecting…</span>
+    <button class="tbtn" id="themeBtn" title="Switch light and dark">Light</button>
+    <select id="quality" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+    <button class="tbtn" id="authBtn">Sign in</button>
+  </div>
+</header>
+
+<style>
+#v-library{overflow:hidden;background:#0b0806}
+#gl{position:absolute;inset:0}
+#loader{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#2a1d10,#0b0806 70%);color:#efe6d4;z-index:5;text-align:center;padding:20px}
+#loader h1{font-size:clamp(30px,6vw,52px);color:#e9cf93;letter-spacing:.06em}
+#loader p{font:italic 19px var(--serif);color:#b8a88a;margin:10px 0 26px}
+.bar{width:min(320px,70vw);height:3px;background:rgba(212,168,87,.15);border-radius:3px;overflow:hidden;margin:0 auto}
+.bar i{display:block;height:100%;width:0;background:#d4a857;transition:width .3s}
+#loadMsg{font-size:13px;color:#a8987e;margin-top:12px}
+.hud{position:absolute;color:#efe6d4;z-index:3;pointer-events:none}
+.hud.card{pointer-events:auto;background:rgba(15,11,7,.72);border:1px solid rgba(212,168,87,.22);border-radius:12px;backdrop-filter:blur(6px)}
+#roomCard{left:16px;bottom:16px;max-width:min(380px,calc(100vw - 32px));padding:14px 16px;transition:opacity .5s}
+#roomCard h2{font-size:22px;color:#e9cf93}
+#roomCard p{margin:4px 0 0;font:17px/1.35 var(--serif);color:#cdbfa6}
+#mini{right:14px;top:14px;padding:6px}
+#mini canvas{display:block;width:170px;height:170px;cursor:pointer}
+#mini .row{display:flex;justify-content:space-between;font-size:12px;color:#a8987e;padding:2px 4px 0}
+#help{right:14px;bottom:16px;padding:10px 14px;font-size:13px;line-height:1.7;max-width:280px}
+#help kbd{font:600 11px var(--sans);border:1px solid rgba(212,168,87,.35);border-radius:4px;padding:1px 5px;color:#e9cf93}
+#help summary{cursor:pointer;color:#e9cf93;font-weight:500;list-style:none}
+#rooms{left:14px;top:14px;padding:6px;display:flex;flex-direction:column;gap:2px;max-height:calc(100% - 180px);overflow:auto}
+#rooms button{pointer-events:auto;background:none;border:0;color:#cdbfa6;text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:center;min-height:34px}
+#rooms button i{width:8px;height:8px;border-radius:50%;flex:none}
+#rooms button[aria-current=true]{background:rgba(212,168,87,.16);color:#f3dfae}
+#rooms button:hover{color:#fff}
+#roomsToggle{display:none}
+#tip{position:fixed;z-index:40;pointer-events:none;max-width:300px;background:rgba(18,13,8,.94);color:#efe6d4;border:1px solid rgba(212,168,87,.35);border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#tip b{display:block;font:600 15px var(--disp);color:#e9cf93}
+#tip .m{color:#b8a88a;font-size:12px;margin:2px 0 6px}
+#tip p{margin:0;font:15px/1.35 var(--serif);color:#ddd0b6}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(240,220,180,.55)}
+.touch{position:absolute;z-index:4;display:none}
+#joy{left:18px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(15,11,7,.45);border:1px solid rgba(212,168,87,.3);touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(212,168,87,.45)}
+#vbtns{right:18px;bottom:110px;display:none;flex-direction:column;gap:8px}
+#vbtns button{width:52px;height:52px;border-radius:50%;background:rgba(15,11,7,.6);border:1px solid rgba(212,168,87,.35);color:#e9cf93;font-size:18px;touch-action:none}
+body.coarse #joy{display:block}body.coarse #vbtns{display:flex}body.coarse #help,body.coarse #cross{display:none}
+@media(max-width:720px){#mini canvas{width:112px;height:112px}#rooms{display:none;top:auto;bottom:250px;max-height:50vh}#rooms.open{display:flex}#roomsToggle{display:inline-flex;position:absolute;left:14px;top:14px;z-index:4}#roomCard{bottom:auto;top:62px;left:14px;padding:10px 12px}#roomCard h2{font-size:17px}#roomCard p{font-size:15px}#help{display:none}}
+</style>
+<section class="view" id="v-library">
+  <div id="gl"></div>
+  <div id="loader"><div><h1>Infinite Library</h1><p>Every book opens a universe.</p><div class="bar"><i id="loadBar"></i></div><div id="loadMsg">Preparing the halls…</div></div></div>
+  <div class="hud" id="cross"></div>
+  <div class="hud card" id="rooms" aria-label="Rooms"></div>
+  <button class="btn hud" id="roomsToggle" style="pointer-events:auto;background:rgba(15,11,7,.75);color:#e9cf93;border-color:rgba(212,168,87,.35)">Rooms</button>
+  <div class="hud card" id="roomCard"><h2 id="roomName">Grand Hall</h2><p id="roomBlurb"></p></div>
+  <div class="hud card" id="mini"><canvas id="miniCv" width="340" height="340" aria-label="Map: click a wing to travel there"></canvas><div class="row"><span id="fps">— fps</span><span>Map</span></div></div>
+  <details class="hud card" id="help" open><summary>Controls</summary>
+    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run<br>Drag to look · wheel to zoom<br><kbd>Space</kbd>/<kbd>E</kbd> rise · <kbd>C</kbd>/<kbd>Q</kbd> descend to galleries<br>Click books, doors, shelves and the iron gate</div>
+  </details>
+  <div class="touch" id="joy"><i></i></div>
+  <div class="touch" id="vbtns"><button id="upB" aria-label="Rise">▲</button><button id="dnB" aria-label="Descend">▼</button><button id="zB" aria-label="Zoom">⌕</button></div>
+</section>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:22px 16px 60px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h1{font-size:clamp(28px,4vw,42px)}
+.head p{margin:6px 0 0;font:19px/1.35 var(--serif);color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.filters input[type=search]{flex:1 1 260px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;min-height:36px;display:inline-flex;align-items:center;gap:7px}
+.chip i{width:8px;height:8px;border-radius:50%}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:22px 18px}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.head p{font-size:17px}}
+.bk{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:8px;color:inherit}
+.cov{aspect-ratio:256/360;width:100%;border-radius:4px 8px 8px 4px;box-shadow:var(--shadow);overflow:hidden;transition:transform .25s}
+.cov svg{display:block;width:100%;height:100%}
+.bk:hover .cov{transform:translateY(-4px) rotate(-.5deg)}
+.cov{position:relative}.cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);margin-left:4px;vertical-align:1px}
+#auth .dlg{grid-template-columns:1fr;width:min(420px,100%)}
+#auth form{display:flex;flex-direction:column;gap:10px}
+#auth input{width:100%}
+#auth .err{color:#c0503a;font-size:14px;min-height:1em}
+.bk b{font:600 15px/1.25 var(--sans)}
+.bk span{font-size:13px;color:var(--muted)}
+.prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:var(--gold)}
+.shelf{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.shelf .bk{flex:0 0 140px;scroll-snap-align:start}
+.sec{margin:26px 0 12px;display:flex;align-items:baseline;gap:10px}
+.sec h2{font-size:20px}
+.empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:12px;padding:22px;color:var(--muted);font:18px var(--serif)}
+.count{font-size:13px;color:var(--muted)}
+</style>
+<section class="view hidden" id="v-catalog"><div class="wrap">
+  <div class="head"><div><h1>The Catalog</h1><p>125 curated works on our shelves, and every one of Project Gutenberg’s <span id="catSize">78,000+</span> public-domain books one search away.</p></div><span class="count" id="count"></span></div>
+  <div id="contRow"></div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search titles, authors, ideas…" aria-label="Search the catalog">
+    <select id="lang" aria-label="Online catalog language"><option value="en">English</option><option value="all">All languages</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="ru">Русский</option><option value="fi">Suomi</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="pt">Português</option><option value="zh">中文</option></select>
+    <select id="author" aria-label="Filter by author"><option value="">All authors</option></select>
+    <select id="sort" aria-label="Sort"><option value="room">By wing</option><option value="title">Title A–Z</option><option value="year">Oldest first</option></select>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="grid" id="grid" style="margin-top:18px"></div>
+  <div id="online"></div>
+</div></section>
+
+<style>
+#v-universe{background:#07060a;overflow:hidden;color:#efe6d4}
+#uv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.utool{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 28px);z-index:2}
+.utool input{background:rgba(20,16,12,.85);border-color:rgba(212,168,87,.3);color:#efe6d4;width:220px}
+.utool .chip{background:rgba(20,16,12,.8);border-color:rgba(212,168,87,.25);color:#cdbfa6}
+.uz{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.uz button{width:42px;height:42px;border-radius:10px;background:rgba(20,16,12,.85);border:1px solid rgba(212,168,87,.3);color:#e9cf93;font-size:18px}
+#upanel{position:absolute;right:14px;top:14px;width:min(340px,calc(100% - 28px));max-height:calc(100% - 90px);overflow:auto;background:rgba(18,14,10,.92);border:1px solid rgba(212,168,87,.25);border-radius:14px;padding:16px;z-index:3}
+#upanel h3{font-size:20px;color:#e9cf93}
+#upanel .k{font-size:12px;color:#a8987e;margin:2px 0 8px}
+#upanel p{font:17px/1.4 var(--serif);color:#ddd0b6;margin:6px 0 12px}
+#upanel ul{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:4px}
+#upanel li button{background:none;border:0;color:#efe6d4;text-align:left;padding:6px 0;font-size:14px}
+#upanel li button:hover{color:#e9cf93}
+.legend{position:absolute;left:14px;bottom:14px;font-size:12px;color:#a8987e;display:flex;gap:14px;flex-wrap:wrap;z-index:2;background:rgba(7,6,10,.6);padding:6px 10px;border-radius:8px}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px}
+</style>
+<section class="view hidden" id="v-universe">
+  <canvas id="uv" aria-label="Knowledge universe map: subjects, books, authors and concepts as connected nodes"></canvas>
+  <div class="utool"><input type="search" id="uq" placeholder="Find a node…" aria-label="Find a node"><div class="chips" id="uregions"></div></div>
+  <div id="upanel" class="hidden"></div>
+  <div class="uz"><button id="uzIn" aria-label="Zoom in">+</button><button id="uzOut" aria-label="Zoom out">−</button><button id="uzReset" aria-label="Reset view">⟲</button></div>
+  <div class="legend"><span><i style="border-radius:50%;background:#d4a857"></i>Subject</span><span><i style="background:#c98a5a"></i>Book</span><span><i style="transform:rotate(45deg);background:#b7a6d6"></i>Author</span><span><i style="border-radius:50%;background:#efe6d4;width:6px;height:6px"></i>Concept</span></div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:18px 0;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font-size:14px;color:var(--muted);white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat b{display:block;font:600 30px var(--disp);color:var(--gold)}
+.stat span{font-size:13px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.item .tx{flex:1}
+.item b{font-weight:600}
+.item p{margin:4px 0 0;font:17px/1.4 var(--serif)}
+.item small{color:var(--muted);font-size:12px}
+.coll{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.coll header{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.coll h3{font-size:19px}
+.notice{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 14px;font-size:14px;margin:12px 0}
+</style>
+<section class="view hidden" id="v-mine"><div class="wrap">
+  <div class="head"><div><h1>My Library</h1><p id="mineSub">Your shelf, your notes, your reading life.</p></div></div>
+  <div id="storeNote"></div>
+  <div class="stats" id="stats"></div>
+  <div class="tabs" role="tablist" id="mtabs">
+    <button role="tab" data-t="saved">Saved</button><button role="tab" data-t="collections">Collections</button><button role="tab" data-t="history">Recently opened</button><button role="tab" data-t="bookmarks">Bookmarks</button><button role="tab" data-t="notes">Notes</button>
+  </div>
+  <div id="mbody"></div>
+</div></section>
+
+<style>
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,7,4,.6);display:grid;place-items:center;padding:16px;backdrop-filter:blur(3px)}
+.dlg{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;display:grid;grid-template-columns:200px 1fr;gap:22px;position:relative}
+.dlg .x{position:absolute;right:10px;top:10px}
+.dlg h2{font-size:26px;padding-right:40px}
+.dlg .by{font:italic 19px var(--serif);color:var(--muted);margin:6px 0 12px}
+.dlg p{font:18px/1.45 var(--serif);margin:0 0 14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.tag{flex:none;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:600px){.dlg{grid-template-columns:1fr}.dlg .cov{width:140px}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;background:#1c150f;color:#f3dfae;border:1px solid rgba(212,168,87,.4);border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
+</style>
+<div class="modal hidden" id="detail" role="dialog" aria-modal="true"><div class="dlg" id="detailBody"></div></div>
+<div class="modal hidden" id="auth" role="dialog" aria-modal="true" aria-labelledby="authT"><div class="dlg">
+  <button class="btn icon ghost x" id="authX" aria-label="Close">✕</button>
+  <h2 id="authT">Sign in</h2>
+  <p class="muted" style="font:16px var(--sans);margin:0" id="authSub">Your shelf, progress, bookmarks and notes are saved to your account.</p>
+  <form id="authForm">
+    <input type="text" id="aName" placeholder="Your name" autocomplete="name" maxlength="60" class="hidden">
+    <input type="email" id="aEmail" placeholder="Email" autocomplete="email" required>
+    <input type="password" id="aPass" placeholder="Password (8+ characters)" autocomplete="current-password" required minlength="8">
+    <div class="err" id="aErr" role="alert"></div>
+    <button class="btn pri" id="aGo">Sign in</button>
+    <button type="button" class="btn ghost" id="aSwitch">New here? Create an account</button>
+  </form>
+</div></div>
+
+<style>
+#reader{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:290px 1fr}
+#reader.notoc{grid-template-columns:0 1fr}
+.rh{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.rh .t{flex:1;min-width:0}
+.rh .t b{display:block;font:600 16px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh .t span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.toc{grid-column:1;grid-row:2;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:10px}
+#reader.notoc .toc{display:none}
+.toc button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--muted)}
+.toc button[aria-current=true]{background:var(--panel2);color:var(--ink);font-weight:500}
+.toc h4{font:600 12px var(--sans);color:var(--muted);margin:10px 10px 6px}
+.toc .bmk{font-size:13px}
+.page{grid-column:2;grid-row:2;overflow:auto;position:relative}
+.text{max-width:680px;margin:0 auto;padding:36px 22px 120px;font:var(--rsize,20px)/1.62 var(--serif)}
+.text h2{font:600 26px/1.2 var(--disp);margin:10px 0 28px;text-align:center;color:var(--gold)}
+.text p{margin:0 0 1em;text-indent:1.4em;hyphens:auto}
+.text p.hit{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:4px}
+.text .end{margin-top:40px;padding:16px;border:1px solid var(--line);border-radius:12px;font:16px var(--sans);text-indent:0}
+.rf{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:13px}
+.rf .prog{flex:1;height:4px}
+.side{position:absolute;right:0;top:0;bottom:0;width:min(360px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:3;padding:14px;overflow:auto;box-shadow:var(--shadow)}
+.side h3{font-size:18px;margin-bottom:10px}
+.side textarea{width:100%;min-height:110px;resize:vertical}
+.hitlist button{display:block;text-align:left;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;font:16px/1.35 var(--serif)}
+.hitlist small{display:block;font:12px var(--sans);color:var(--muted)}
+.hitlist mark{background:color-mix(in srgb,var(--gold) 35%,transparent);color:inherit}
+@media(max-width:760px){#reader{grid-template-columns:0 1fr}#reader .toc{display:none}#reader.tocopen .toc{display:block;position:absolute;inset:57px 0 48px 0;z-index:4}.text{padding:24px 18px 100px}.rh .hide-s{display:none}}
+</style>
+<div id="reader" class="hidden" role="dialog" aria-label="Reader">
+  <div class="rh">
+    <button class="btn icon" id="rBack" title="Close book and return" aria-label="Close book">←</button>
+    <button class="btn icon" id="rToc" title="Contents" aria-label="Table of contents">☰</button>
+    <div class="t"><b id="rTitle"></b><span id="rSub"></span></div>
+    <button class="btn icon hide-s" id="rSmall" aria-label="Smaller text">A−</button>
+    <button class="btn icon hide-s" id="rBig" aria-label="Larger text">A+</button>
+    <button class="btn icon" id="rFind" aria-label="Search in book" title="Search in this book">⌕</button>
+    <button class="btn icon" id="rMark" aria-label="Add bookmark" title="Bookmark this place">❑</button>
+    <button class="btn icon" id="rNote" aria-label="Notes" title="Notes">✎</button>
+    <button class="btn pri" id="rAsk">Ask</button>
+  </div>
+  <nav class="toc" id="toc" aria-label="Contents"></nav>
+  <div class="page" id="page"><article class="text" id="text"></article><div id="rside" class="side hidden"></div></div>
+  <div class="rf"><button class="btn" id="rPrev">‹ Prev</button><span id="rPct">0%</span><div class="prog"><i id="rBar" style="width:0"></i></div><span id="rCh" class="muted"></span><button class="btn" id="rNext">Next ›</button></div>
+</div>
+
+<style>
+#chat{position:fixed;top:58px;right:0;bottom:0;width:min(430px,100%);z-index:70;background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--shadow);display:grid;grid-template-rows:auto auto 1fr auto}
+.ch{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.ch h3{font-size:18px;flex:1}
+.mode{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.mode.on{color:var(--gold);border-color:var(--gold)}
+#ctx{font-size:12px;color:var(--muted);padding:6px 14px;border-bottom:1px solid var(--line)}
+#msgs{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;padding:10px 13px;border-radius:12px;font:17px/1.45 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--gold);color:var(--goldInk);font:15px/1.45 var(--sans)}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.msg .bref{display:inline-flex;margin:2px;font:500 13px var(--sans);border:1px solid var(--gold);color:var(--gold);background:none;border-radius:999px;padding:2px 9px;vertical-align:1px}
+.msg .act{display:block;font:12px var(--sans);color:var(--muted);margin-top:6px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.sugg button{font-size:13px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 11px;text-align:left}
+.cf{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--panel)}
+.cf textarea{flex:1;min-height:44px;max-height:140px;resize:none}
+</style>
+<aside id="chat" class="hidden" aria-label="AI Librarian">
+  <div class="ch"><h3>The Librarian</h3><span class="mode" id="mode">Checking…</span><button class="btn icon ghost" id="chatX" aria-label="Close librarian">✕</button></div>
+  <div id="ctx"></div>
+  <div id="msgs"></div>
+  <form class="cf" id="cform"><textarea id="cin" placeholder="Ask about a book, an idea, a connection…" rows="1" aria-label="Message the librarian"></textarea><button class="btn pri" id="csend">Send</button></form>
+</aside>
+<div id="tip" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+
+<script src="data.js"></script>
+<script src="universe.js"></script>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
+<script type="module">
+const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
+try {
+  const THREE = await import('three');
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js')]);
+  window.THREE = Object.assign({}, THREE);
+  window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass };
+  await load('world.js');
+} catch (e) { console.error('3D engine failed to load', e); }
+await load('app.js');
+</script>
+</body>
+</html>
