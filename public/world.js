@@ -800,7 +800,7 @@
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', () => { W.mouse.set(-9, -9); });
     el.addEventListener('wheel', e => { e.preventDefault(); W.fovT = Math.max(24, Math.min(78, W.fovT + e.deltaY * .03)); }, { passive: false });
-    addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,select')) return; W.keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && W.running) e.preventDefault(); });
+    addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,select')) return; W.keys[e.code] = true; if (e.code === 'KeyF' && W.running && !e.repeat) setFly(!W.fly); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && W.running) e.preventDefault(); });
     addEventListener('keyup', e => { W.keys[e.code] = false; });
     addEventListener('blur', () => { W.keys = {}; });
   }
@@ -839,7 +839,7 @@
       const k = W.keys; let fx = 0, fz = 0;
       if (k.KeyW || k.ArrowUp) fz += 1; if (k.KeyS || k.ArrowDown) fz -= 1; if (k.KeyA || k.ArrowLeft) fx -= 1; if (k.KeyD || k.ArrowRight) fx += 1;
       fx += W.move.x; fz += W.move.y;
-      const sp = (k.ShiftLeft || k.ShiftRight ? 9 : 4.5);
+      const sp = (k.ShiftLeft || k.ShiftRight || W.run ? 9 : 4.5);
       const fwd = new T.Vector3(-Math.sin(W.yaw), 0, -Math.cos(W.yaw)), right = new T.Vector3(Math.cos(W.yaw), 0, -Math.sin(W.yaw));
       const want = fwd.multiplyScalar(fz).add(right.multiplyScalar(fx)); if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(sp);
       W.vel.lerp(want, Math.min(1, dt * 8));
@@ -847,7 +847,9 @@
       if (canStand(nx, W.pos.z, W.pos.y)) W.pos.x = nx; else W.vel.x = 0;
       if (canStand(W.pos.x, nz, W.pos.y)) W.pos.z = nz; else W.vel.z = 0;
       let vy = W.vert; if (k.Space || k.KeyE) vy += 1; if (k.KeyC || k.KeyQ) vy -= 1;
-      if (vy) { const ny = Math.max(EYE, W.pos.y + vy * 4 * dt); const r = regionAt(W.pos.x, W.pos.z); if (r && ny <= r.maxY) W.pos.y = ny; }
+      if (vy && !W.fly) setFly(true);
+      if (W.fly && vy) { const ny = Math.max(EYE, W.pos.y + vy * 4 * dt); const r = regionAt(W.pos.x, W.pos.z); if (r && ny <= r.maxY) W.pos.y = ny; }
+      if (!W.fly && W.pos.y > EYE) W.pos.y = Math.max(EYE, W.pos.y - Math.max(2, (W.pos.y - EYE) * 2.2) * dt); // walking: glide back down to the floor
     }
     W.camera.position.copy(W.pos); W.camera.rotation.set(W.pitch, W.yaw, 0, 'YXZ');
     W.fov += (W.fovT - W.fov) * Math.min(1, dt * 8); W.camera.fov = W.fov; W.camera.updateProjectionMatrix();
@@ -870,6 +872,7 @@
     }
     if (W.composer) { W.finalPass.uniforms.uTime.value = t; W.composer.render(dt); } else W.renderer.render(W.scene, W.camera);
   }
+  function setFly(on) { W.fly = !!on; W.cb.fly && W.cb.fly(W.fly); }
   const lerpAng = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 
   // ---------- public API ----------
@@ -955,7 +958,7 @@
       travelTo(b.room);
       if (W.travel) { const prev = W.travel.onDone; W.travel.onDone = () => { prev && prev(); W.pitchT = 0; setTimeout(go, 60); }; } else go();
     },
-    setPersonal, setMove(x, y) { W.move.x = x; W.move.y = y; }, setVert(v) { W.vert = v; },
+    setPersonal, setMove(x, y) { W.move.x = x; W.move.y = y; }, setVert(v) { W.vert = v; }, setFly, setRun(on) { W.run = !!on; }, get fly() { return !!W.fly; },
     zoom(d) { W.fovT = Math.max(24, Math.min(78, W.fovT + d)); },
     state() { return { pos: W.pos.clone(), yaw: W.yaw, room: W.room, fps: W.fps, gateOpen: W.gateOpen }; },
     layout: { HR, COR0, COR1, CORW, W0, W1, WW, wingAngle, toWorld },

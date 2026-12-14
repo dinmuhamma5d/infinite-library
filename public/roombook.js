@@ -193,9 +193,11 @@
       book.style.visibility = ''; book.style.transform = 'matrix3d(' + Array.from(e, v => +v.toFixed(8)).join(',') + ')';
     } else {
       layer.classList.add('flat');
-      const vw = innerWidth, vh = innerHeight - 110, focus = B.s.view === 'window';
-      const sc = Math.min(vw * (focus ? .62 : .94) / w, vh * (focus ? .56 : .9) / PH, focus ? .8 : 1.35);
-      const x = (vw - w * sc) / 2, y = focus ? innerHeight - 64 - PH * sc : 56 + (vh - PH * sc) / 2 + (vh - PH * sc) * .25;
+      // the book rests low in the frame so the window stays visible above it
+      const vw = innerWidth, vh = innerHeight, focus = B.s.view === 'window', portrait = vh > vw;
+      const hFrac = focus ? (portrait ? .36 : .34) : (portrait ? .56 : .48), wFrac = focus ? .46 : (portrait ? .96 : .62);
+      const sc = Math.min(vw * wFrac / w, vh * hFrac / PH, focus ? .7 : 1.3);
+      const x = (vw - w * sc) / 2, y = vh - 62 - PH * sc;
       book.style.visibility = ''; book.style.transform = `translate(${x}px,${y}px) scale(${sc})`;
     }
   }

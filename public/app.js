@@ -110,6 +110,7 @@ function applyPrefs() {
   if (p.theme) applyTheme(p.theme);
   if (p.quality && p.quality !== quality) { quality = p.quality; $('#quality').value = quality; if (worldReady) World.setQuality(quality); }
   if (p.rsize) rsize = p.rsize;
+  if (p.ctlHidden) { $('#v-library').classList.add('noctl'); $('#ctlHide').textContent = 'Show controls'; }
 }
 applyTheme(curTheme());
 
@@ -124,7 +125,8 @@ function startWorld() {
       await World.init($('#gl'), {
         quality,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
-        openBook: id => openReader(id, { origin: '3d' }), toast, fps: f => { $('#fps').textContent = f + ' fps'; },
+        openBook: id => openReader(id, { origin: '3d' }), toast,
+        fly: on => { $('#vbtns').classList.toggle('flying', on); $('#flyB').setAttribute('aria-pressed', on); $('#walkB').setAttribute('aria-pressed', !on); $('#joy b').textContent = on ? 'Fly' : 'Walk'; }, fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
       worldReady = true; bar.style.width = '100%'; msg.textContent = 'Welcome.';
@@ -190,8 +192,12 @@ mini.onclick = e => {
   joy.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
   const end = e => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; World.setMove(0, 0); };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
-  const hold = (b, v) => { b.addEventListener('pointerdown', () => World.setVert(v)); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => World.setVert(0))); };
+  const hold = (b, v) => { b.addEventListener('pointerdown', e => { e.preventDefault(); World.setVert(v); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => World.setVert(0))); };
   hold($('#upB'), 1); hold($('#dnB'), -1);
+  $('#walkB').onclick = () => worldReady && World.setFly(false);
+  $('#flyB').onclick = () => worldReady && World.setFly(true);
+  let run = false; $('#runB').onclick = () => { run = !run; $('#runB').setAttribute('aria-pressed', run); worldReady && World.setRun(run); };
+  $('#ctlHide').onclick = () => { const h = !$('#v-library').classList.contains('noctl'); $('#v-library').classList.toggle('noctl', h); $('#ctlHide').textContent = h ? 'Show controls' : 'Hide controls'; savePrefs({ ctlHidden: h }); };
   let z = false; $('#zB').onclick = () => { z = !z; World.zoom(z ? -28 : 28); };
 }
 

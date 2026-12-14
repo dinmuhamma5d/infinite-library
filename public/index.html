@@ -99,11 +99,25 @@ input[type=search],input[type=text],select,textarea{background:var(--panel);bord
 #tip p{margin:0;font:15px/1.35 var(--serif);color:#ddd0b6}
 #cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(240,220,180,.55)}
 .touch{position:absolute;z-index:4;display:none}
-#joy{left:18px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(15,11,7,.45);border:1px solid rgba(212,168,87,.3);touch-action:none}
-#joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(212,168,87,.45)}
-#vbtns{right:18px;bottom:110px;display:none;flex-direction:column;gap:8px}
-#vbtns button{width:52px;height:52px;border-radius:50%;background:rgba(15,11,7,.6);border:1px solid rgba(212,168,87,.35);color:#e9cf93;font-size:18px;touch-action:none}
-body.coarse #joy{display:block}body.coarse #vbtns{display:flex}body.coarse #help,body.coarse #cross{display:none}
+#joy{left:max(16px,env(safe-area-inset-left));bottom:84px;width:128px;height:128px;border-radius:50%;background:rgba(15,11,7,.5);border:1px solid rgba(212,168,87,.35);touch-action:none;cursor:grab}
+#joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(212,168,87,.5);pointer-events:none}
+#joy b{position:absolute;left:0;right:0;top:-22px;text-align:center;font:500 11px var(--sans);color:#cdbfa6;pointer-events:none}
+#vbtns{right:max(16px,env(safe-area-inset-right));bottom:84px;display:flex;gap:8px;align-items:flex-end}
+#vbtns .col{display:flex;flex-direction:column;gap:6px}
+#vbtns .seg{display:flex;border-radius:14px;overflow:hidden;border:1px solid rgba(212,168,87,.38)}
+#vbtns .seg button{border:0;border-radius:0}
+#vbtns .row{display:flex;gap:6px}
+#vbtns button{min-width:54px;height:50px;border-radius:14px;background:rgba(15,11,7,.62);border:1px solid rgba(212,168,87,.38);color:#e9cf93;font:600 12px var(--sans);touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(4px)}
+#vbtns button span{font-size:17px;line-height:1}
+#vbtns button[aria-pressed=true]{background:#d4a857;color:#1a1208;border-color:#d4a857}
+#vbtns .fly-only{display:none}#vbtns.flying .fly-only{display:flex}
+.touch{display:block!important}#vbtns.touch{display:flex!important}
+#ctlHide{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:44px;z-index:4;background:rgba(15,11,7,.55);border:1px solid rgba(212,168,87,.3);color:#cdbfa6;border-radius:8px;font-size:12px;padding:4px 10px}
+#v-library.noctl .touch{display:none!important}
+@media(pointer:fine){#joy{width:110px;height:110px}#vbtns button{height:44px;min-width:50px}#roomCard{left:50%;transform:translateX(-50%);bottom:auto;top:14px;text-align:center;max-width:min(460px,calc(100vw - 420px))}#help{right:auto;left:50%;transform:translateX(-50%);bottom:14px;text-align:center;max-width:none;white-space:nowrap}#help summary{display:none}}
+@media(max-height:520px){#joy{width:100px;height:100px;bottom:50px}#joy i{width:40px;height:40px;margin:-20px}#vbtns{bottom:50px}#vbtns button{height:42px;min-width:46px}#ctlHide{bottom:12px}#roomCard,#help{display:none}#mini canvas{width:90px;height:90px}#rooms{display:none;top:58px;max-height:calc(100% - 70px)}#rooms.open{display:flex}#roomsToggle{display:inline-flex;position:absolute;left:14px;top:14px;z-index:4}}
+@media(max-width:720px) and (orientation:portrait){#joy,#vbtns{bottom:96px}#ctlHide{bottom:56px}}
+body.coarse #help,body.coarse #cross{display:none}
 @media(max-width:720px){#mini canvas{width:112px;height:112px}#rooms{display:none;top:auto;bottom:250px;max-height:50vh}#rooms.open{display:flex}#roomsToggle{display:inline-flex;position:absolute;left:14px;top:14px;z-index:4}#roomCard{bottom:auto;top:62px;left:14px;padding:10px 12px}#roomCard h2{font-size:17px}#roomCard p{font-size:15px}#help{display:none}}
 </style>
 <section class="view" id="v-library">
@@ -115,10 +129,17 @@ body.coarse #joy{display:block}body.coarse #vbtns{display:flex}body.coarse #help
   <div class="hud card" id="roomCard"><h2 id="roomName">Grand Hall</h2><p id="roomBlurb"></p></div>
   <div class="hud card" id="mini"><canvas id="miniCv" width="340" height="340" aria-label="Map: click a wing to travel there"></canvas><div class="row"><span id="fps">— fps</span><span>Map</span></div></div>
   <details class="hud card" id="help" open><summary>Controls</summary>
-    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run<br>Drag to look · wheel to zoom<br><kbd>Space</kbd>/<kbd>E</kbd> rise · <kbd>C</kbd>/<kbd>Q</kbd> descend to galleries<br>Click books, doors, shelves and the iron gate</div>
+    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run<br>Drag to look · wheel to zoom<br><kbd>F</kbd> walk / fly · <kbd>Space</kbd>/<kbd>E</kbd> up · <kbd>C</kbd>/<kbd>Q</kbd> down<br>Click books, doors, shelves and the iron gate</div>
   </details>
-  <div class="touch" id="joy"><i></i></div>
-  <div class="touch" id="vbtns"><button id="upB" aria-label="Rise">▲</button><button id="dnB" aria-label="Descend">▼</button><button id="zB" aria-label="Zoom">⌕</button></div>
+  <div class="touch" id="joy" aria-label="Move: drag in any direction"><b>Walk</b><i></i></div>
+  <div class="touch" id="vbtns">
+    <div class="col fly-only"><button id="upB" aria-label="Fly up"><span>▲</span>Up</button><button id="dnB" aria-label="Fly down"><span>▼</span>Down</button></div>
+    <div class="col">
+      <div class="seg" role="group" aria-label="Movement mode"><button id="walkB" aria-pressed="true"><span>🚶</span>Walk</button><button id="flyB" aria-pressed="false"><span>✈</span>Fly</button></div>
+      <div class="row"><button id="runB" aria-pressed="false" aria-label="Run"><span>»</span>Run</button><button id="zB" aria-label="Zoom"><span>⌕</span>Zoom</button></div>
+    </div>
+  </div>
+  <button id="ctlHide" aria-pressed="false">Hide controls</button>
 </section>
 
 <style>
