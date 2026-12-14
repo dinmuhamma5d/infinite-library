@@ -547,6 +547,12 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rr{position:fixed;inset:0;z-index:62;background:#0b0806;color:#efe6d4;overflow:hidden}
 #rrGl{position:absolute;inset:0}
 #rrLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#rrLens{position:absolute;left:0;top:0;width:min(420px,92vw);height:min(172px,24vh);border:2px solid #dfbc78;border-radius:28px;box-shadow:0 8px 32px #120b06a8,0 0 0 3px #47331e;overflow:hidden;pointer-events:none;z-index:4;contain:strict}
+#rrLens .rr-book{pointer-events:none}
+#rrBook.zooming{cursor:crosshair;user-select:none}
+#rrScale{position:absolute;top:60px;right:12px;z-index:5;display:flex;gap:8px;align-items:center;background:#21170ff5;color:#ffe4ab;border-radius:12px;padding:4px}
+#rrScale output{min-width:46px;text-align:center}
+.rr-t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rrLayer.flat{perspective:2200px}
 .rr-book{position:absolute;left:0;top:0;width:1040px;height:720px;transform-origin:0 0;transform-style:preserve-3d;pointer-events:auto;cursor:grab;touch-action:none;--paper:#f4ecd8;--ink:#2a2118;user-select:text}
 #rrLayer.flat .rr-book{filter:drop-shadow(0 30px 40px rgba(0,0,0,.55))}
@@ -619,10 +625,19 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 <div id="rr" class="hidden" role="dialog" aria-label="Reading room">
   <div id="rrGl"></div>
   <div id="rrLayer"><div class="rr-book" id="rrBook"><div class="rr-pg L" id="rrL"></div><div class="rr-pg R" id="rrR"></div><div id="rrShade"></div><div class="rr-leaf" id="rrLeaf"><div class="rr-pg" id="rrLeafF"></div><div class="rr-pg" id="rrLeafB"></div></div></div></div>
+  <div id="rrLens" aria-hidden="true" class="hidden"></div>
+  <div id="rrScale" class="hidden">
+    <button class="rr-b" id="rrMinus" aria-label="Zoom out">−</button>
+    <output id="rrFactor"></output>
+    <button class="rr-b" id="rrPlus" aria-label="Zoom in">+</button>
+  </div>
   <div class="rr-bar" id="rrTop">
     <button class="rr-b" id="rrBack" aria-label="Close the book">←</button>
     <button class="rr-b" id="rrTocBtn" aria-label="Contents">☰</button>
     <div class="rr-t"><b id="rrTitle"></b><span id="rrSub"></span></div>
+    <button class="rr-b" id="rrZoom" aria-label="Magnifier" aria-pressed="false" title="Magnifier · move over the text or drag with a finger">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7M7 10h6M10 7v6"/></svg>
+    </button>
     <button class="rr-b" id="rrMark" aria-label="Bookmark this page" title="Bookmark (B)">❑</button>
     <button class="rr-b" id="rrSound" aria-label="Ambient sound" aria-pressed="false" title="Ambient sound">♪</button>
     <button class="rr-b rr-hide-s" id="rrText" title="Switch to the plain text view">Text view</button>

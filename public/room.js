@@ -379,7 +379,7 @@
     M.panel = new T.MeshStandardMaterial({ map: R.tx.panel, roughness: .6 });
     M.wood = new T.MeshStandardMaterial({ map: R.tx.wood, roughness: .45, color: 0xb88a62 });
     M.dark = new T.MeshStandardMaterial({ map: R.tx.wood, roughness: .5, color: 0x6a4a34 });
-    M.frame = new T.MeshStandardMaterial({ color: 0xece4d4, roughness: .55 });
+    M.frame = new T.MeshStandardMaterial({ map: R.tx.wood, color: 0x987355, roughness: .42 });
     M.brass = new T.MeshStandardMaterial({ color: 0xc9a25a, roughness: .3, metalness: .85 });
     M.velvet = new T.MeshStandardMaterial({ color: 0x5e1c22, roughness: .95 });
     M.leather = new T.MeshStandardMaterial({ color: 0x5a2e1c, roughness: .55 });
@@ -416,6 +416,7 @@
     add(fr, BOXG(fw, WIN.y1 - WIN.y0, .1), M.frame, 0, (WIN.y0 + WIN.y1) / 2, wz - .02);
     for (const x of [-.68, .68]) add(fr, BOXG(fw * .6, WIN.y1 - WIN.y0, .08), M.frame, x, (WIN.y0 + WIN.y1) / 2, wz - .02);
     add(fr, BOXG(WIN.x1 - WIN.x0, fw * .8, .1), M.frame, 0, 2.35, wz - .02);
+    add(fr, BOXG(2.98, .008, .009), M.brass, 0, WIN.y0, wz+.354);
     // glass with rain and frost
     R.glass = new T.Mesh(new T.PlaneGeometry(WIN.x1 - WIN.x0, WIN.y1 - WIN.y0), new T.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { uTime: { value: 0 }, uRain: { value: 0 }, uFrost: { value: 0 }, uTint: { value: C(0xffffff) } },
@@ -423,13 +424,14 @@
       fragmentShader: GLSL_NOISE + `uniform float uTime,uRain,uFrost; uniform vec3 uTint; varying vec2 vUv;
         float drops(vec2 uv, float t, float sc){ vec2 g=vec2(1.,2.)*sc; vec2 id=floor(uv*g); float n=hash(id); vec2 st=fract(uv*g)-.5;
           float y=fract(-t*.06*(.4+n)+n)*1.-.5; float x=(n-.5)*.6; vec2 p=st-vec2(x,y); p.x*=2.; float d=length(p*vec2(1.,.7));
-          float drop=smoothstep(.12,.06,d); float trail=smoothstep(.05,.0,abs(st.x-x)*2.)*smoothstep(-.5,.5,st.y-y)*smoothstep(.5,y,st.y)*.35;
+          float drop=1.-smoothstep(.060,.083,d); float trail=smoothstep(.05,.0,abs(st.x-x)*2.)*smoothstep(-.5,.5,st.y-y)*smoothstep(.5,y,st.y)*.35;
           vec2 sd=fract(uv*g*4.+n)-.5; float stat=smoothstep(.12,.05,length(sd))*step(.6,hash(floor(uv*g*4.+n)));
-          return max(drop,max(trail,stat*.6)); }
-        void main(){ vec2 uv=vUv*vec2(2.6,2.1);
-          float d=(drops(uv,uTime,4.)+drops(uv*1.7+3.1,uTime*1.2,5.)*.7)*uRain;
-          float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)); float fr=uFrost*smoothstep(.22,0.,e+fbm(vUv*14.)*.08);
-          vec3 col=mix(vec3(.75,.82,.9),vec3(1.),fr); float a=clamp(d*.55+fr*.85+.035,0.,1.);
+          float glint=1.-smoothstep(.008,.032,length(p-vec2(-.025,.045)));
+          return max(drop*.24+glint*.9+drop*smoothstep(.04,.075,d)*.42,max(trail*.45,stat*.33)); }
+        void main(){ vec2 uv=vUv*vec2(4.2,3.35);
+          float d=uRain>.001 ? (drops(uv,uTime,4.)+drops(uv*1.7+3.1,uTime*1.2,5.)*.7)*uRain : 0.;
+          float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)); float fr=uFrost>.001 ? uFrost*(1.-smoothstep(.0,.22,e+fbm(vUv*14.)*.08)) : 0.;
+          vec3 col=mix(vec3(.75,.82,.9),vec3(1.),fr); float a=clamp(d*.54+fr*.85+.012,0.,1.);
           gl_FragColor=vec4(col*uTint,a); }` }));
     R.glass.position.set(0, (WIN.y0 + WIN.y1) / 2, wz - .02); R.glass.renderOrder = 5; S.add(R.glass);
     // curtains
@@ -529,6 +531,7 @@
           c*=1.-uWet*.18*smoothstep(.02,-.08,el)*land;                     // wet ground
           float l2=dot(c,vec3(.299,.587,.114)); c=mix(c,vec3(l2),uDesat);  // overcast / night colour loss
           c*=uTint*uBright;
+          c+=land*uWet*vec3(.015,.036,.06)*(1.-lum)*(1.-uNight);
           c+=vec3(.015,.022,.045)*uNight;
           float f=(1.-exp(-uFog*(1.25-smoothstep(0.,.55,abs(el)))*38.))*land;
           c=mix(c,uFogCol,clamp(f,0.,.97));
@@ -540,7 +543,7 @@
     const L = PHOTO_AZ * Math.PI / 180, th0 = (90 - PHOTO_TOP) * Math.PI / 180, thL = (PHOTO_TOP - PHOTO_BOT) * Math.PI / 180;
     const g = new T.SphereGeometry(1000, 72, 36, Math.PI * 1.5 - L / 2, L, th0, thL);
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // seen from inside: un-mirror
-    const m = new T.Mesh(g, photoMaterial()); m.frustumCulled = false; m.renderOrder = -1; m.visible = false; m.position.y = -110; return m;
+    const m = new T.Mesh(g, photoMaterial()); m.frustumCulled = false; m.renderOrder = -1; m.visible = false; m.position.y = -45; return m;
   }
   const photoCache = {};
   function loadPhoto(id) {
@@ -597,7 +600,7 @@
   function build(container, q) {
     R.q = q; const hi = q === 'high' || q === 'ultra', lo = q === 'low';
     const rd = new T.WebGLRenderer({ antialias: !lo, powerPreference: 'high-performance' });
-    rd.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : q === 'medium' ? 1.5 : 2));
+    rd.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : q === 'medium' ? 1.25 : q === 'ultra' ? 2 : 1.5));
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;
     rd.shadowMap.enabled = !lo; rd.shadowMap.type = T.PCFSoftShadowMap; rd.autoClear = false;
     container.appendChild(rd.domElement); rd.domElement.style.display = 'block';
@@ -682,7 +685,10 @@
   let lastT = performance.now();
   function frame(now) {
     if (!R.on) return; R.frameId = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; const t = (now - R.t0) / 1000;
+    // The page is animated independently in CSS. Leave the GPU free during turns.
+    const busy = R.cb.busy?.();
+    if (!R.camT && !R.reproject && now-lastT < (busy ? 140 : 32)) return;
+    const dt = Math.min(.15, (now - lastT) / 1000); lastT = now; const t = (now - R.t0) / 1000;
     // ease toward the target environment (smooth weather / time transitions)
     R.cur = blend(R.cur, R.tgt, 1 - Math.exp(-dt * 1.6)); const E = R.cur;
     // sky
@@ -716,12 +722,12 @@
     if (R.dome.visible) { // grade the photograph for weather and time
       const u = R.dome.material.uniforms, low = 1 - E.day;
       u.uReplace.value = clamp(1 - (1 - clamp(E.oc * 1.5 + E.fog * 25, 0, 1)) * clamp((E.day - .82) / .18, 0, 1), 0, 1);
-      u.uBright.value = Math.max(.1 + .14 * E.moon, Math.pow(E.day, .6) * (1 - E.oc * .42) * (1 - E.dark * .35) * (1 - .18 * low) + .04) + R.flash * .15;
+      u.uBright.value = Math.max(.1 + .14 * E.moon, Math.pow(E.day, .6) * (1 - E.oc * .22) * (1 - E.dark * .19) * (1 - .18 * low) + .04) + R.flash * .15;
       const warm = E.sunCol.clone(), k = clamp(low * 1.6, 0, 1) * (1 - E.oc) * E.sunAmt * .55;
       const nt = new T.Vector3(.55, .68, 1).lerp(new T.Vector3(1, 1, 1), clamp(E.day * 1.3, 0, 1));
       u.uTint.value.set(lerp(nt.x, warm.r * 1.35, k), lerp(nt.y, warm.g * 1.2, k), lerp(nt.z, warm.b * 1.05, k));
-      u.uDesat.value = clamp(E.oc * .5 + E.night * .55 + E.fog * 6, 0, .85);
-      u.uFog.value = E.fog; u.uFogCol.value.copy(R.out.fog.color);
+      u.uDesat.value = clamp(E.oc * .23 + E.night * .55 + E.fog * 3, 0, .85);
+      u.uFog.value = E.fog > .025 ? E.fog : E.fog * .42; u.uFogCol.value.copy(R.out.fog.color);
       u.uFlash.value = R.flash; u.uSnow.value = E.snowCover; u.uWet.value = clamp(E.rain, 0, 1);
       u.uAutumn.value = lerp(u.uAutumn.value, E.foliage === 'autumn' ? 1 : 0, .05); u.uSpring.value = lerp(u.uSpring.value, E.foliage === 'spring' ? 1 : 0, .05);
       u.uNight.value = E.night;
@@ -735,15 +741,32 @@
     R.hemi.intensity = (.12 + .5 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (1.2 + .9 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
+    R.glass.visible = E.glass > .001 || E.frost > .001;
     const gu = R.glass.material.uniforms; gu.uTime.value = t; gu.uRain.value = E.glass; gu.uFrost.value = E.frost;
     R.renderer.toneMappingExposure = .95 + (1 - outB) * .25;
     // camera
+    const moved = R.camT || R.reproject;
     if (R.camT) { const k = Math.min(1, (now - R.camT.t0) / 900), e = 1 - Math.pow(1 - k, 3); R.camera.position.lerpVectors(R.camT.p0, R.camT.p1, e); R.look.lerpVectors(R.camT.l0, R.camT.l1, e); if (k >= 1) R.camT = null; }
-    const sway = R.layout === 'eye' ? .004 : .002; R.camera.position.y += Math.sin(t * .5) * sway * dt; // gentle breathing
-    R.camera.lookAt(R.look);
-    // render outside, then the room
-    const rd = R.renderer; rd.clear(); rd.render(R.out, R.camera); rd.clearDepth(); rd.render(R.in, R.camera);
-    R.cb.frame && R.cb.frame(t);
+    const rd = R.renderer;
+    if (moved) {
+      R.camera.lookAt(R.look);
+      R.camera.updateMatrixWorld();
+      R.reproject = false;
+      // Only shade the outdoor scene through the visible window.
+      const box = new T.Box3().setFromObject(R.glass);
+      box.applyMatrix4(new T.Matrix4().multiplyMatrices(R.camera.projectionMatrix, R.camera.matrixWorldInverse));
+      const w = rd.domElement.clientWidth/2, h = rd.domElement.clientHeight/2;
+      const x = Math.max(0, Math.floor((box.min.x+1)*w)-4), y = Math.max(0, Math.floor((box.min.y+1)*h)-4);
+      rd.setScissor(x, y, Math.max(0, Math.ceil((box.max.x+1)*w)+4-x), Math.max(0, Math.ceil((box.max.y+1)*h)+4-y));
+      // Frame the garden gate and tiled roof in the narrow view above the desk.
+      const garden = R.sceneryId === 'japanese' && R.mode === 'sitting' && R.layout === 'eye';
+      R.dome.rotation.y = garden ? .32 : 0;
+      R.dome.position.y = garden ? -340 : -85;
+      R.cb.frame?.(t);
+    }
+    rd.clear();
+    rd.setScissorTest(true); rd.render(R.out, R.camera); rd.setScissorTest(false);
+    rd.clearDepth(); rd.render(R.in, R.camera);
   }
 
   // ---------- reading positions and camera layouts ----------
@@ -777,7 +800,7 @@
   }
   function showScenery(id) {
     if (!SCENERY[id]) id = 'mountains';
-    R.sceneryId = id;
+    R.sceneryId = id; R.reproject = true;
     const usePhoto = R.photo && PHOTO[id];
     if (usePhoto && !photoReady(id)) {
       const want = id;
@@ -814,9 +837,9 @@
       addEventListener('resize', () => this.resize());
     },
     get ready() { return !!R.renderer; },
-    start() { if (R.on || !R.renderer) return; R.on = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },
+    start() { if (R.on || !R.renderer) return; R.on = true; R.reproject = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },
     stop() { R.on = false; cancelAnimationFrame(R.frameId); },
-    resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c) return; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); },
+    resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c || !c.clientWidth || !c.clientHeight) return; R.reproject = true; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); },
     set(s) {
       let env = false, cam = false;
       if (s.mode && s.mode !== R.mode) { R.mode = s.mode; cam = true; }

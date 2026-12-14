@@ -83,6 +83,7 @@
     else { renderPage(L, B.ch, B.page, 'S'); Rt.style.display = 'none'; }
     $('#rrBook').classList.toggle('single', !two());
     updateStatus();
+    if (B.zoom) refreshLens();
   }
   function updateStatus() {
     const n = pagesOf(B.ch).length, chs = B.data.chapters.length;
@@ -104,6 +105,7 @@
   function turn(dir, opts = {}) {
     if (B.turning) return Promise.resolve(false);
     const t = target(dir); if (!t) return Promise.resolve(false);
+    if (B.zoom) $('#rrLens').classList.add('hidden');
     B.turning = true;
     const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
     leaf.className = 'rr-leaf ' + (dbl ? (dir > 0 ? 'nextD' : 'prevD') : (dir > 0 ? 'nextS' : 'prevS'));
@@ -119,7 +121,7 @@
     const sign = dbl ? (dir > 0 ? -1 : 1) : -1;
     const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
     return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 680).then(() => {
-      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; show(); B.turning = false; return true;
+      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); return true;
     });
   }
   function animateLeaf(leaf, a0, a1, dur) {
@@ -143,16 +145,62 @@
     const sh = $('#rrShade'); sh.style.opacity = (lift * .65).toFixed(3);
     sh.style.transform = 'scaleX(' + (.45 + .55*lift) + ')';
   }
+  // Keep the text as HTML so it stays sharp at any magnification.
+  let factor = 2, point;
+  function moveLens({clientX:x, clientY:y, pointerType}) {
+    if (!B.zoom || B.turning) return;
+    point = {clientX:x, clientY:y, pointerType};
+    const lens = $('#rrLens'), copy = lens.firstElementChild;
+    lens.classList.remove('hidden');
+    const w = lens.clientWidth, h = lens.clientHeight;
+    const left = Math.max(6, Math.min(innerWidth-w-10, x-w/2));
+    const top = Math.max(58, Math.min(innerHeight-h-64, y-(pointerType==='touch' ? h+26 : h/2)));
+    lens.style.transform = 'translate('+left+'px,'+top+'px)';
+    // Rasterize at double resolution before applying the camera perspective.
+    copy.style.transform = `translate(${w/4}px,${h/4}px) scale(${factor/2}) translate(${-x}px,${-y}px) ` + $('#rrBook').style.transform;
+  }
+  function refreshLens() {
+    const lens = $('#rrLens'), book = $('#rrBook'), copy = book.cloneNode(false);
+    copy.removeAttribute('id');
+    copy.style.zoom = 2;
+    for (const page of [$('#rrL'), $('#rrR')]) {
+      const child = page.cloneNode(true);
+      child.removeAttribute('id'); copy.append(child);
+    }
+    lens.replaceChildren(copy);
+    lens.style.background = book.style.getPropertyValue('--paper');
+    const r = $('#rrL').getBoundingClientRect();
+    moveLens({clientX:r.left+r.width/2, clientY:r.top+r.height/2});
+  }
+  function zoom(on) {
+    B.zoom = on;
+    $('#rrZoom').setAttribute('aria-pressed', String(on));
+    $('#rrZoom').classList.toggle('on', on);
+    $('#rrScale').classList.toggle('hidden', !on);
+    $('#rrBook').classList.toggle('zooming', on);
+    if (on) refreshLens();
+    else { $('#rrLens').classList.add('hidden'); $('#rrLens').replaceChildren(); }
+  }
+  function changeFactor(delta) {
+    factor = Math.max(1.5, Math.min(4, factor+delta));
+    $('#rrFactor').textContent = factor+'×';
+    $('#rrMinus').disabled = factor === 1.5;
+    $('#rrPlus').disabled = factor === 4;
+    if (point) moveLens(point);
+  }
+
   // drag a page corner with the mouse or a finger
   function bindDrag() {
     const book = $('#rrBook'); let d = null;
     book.addEventListener('pointerdown', e => {
       if (B.turning || e.button > 0) return;
+      if (B.zoom) { if (e.isPrimary) book.setPointerCapture(e.pointerId); moveLens(e); return; }
       const r = book.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
       d = { x: e.clientX, y: e.clientY, dir: two() ? (right ? 1 : -1) : (right ? 1 : -1), w: two() ? r.width / 2 : r.width, started: false, t: performance.now() };
       try { book.setPointerCapture(e.pointerId); } catch (_) {}
     });
     book.addEventListener('pointermove', e => {
+      if (B.zoom) return e.isPrimary && moveLens(e);
       if (!d) return; const dx = e.clientX - d.x;
       if (!d.started && Math.abs(dx) > 10) {
         const t = target(d.dir); if (!t) { d = null; return; }
@@ -182,7 +230,7 @@
   function finishDrag(dir, cur) {
     const leaf = $('#rrLeaf'), dbl = two(), t = B.dragT; B.turning = true;
     const to = dbl ? (dir > 0 ? -180 : 180) : (dir > 0 ? -180 : 0);
-    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; show(); B.turning = false; });
+    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); });
   }
 
   // ---------- placing the book: on the 3D desk, or in front ----------
@@ -204,6 +252,7 @@
       const x = (vw - w * sc) / 2, y = vh - 62 - PH * sc;
       book.style.visibility = ''; book.style.transform = `translate(${x}px,${y}px) scale(${sc})`;
     }
+    if (B.zoom && point) moveLens(point);
   }
 
   // ---------- settings panel ----------
@@ -285,7 +334,7 @@
   }
   function ambience() { if (window.RoomAudio && window.Room && Room.ready) RoomAudio.setAuto(Room.ambience()); }
 
-  function toggleDrawer(sel, force) { const d = $(sel); const on = force ?? d.classList.contains('hidden'); d.classList.toggle('hidden', !on); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
+  function toggleDrawer(sel, force) { const d = $(sel); const on = force ?? d.classList.contains('hidden'); d.classList.toggle('hidden', !on); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
   function renderToc() {
     const d = $('#rrToc');
     d.innerHTML = `<div class="rr-sh"><h3>Contents</h3><button class="btn icon ghost" data-x aria-label="Close contents">✕</button></div>` +
@@ -304,7 +353,7 @@
     styleVars($('#rrBook'));
     try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
     if (window.Room) {
-      if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place } });
+      if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
     } else { B.s.view = 'front'; }
     B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));
@@ -316,10 +365,19 @@
     if (!B.open) return; B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false);
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
+    zoom(false);
     B.cb.close && B.cb.close();
   }
   function bind() {
     bindDrag(); bindSettings();
+    changeFactor(0);
+    $('#rrZoom').onclick = () => {
+      if (B.turning) return;
+      toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false);
+      zoom(!B.zoom);
+    };
+    $('#rrMinus').onclick = () => changeFactor(-.5);
+    $('#rrPlus').onclick = () => changeFactor(.5);
     $('#rrBack').onclick = close;
     $('#rrNext').onclick = () => turn(1); $('#rrPrev').onclick = () => turn(-1);
     $('#rrSetBtn').onclick = () => toggleDrawer('#rrSet');
@@ -336,13 +394,13 @@
     $('#rrAsk').onclick = () => B.cb.ask && B.cb.ask();
     $('#rrText').onclick = () => { const loc = B.loc; close(); B.cb.textView && B.cb.textView(loc); };
     addEventListener('keydown', e => {
-      if (!B.open || e.target.closest('input,textarea,select')) return;
+      if (!B.open || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
-      else if (e.key === 'Escape') { const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else close(); }
+      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else close(); }
       else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
     });
-    addEventListener('resize', () => { if (B.open) { window.Room && Room.resize(); const before = two(); place(); if (before !== two()) relayout(); } });
+    addEventListener('resize', () => { if (B.open) { window.Room && Room.resize(); if (B.zoom) zoom(false); if ($('#rrBook').classList.contains('single') === two()) relayout(); else place(); } });
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', bind) : bind();
 
