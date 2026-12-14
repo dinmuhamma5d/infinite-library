@@ -500,6 +500,14 @@
     furniture(shelf, 'case');
     const volumes = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
     volumes.position.set(0,.1,-.16); volumes.castShadow=true;
+    // The rear wall is visible when the reader turns away from the window.
+    add(S,new T.PlaneGeometry(8,3.6),M.wall,0,1.8,5,0,Math.PI,0,false);
+    add(S,new T.PlaneGeometry(8,1),M.panel,0,.5,4.99,0,Math.PI,0,false);
+    R.rearBooks=[];
+    for(const x of [-1.42,1.42]){
+      const rear=shelf.clone(); rear.position.set(x,0,4.78); rear.rotation.y=Math.PI; S.add(rear);
+      R.rearBooks.push(rear.children.find(m=>m.isInstancedMesh));
+    }
     const plant = new T.Group(); S.add(plant); R.plantProc = plant;
     const pot = add(plant, new T.CylinderGeometry(.22, .17, .4, 16), new T.MeshStandardMaterial({ color: 0x8a4a2a, roughness: .8 }), -2.4, .2, -2.55);
     const leaf = new T.MeshStandardMaterial({ color: 0x3f6b2e, roughness: .7, side: T.DoubleSide });
@@ -757,11 +765,34 @@
 
   // ---------- per-frame ----------
   let lastT = performance.now();
+  const windowFrustum = new T.Frustum(), viewProjection = new T.Matrix4();
+  const windowBounds = new T.Box3(new T.Vector3(WIN.x0,WIN.y0,WIN.z-.1),new T.Vector3(WIN.x1,WIN.y1,WIN.z));
+  function moveReader(dt) {
+    const {keys,x,z,yaw,pitch} = R.walk;
+    const held = (a,b) => Number(keys.has(a) || keys.has(b));
+    const right = x + held('KeyD','ArrowRight') - held('KeyA','ArrowLeft');
+    const forward = z + held('KeyW','ArrowUp') - held('KeyS','ArrowDown');
+    const step = 2.15 * Math.min(dt,.07) / Math.max(1,Math.hypot(right,forward));
+    const c = Math.cos(yaw), s = Math.sin(yaw), p = R.camera.position;
+    function clear(x,z) {
+      if (Math.abs(x)>3.74 || z< -2.5 || z>4.74) return false;
+      if (x< -3.3 && z> -2 && z<.8 || Math.abs(x)<2.85 && z>4.28) return false;
+      if (x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
+      if (R.mode==='standing') return Math.hypot(x-1.85,z+1.95)>.63;
+      return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
+    }
+    const nx = p.x + (right*c + forward*s)*step, nz = p.z + (right*s - forward*c)*step;
+    if (clear(nx,p.z)) p.x=nx;
+    if (clear(p.x,nz)) p.z=nz;
+    R.look.set(p.x+s*Math.cos(pitch),p.y+Math.sin(pitch),p.z-c*Math.cos(pitch));
+  }
+
   function frame(now) {
     if (!R.on) return; R.frameId = requestAnimationFrame(frame);
     // The page is animated independently in CSS. Leave the GPU free during turns.
     const busy = R.cb.busy?.();
-    if (!R.camT && !R.reproject && now-lastT < (busy ? 140 : 32)) return;
+    const moving = R.walk && (R.walk.changed || R.walk.keys.size || R.walk.x || R.walk.z);
+    if (!moving && !R.camT && !R.reproject && now-lastT < (busy ? 140 : 32)) return;
     const dt = Math.min(.15, (now - lastT) / 1000); lastT = now; const t = (now - R.t0) / 1000;
     // ease toward the target environment (smooth weather / time transitions)
     R.cur = blend(R.cur, R.tgt, 1 - Math.exp(-dt * 1.6)); const E = R.cur;
@@ -819,27 +850,39 @@
     const gu = R.glass.material.uniforms; gu.uTime.value = t; gu.uRain.value = E.glass; gu.uFrost.value = E.frost;
     R.renderer.toneMappingExposure = .95 + (1 - outB) * .25;
     // camera
-    const moved = R.camT || R.reproject;
+    const moved = moving || R.camT || R.reproject;
+    if (R.walk && moved) { R.walk.changed=false; moveReader(dt); }
     if (R.camT) { const k = Math.min(1, (now - R.camT.t0) / 900), e = 1 - Math.pow(1 - k, 3); R.camera.position.lerpVectors(R.camT.p0, R.camT.p1, e); R.look.lerpVectors(R.camT.l0, R.camT.l1, e); if (k >= 1) R.camT = null; }
     const rd = R.renderer;
     if (moved) {
       R.camera.lookAt(R.look);
       R.camera.updateMatrixWorld();
       R.reproject = false;
-      // Only shade the outdoor scene through the visible window.
-      const box = new T.Box3().setFromObject(R.glass);
-      box.applyMatrix4(new T.Matrix4().multiplyMatrices(R.camera.projectionMatrix, R.camera.matrixWorldInverse));
-      const w = rd.domElement.clientWidth/2, h = rd.domElement.clientHeight/2;
-      const x = Math.max(0, Math.floor((box.min.x+1)*w)-4), y = Math.max(0, Math.floor((box.min.y+1)*h)-4);
-      rd.setScissor(x, y, Math.max(0, Math.ceil((box.max.x+1)*w)+4-x), Math.max(0, Math.ceil((box.max.y+1)*h)+4-y));
+      const close = R.camera.position.z > 1.8;
+      for (const books of R.rearBooks) {
+        books.geometry = close ? Bindings.folio : Bindings.distant;
+        books.material = close ? Bindings.material : Bindings.farMaterial;
+      }
+      if (R.walk) {
+        R.windowVisible = windowFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(R.camera.projectionMatrix,R.camera.matrixWorldInverse)).intersectsBox(windowBounds);
+      } else {
+        // Only shade the outdoor scene through the visible window.
+        const box = new T.Box3().setFromObject(R.glass);
+        box.applyMatrix4(new T.Matrix4().multiplyMatrices(R.camera.projectionMatrix, R.camera.matrixWorldInverse));
+        const w = rd.domElement.clientWidth/2, h = rd.domElement.clientHeight/2;
+        const x = Math.max(0, Math.floor((box.min.x+1)*w)-4), y = Math.max(0, Math.floor((box.min.y+1)*h)-4);
+        rd.setScissor(x, y, Math.max(0, Math.ceil((box.max.x+1)*w)+4-x), Math.max(0, Math.ceil((box.max.y+1)*h)+4-y));
+      }
       // Frame the garden gate and tiled roof in the narrow view above the desk.
-      const garden = R.sceneryId === 'japanese' && R.mode === 'sitting' && R.layout === 'eye';
+      const garden = !R.walk && R.sceneryId === 'japanese' && R.mode === 'sitting' && R.layout === 'eye';
       R.dome.rotation.y = garden ? .32 : 0;
       R.dome.position.y = garden ? -340 : -85;
       R.cb.frame?.(t);
     }
     rd.clear();
-    rd.setScissorTest(true); rd.render(R.out, R.camera); rd.setScissorTest(false);
+    rd.setScissorTest(!R.walk);
+    if (!R.walk || R.windowVisible) rd.render(R.out, R.camera);
+    rd.setScissorTest(false);
     rd.clearDepth(); rd.render(R.in, R.camera);
   }
 
@@ -909,6 +952,35 @@
       R.cb = opts.cb || {};
       showScenery(R.sceneryId); placeBook(); setCamera(false);
       addEventListener('resize', () => this.resize());
+    },
+    walk(input, pages) {
+      R.walk=input; R.camT=null; R.reproject=true;
+      if (input) {
+        // Bake the visible text once so the pages can be occluded by furniture.
+        const print = tex(1040,720,g=>{
+          g.fillStyle='#302319'; g.font='17px Georgia';
+          pages.forEach((text,i)=>{
+            let line='',y=72;
+            for (const word of text.split(/\s+/)) {
+              if (g.measureText(line+word).width>422) {
+                g.fillText(line,49+i*520,y); y+=22; line='';
+                if (y>670) return;
+              }
+              line+=word+' ';
+            }
+            g.fillText(line,49+i*520,y);
+          });
+        });
+        R.print=add(R.book,new T.PlaneGeometry(.6,.415),new T.MeshBasicMaterial({map:print,transparent:true,depthWrite:false}),0,.04,0,-Math.PI/2,0,0,false);
+        R.camera.position.set(1.5,1.58,1.18);
+        R.camera.fov=68; R.camera.updateProjectionMatrix();
+        R.book.visible=R.restSit.visible=R.restStand.visible=true;
+        invalidateShadows();
+      } else {
+        R.print.removeFromParent(); R.print.material.map.dispose();
+        R.print.material.dispose(); R.print.geometry.dispose(); R.print=null;
+        placeBook(); setCamera(false);
+      }
     },
     get ready() { return !!R.renderer; },
     start() { if (R.on || !R.renderer) return; R.on = true; R.reproject = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },

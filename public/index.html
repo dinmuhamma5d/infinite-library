@@ -546,6 +546,15 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 <style>
 #rr{position:fixed;inset:0;z-index:62;background:#0b0806;color:#efe6d4;overflow:hidden}
 #rrGl{position:absolute;inset:0}
+#rr.walking #rrGl{touch-action:none;cursor:grab}
+#rr.walking #rrGl:active{cursor:grabbing}
+#rr.walking :is(#rrLayer,#rrFoot,#rrHint,#rrTocBtn,#rrZoom,#rrMark,#rrText,#rrAsk,#rrSetBtn),#rr:not(.walking) #rrMove{display:none}
+#rrMove{position:absolute;bottom:24px;left:20px;display:flex;gap:20px;align-items:end;pointer-events:none}
+#rrPad{width:116px;height:116px;border-radius:50%;border:1px solid #e6c386aa;background:#1e140aa6;display:grid;place-items:center;touch-action:none;pointer-events:auto;user-select:none}
+#rrPad i{width:48px;height:48px;border-radius:50%;background:radial-gradient(at 35% 20%,#fff0cb,#bc8a43);box-shadow:0 4px 12px #0008}
+#rrMove span{background:#171009cf;border-radius:12px;padding:10px 14px;font-size:13px;max-width:360px}
+@media(max-width:760px){#rr:not(.walking) #rrTop{gap:4px;padding-inline:6px}#rr:not(.walking) #rrWalk span{display:none}#rrMove{right:12px;left:12px;gap:8px}#rrPad{flex-shrink:0}}
+@media(max-width:360px){#rr:not(.walking) .rr-t{display:none}#rrTop{justify-content:space-between}}
 #rrLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #rrLens{position:absolute;left:0;top:0;width:min(420px,92vw);height:min(172px,24vh);border:2px solid #dfbc78;border-radius:28px;box-shadow:0 8px 32px #120b06a8,0 0 0 3px #47331e;overflow:hidden;pointer-events:none;z-index:4;contain:strict}
 #rrLens .rr-book{pointer-events:none}
@@ -624,6 +633,9 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 </style>
 <div id="rr" class="hidden" role="dialog" aria-label="Reading room">
   <div id="rrGl"></div>
+  <div id="rrMove"><div id="rrPad" aria-label="Movement joystick"><i></i></div>
+    <span><b class="rr-hide-s">WASD / ↑ ↓ ← → · Esc to read<br></b>Joystick to move · Drag to look around</span>
+  </div>
   <div id="rrLayer"><div class="rr-book" id="rrBook"><div class="rr-pg L" id="rrL"></div><div class="rr-pg R" id="rrR"></div><div id="rrShade"></div><div class="rr-leaf" id="rrLeaf"><div class="rr-pg" id="rrLeafF"></div><div class="rr-pg" id="rrLeafB"></div></div></div></div>
   <div id="rrLens" aria-hidden="true" class="hidden"></div>
   <div id="rrScale" class="hidden">
@@ -635,6 +647,10 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <button class="rr-b" id="rrBack" aria-label="Close the book">←</button>
     <button class="rr-b" id="rrTocBtn" aria-label="Contents">☰</button>
     <div class="rr-t"><b id="rrTitle"></b><span id="rrSub"></span></div>
+    <button class="rr-b" id="rrWalk" aria-label="Walk around the room" title="Walk around the room" aria-pressed="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M5 13l2-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2"/></svg>
+      <span>Walk</span>
+    </button>
     <button class="rr-b" id="rrZoom" aria-label="Magnifier" aria-pressed="false" title="Magnifier · move over the text or drag with a finger">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7M7 10h6M10 7v6"/></svg>
     </button>

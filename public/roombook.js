@@ -103,7 +103,7 @@
     if (B.page - step >= 0) return { ch: B.ch, page: B.page - step }; if (B.ch > 0) { const m = pagesOf(B.ch - 1).length; return { ch: B.ch - 1, page: norm(m - 1) }; } return null;
   }
   function turn(dir, opts = {}) {
-    if (B.turning) return Promise.resolve(false);
+    if (B.turning || B.walking) return Promise.resolve(false);
     const t = target(dir); if (!t) return Promise.resolve(false);
     if (B.zoom) $('#rrLens').classList.add('hidden');
     B.turning = true;
@@ -236,7 +236,7 @@
   // ---------- placing the book: on the 3D desk, or in front ----------
   function place() {
     const book = $('#rrBook'), layer = $('#rrLayer');
-    if (!B.open) return;
+    if (!B.open || B.walking) return;
     const dbl = two(); const w = dbl ? PW * 2 : PW;
     if (isDesk() && window.Room && Room.ready) {
       const e = Room.bookMatrix(PW * 2, PH);
@@ -361,7 +361,72 @@
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
   }
+  const walkInput = {keys:new Set(), x:0, z:0};
+  function resetWalk() {
+    walkInput.keys.clear(); walkInput.x=walkInput.z=0;
+    $('#rrPad i').style.transform='';
+  }
+  function walk(on) {
+    if (!window.Room?.ready || (B.turning && on)) return;
+    zoom(false); resetWalk();
+    toggleDrawer('#rrToc',false); toggleDrawer('#rrSet',false);
+    B.walking=on;
+    $('#rr').classList.toggle('walking',on);
+    const btn=$('#rrWalk');
+    btn.classList.toggle('on',on);
+    btn.setAttribute('aria-pressed',String(on));
+    btn.title=on?'Back to book':'Walk around the room';
+    btn.setAttribute('aria-label',btn.title);
+    btn.querySelector('span').textContent=on?'Back to book':'Walk';
+    walkInput.yaw=-.52; walkInput.pitch=-.13;
+    const pages = [$('#rrL .rr-in').textContent, two() ? $('#rrR .rr-in').textContent : ''];
+    Room.walk(on ? walkInput : null, pages);
+    if (!on) place();
+  }
+  function bindWalk() {
+    $('#rrWalk').onclick=()=>walk(!B.walking);
+    const pad=$('#rrPad'), view=$('#rrGl');
+    for (const el of [pad,view]) {
+      let id=null, lastX, lastY;
+      el.onpointerdown=e=>{
+        if (!B.walking || id!==null || e.button!==0) return;
+        el.setPointerCapture(id=e.pointerId);
+        lastX=e.clientX; lastY=e.clientY;
+        if (el===pad) el.onpointermove(e);
+      };
+      el.onpointermove=e=>{
+        if (!B.walking || e.pointerId!==id) return;
+        if (el===pad) {
+          const r=pad.getBoundingClientRect(), x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+          const length=Math.max(34,Math.hypot(x,y));
+          walkInput.x=x/length; walkInput.z=-y/length;
+          pad.firstElementChild.style.transform='translate('+34*x/length+'px,'+34*y/length+'px)';
+        } else {
+          walkInput.yaw-=(e.clientX-lastX)*.005;
+          walkInput.pitch=Math.max(-1.38,Math.min(1.38,walkInput.pitch-(e.clientY-lastY)*.005));
+          lastX=e.clientX; lastY=e.clientY;
+          walkInput.changed=true;
+        }
+      };
+      el.onlostpointercapture=e=>{
+        if (id!==e.pointerId) return;
+        id=null;
+        if (el===pad) { walkInput.x=walkInput.z=0; pad.firstElementChild.style.transform=''; }
+      };
+    }
+    addEventListener('blur',resetWalk);
+    addEventListener('keyup',e=>walkInput.keys.delete(e.code));
+    addEventListener('keydown',e=>{
+      if (!B.walking) return;
+      if (e.key==='Escape') walk(false);
+      else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) walkInput.keys.add(e.code);
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    },true);
+  }
+
   function close() {
+    if (B.walking) walk(false);
     if (!B.open) return; B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false);
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
@@ -369,7 +434,7 @@
     B.cb.close && B.cb.close();
   }
   function bind() {
-    bindDrag(); bindSettings();
+    bindDrag(); bindSettings(); bindWalk();
     changeFactor(0);
     $('#rrZoom').onclick = () => {
       if (B.turning) return;
@@ -394,7 +459,7 @@
     $('#rrAsk').onclick = () => B.cb.ask && B.cb.ask();
     $('#rrText').onclick = () => { const loc = B.loc; close(); B.cb.textView && B.cb.textView(loc); };
     addEventListener('keydown', e => {
-      if (!B.open || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
+      if (!B.open || B.walking || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
       else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else close(); }
