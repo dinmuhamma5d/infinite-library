@@ -485,32 +485,106 @@ async function loadBook(id, onProg) {
   } else text = await res.text();
   const data = JSON.parse(text); cache.set(id, data); return data;
 }
+// Animate the cover while the book loads, then fly through the fold once WebGL is ready.
+let flight;
+function beginFlight(b, alreadyOpen) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div');
+  el.id = 'bookFlight';
+  el.innerHTML = '<div class="flightVolume" aria-hidden="true"><div class="flightPage"></div>' +
+    '<div class="flightLeaf"></div>'.repeat(5) + '<div class="flightCover">' + coverSVG(b) +
+    '</div></div><div class="flightGlow"></div><button type="button">Пропустить ›</button>';
+  document.body.append(el);
+  const volume=el.firstElementChild, glow=volume.nextElementSibling;
+  const animate=(node,frames,duration,delay=0,easing='ease-in-out') =>
+    node.animate(frames,{duration,delay,easing,fill:'both'});
+  const opening=alreadyOpen ? 0 : 1080;
+  let release;
+  const unfolded=new Promise(resolve=>{release=resolve;});
+  const unfold=animate(volume,[{transform:'translateX(0) rotateX(14deg) rotateY(-17deg) scale(.8)'},
+    {transform:'translateX(50%) rotateX(9deg)'}],opening);
+  unfold.onfinish=release;
+  animate(volume.lastElementChild,[{transform:'translateZ(7px) rotateY(0)'},{transform:'translateZ(0) rotateY(-179deg)'}],opening*.73,opening*.14);
+  [...volume.querySelectorAll('.flightLeaf')].reverse().forEach((leaf,i)=>{
+    animate(leaf,[{transform:'translateZ('+(5-i)+'px) rotateY(0)'},{transform:'translateZ(4px) rotateY(-174deg)'}],opening*.54,opening*(.29+i*.07));
+  });
+  const stop=(skip=true)=>{
+    if (!el.isConnected) return;
+    release(); el.remove(); flight=null;
+    document.removeEventListener('keydown',key,true);
+    if (skip && window.Room?.ready) Room.finishEntry();
+  };
+  function key(e) {
+    if (['Escape','Enter',' '].includes(e.key)) { e.preventDefault(); stop(); }
+    e.stopImmediatePropagation();
+  }
+  document.addEventListener('keydown',key,true);
+  el.onclick=stop;
+  const start=performance.now();
+  return {stop, unfolded, print(ch,pi){
+    const excerpt=ch.p.slice(pi,pi+18).join(' ').replace(/_/g,'').slice(0,2200);
+    const right=volume.firstElementChild;
+    right.textContent=excerpt;
+    const left=document.createElement('span');
+    left.textContent=b.title;
+    right.nextElementSibling.append(left);
+  }, enter(){
+    if (!el.isConnected) return;
+    const wait=Math.max(0,opening+150-(performance.now()-start));
+    const dive=animate(volume,[{transform:'translateX(50%) rotateX(9deg)'},{transform:'translateX(50%) rotateX(0deg) translateZ(1000px)'}],710,wait,'cubic-bezier(.48,.01,.8,.4)');
+    animate(glow,[{opacity:0,transform:'scale(.12)'},{opacity:1,transform:'scale(3.6)'}],570,wait+105,'ease-in');
+    for(let i=0;i<44;i++){
+      const ray=document.createElement('i'); ray.className='flightRay'; el.append(ray);
+      const angle='rotate('+i*137.5+'deg) ';
+      animate(ray,[{opacity:0,transform:angle+'translateY(1vmin) scaleY(.02)'},{opacity:.85,offset:.55},{opacity:0,transform:angle+'translateY(66vmax) scaleY(2)'}],490,wait+120+Math.random()*240,'ease-in');
+    }
+    dive.onfinish=()=>{
+      if (!el.isConnected) return;
+      window.Room?.enterStudy();
+      animate(el,[{opacity:1},{opacity:0}],420).onfinish=()=>stop(false);
+    };
+  }};
+}
 async function openReader(id, opts = {}) {
   let b = book(id); if (!b) { try { b = registerBook(await api('/api/book/' + id)); } catch (_) { return toast('Book not found.'); } }
   if (worldReady) World.pause();
+  flight?.stop();
+  const immersive=window.RoomBook && opts.mode !== 'text' && (opts.mode === 'room' || Store.get('prefs')?.reader !== 'text') && opts.hit == null;
+  const useFlight = immersive && opts.mode !== 'room';
+  if (useFlight) flight=beginFlight(b,opts.origin==='3d' && !!World._W.openBook);
   $('#reader').classList.remove('hidden', 'tocopen'); $('#rTitle').textContent = b.title; $('#rSub').textContent = b.author + ' · ' + room(b.room).name;
   $('#text').innerHTML = `<h2>${esc(b.title)}</h2><p class="muted" style="text-align:center;text-indent:0" id="rLoad">Opening the book…</p>`;
   $('#toc').innerHTML = ''; $('#rside').classList.add('hidden');
-  R = { id, b, data: null, ch: 0, origin: opts.origin || view };
+  const request = { id, b, data: null, ch: 0, origin: opts.origin || view };
+  R = request;
   Store.set('h_' + id, { type: 'history', bookId: id, at: Date.now() });
   let data;
   try { data = await loadBook(id, n => { const l = $('#rLoad'); if (l) l.textContent = `Opening the book… ${Math.round(n / 1024)} KB`; }); }
-  catch (e) { $('#text').innerHTML = `<h2>${esc(b.title)}</h2><p style="text-indent:0">This book could not be loaded (${esc(e.message)}). Check your connection and try again.</p>`; return; }
-  if (!R || R.id !== id) return;
+  catch (e) { if (R !== request) return; flight?.stop(); $('#text').innerHTML = `<h2>${esc(b.title)}</h2><p style="text-indent:0">This book could not be loaded (${esc(e.message)}). Check your connection and try again.</p>`; return; }
+  if (R !== request) return;
   R.data = data;
   const p = progressOf(id);
   const ch = opts.chapter ?? (p ? p.ch : 0), pi = opts.pi ?? (opts.chapter != null ? 0 : p ? p.pi : 0), w = opts.w ?? (opts.chapter != null || opts.pi != null ? 0 : p ? p.w || 0 : 0);
-  const prefText = (Store.get('prefs') || {}).reader === 'text';
-  if (window.RoomBook && opts.mode !== 'text' && (opts.mode === 'room' || !prefText) && opts.hit == null) { openRoom(b, data, Math.min(ch, data.chapters.length - 1), pi, w); return; }
+  if (immersive) {
+    const chapter=Math.min(ch,data.chapters.length-1);
+    if (flight) {
+      flight.print(data.chapters[chapter],pi);
+      await flight.unfolded;
+      if (R !== request) return;
+    }
+    openRoom(b,data,chapter,pi,w,!useFlight);
+    return;
+  }
   renderToc(); goChapter(Math.min(ch, data.chapters.length - 1), pi, opts.hit);
   updateChatCtx();
 }
 // ---------- reading room ----------
 let roomSaveT = null;
 function roomMarks(id) { return Store.all('b_').filter(m => m.bookId === id).map(m => ({ id: m.id, ch: m.ch, pi: m.pi, w: m.w || 0, label: m.label })); }
-function openRoom(b, data, ch, pi, w) {
+function openRoom(b, data, ch, pi, w, animate) {
   $('#reader').classList.add('hidden'); R.room = true; savePrefs({ reader: 'room' });
-  RoomBook.open({ book: b, data, ch, pi, w, marks: roomMarks(b.id), settings: Store.get('room') || null, quality, cb: {
+  const intro = flight;
+  RoomBook.open({ animate, book: b, data, ch, pi, w, marks: roomMarks(b.id), settings: Store.get('room') || null, quality, cb: {
     location: loc => { R.ch = loc.ch; R.loc = loc; R.pct = loc.pct; clearTimeout(roomSaveT); roomSaveT = setTimeout(() => { const prev = progressOf(b.id); if (prev && prev.ch === loc.ch && prev.pi === loc.pi && (prev.w || 0) === loc.w) return; Store.set('p_' + b.id, { type: 'progress', bookId: b.id, ch: loc.ch, pi: loc.pi, w: loc.w, pct: loc.pct, chTitle: loc.chTitle, at: Date.now() }); }, 1200); updateChatCtx(); },
     mark: m => { const id = 'b_' + rid(); m.id = id; Store.set(id, { type: 'bookmark', bookId: b.id, ch: m.ch, pi: m.pi, w: m.w, label: m.label, at: Date.now() }); toast('Bookmarked'); },
     unmark: m => { if (m.id) Store.del(m.id); toast('Bookmark removed'); },
@@ -522,10 +596,13 @@ function openRoom(b, data, ch, pi, w) {
     toast,
     textView: loc => { savePrefs({ reader: 'text' }); openReader(b.id, { origin: R ? R.origin : view, chapter: loc.ch, pi: loc.pi, mode: 'text' }); },
     close: () => { clearTimeout(roomSaveT); if (R && R.loc) { const loc = R.loc; Store.set('p_' + b.id, { type: 'progress', bookId: b.id, ch: loc.ch, pi: loc.pi, w: loc.w, pct: loc.pct, chTitle: loc.chTitle, at: Date.now() }); } afterReaderClose(); }
-  } });
+  } }).then(() => {
+    if (intro) requestAnimationFrame(() => requestAnimationFrame(intro.enter));
+  }).catch(err => { intro?.stop(); console.error(err); });
   updateChatCtx();
 }
 function afterReaderClose() {
+  flight?.stop();
   if (!R) return; const o = R.origin; R = null; updateChatCtx();
   if (worldReady) World.closeBook();
   if (o === '3d' || view === 'library') { if (view !== 'library') show('library'); else if (worldReady) World.resume(); }

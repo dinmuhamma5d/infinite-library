@@ -950,6 +950,19 @@
       showScenery(R.sceneryId); placeBook(); setCamera(false);
       addEventListener('resize', () => this.resize());
     },
+    enterStudy() {
+      if (!R.on) return;
+      // Approach over the chair, landing at the reader's chosen camera.
+      const standing = R.mode==='standing';
+      R.camera.position.set(standing ? 2.6 : 1.25, 2.15, .65);
+      R.look.set(standing ? 1.7 : 0, 1.08, -2.25);
+      setCamera(true);
+      R.camT.entry=true;
+    },
+    finishEntry() {
+      if (!R.camT?.entry) return;
+      R.camT=null; setCamera(false); R.reproject=true;
+    },
     walk(input, pages) {
       R.walk=input; R.camT=null; R.reproject=true;
       if (input) {

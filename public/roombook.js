@@ -441,6 +441,7 @@
     $('#rrTitle').textContent = B.book.title; $('#rrSub').textContent = B.book.author;
     styleVars($('#rrBook'));
     try { await Promise.race([document.fonts.load(B.s.size+'px '+FONTS[B.s.font]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
+    if (!B.open || B.book!==opts.book) return;
     if (window.Room) {
       if (!Room.ready) Room.init($('#rrGl'), { quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
