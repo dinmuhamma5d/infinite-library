@@ -1,6 +1,13 @@
 // Use only with the isolated local test server. No production credentials.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const describe = require('../lib/storage');
+assert.equal(describe('dpg-test-a').storage, 'postgres');
+assert.equal(describe('dpg-test-a', '*.frankfurt-postgres.render.com').storage, 'frankfurt');
+assert.equal(describe('dpg-test-a.frankfurt-postgres.render.com.example').storage, 'postgres');
+assert.equal(describe('other', null, 'frankfurt').storage, 'postgres');
+assert.equal(describe('ep-test.eu-central-1.aws.neon.tech').storage, 'frankfurt');
+assert.equal(describe('aws-0-ap-southeast-1.pooler.supabase.com').storage, 'singapore');
 const base = 'http://127.0.0.1:4452/api/';
 async function request(endpoint, method = 'GET', body, session = {}, status = 200) {
   const res = await fetch(base + endpoint, {

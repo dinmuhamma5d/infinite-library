@@ -17,7 +17,7 @@ const TEXT_DIR = path.join(os.tmpdir(), 'il-texts'); fs.mkdirSync(TEXT_DIR, { re
 
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
-let storage = 'memory';
+let storage = 'memory', provider = null;
 const POLICY = '2026-12-15.1';
 const registration = process.env.IL_REGISTRATION === 'enabled' && !!process.env.DATABASE_URL;
 const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
@@ -38,9 +38,9 @@ async function initDb() {
   // Only disclose a known region of the connected database. Internal Render names omit it.
   const client = await pool.connect();
   try {
-    const host = client.connectionParameters.host;
-    const region = /^dpg-[a-z0-9-]+\.(frankfurt|oregon|ohio|virginia|singapore)-postgres\.render\.com$/i.exec(host)?.[1];
-    storage = region?.toLowerCase() || 'postgres';
+    const describeStorage = require('./lib/storage');
+    const cert = client.connection.stream.getPeerCertificate?.();
+    ({ storage, provider } = describeStorage(client.connectionParameters.host, cert?.subject?.CN, process.env.RENDER_REGION));
   } finally { client.release(); }
   console.log('database ready');
 }
@@ -150,7 +150,7 @@ app.use(['/api/config', '/api/docs', '/api/account', '/api/librarian', '/api/log
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error('Request failed', e.code || e.name); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
 
-app.get('/api/config', (req, res) => res.json({ registration, storage, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
+app.get('/api/config', (req, res) => res.json({ registration, storage, provider, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
 
 app.post('/api/register', wrap(async (req, res) => {
   if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
