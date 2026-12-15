@@ -440,23 +440,11 @@
 
     // A curled ginger tabby on the reading ledge.
     const cat=R.cat=group(S,.57,.99,-2.79);
-    const fur=finish(0xd67932), cream=finish(0xffe4b6), stripe=finish(0x7e351c);
-    oval(cat,fur,.048,.081,0,.187,.092,.116);
-    const head=group(cat,-.086,.105,.05); head.rotation.z=.13;
-    oval(head,fur,0,0,0,.102,.088,.082);
     const lids=finish(0x301a1a);
-    for(const s of [-1,1]){
-      add(head,new T.ConeGeometry(.047,.096,4),fur,s*.066,.071,0,0,0,-s*.28);
-      add(head,new T.ConeGeometry(.025,.058,4),finish(0xc16a58),s*.066,.076,.021,0,0,-s*.28);
-      oval(head,cream,s*.018,-.026,.073,.029,.021,.015);
-      curve(head,lids,.0035,[[s*.021,.002,.08],[s*.04,-.004,.076],[s*.059,.004,.066]]);
-      oval(cat,cream,-.106+s*.043,.022,.118,.041,.022,.034);
-    }
-    oval(head,lids,0,-.014,.089,.011,.007,.005);
-    for(let i=-1;i<=1;i++) oval(head,stripe,i*.022,.055,.061,.006,.026,.005).rotation.x=-.68;
-    curve(cat,fur,.032,[[.19,.084,0],[.214,.052,.064],[.142,.036,.133],[.027,.035,.148],[-.033,.04,.125]]);
-    oval(cat,cream,-.026,.04,.129,.039,.032,.032);
-    for(let i=0;i<3;i++) oval(cat,stripe,.05+i*.042,.035,.148-i*.004,.009,.034,.033);
+    const pet=R.ledgeCat=window.makeCat(T,{ledge:true,spots:{sill:{x:0,y:0,z:0,heading:-1.53,pose:'sleep'}}});
+    cat.add(pet.group);
+    cat.scale.setScalar(.84);
+    R.ledgePick={pick:[pet.hit],onPick:(_,eye)=>pet.poke(eye)};
 
     // Raised stone firebox, brass surround and stacked logs.
     add(hearth,BOXG(2.85,2.2,.15),M.stone,0,2,-.13);
@@ -811,7 +799,7 @@
     invalidateShadows(); R.dirty = true; R.reproject = true;
   }
   function pickAt(clientX, clientY) {
-    const k = R.kindDef; if (!k || !k.pick || !k.pick.length) return false;
+    const k = R.kindDef || R.ledgePick; if (!k || !k.pick || !k.pick.length) return false;
     const r = R.renderer.domElement.getBoundingClientRect(), v = new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1);
     const ray = new T.Raycaster(); ray.setFromCamera(v, R.camera);
     const hit = ray.intersectObjects(k.pick, false)[0]; if (!hit) return false;
@@ -1062,6 +1050,10 @@
       R.hemi.intensity=(.88+.32*outB)*R.light;
     } else R.hemi.groundColor.set(0x3a2a1a);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
+    if (R.cat.visible) {
+      R.ledgeCat.tick(t,dt);
+      if (R.ledgeCat.state.petting) R.dirty=true;
+    }
     if (R.kindDef && R.kindDef.tick && R.kindDef.tick(t, dt)) R.dirty = true;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light * R.fireBoost; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
     R.glass.visible = (R.interior==='study'||R.interior==='tea') && (E.glass > .001 || E.frost > .001);
@@ -1083,7 +1075,10 @@
     R.renderer.toneMappingExposure = .95 + (1 - outB) * .25;
     // camera
     const moved = moving || R.camT || R.reproject;
-    if (moved) R.cat.position.x = R.walk ? .57 : clamp(R.camera.aspect * .56 - .29, -.025, .57);
+    if (moved) {
+      R.cat.position.x = R.walk ? .57 : clamp(R.camera.aspect * .56 - .29, .018, .57);
+      R.cat.scale.setScalar(R.walk ? .84 : clamp(R.camera.aspect*1.47,.53,.84));
+    }
     if (R.walk && moved) { R.walk.changed=false; moveReader(dt); }
     if (R.camT) { const k = Math.min(1, (now - R.camT.t0) / 900), e = 1 - Math.pow(1 - k, 3); R.camera.position.lerpVectors(R.camT.p0, R.camT.p1, e); R.look.lerpVectors(R.camT.l0, R.camT.l1, e); if (k >= 1) R.camT = null; }
     const rd = R.renderer;
@@ -1190,7 +1185,7 @@
 
   // ---------- public API ----------
   window.Room = {
-    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, defineKind, removeKind, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef && R.kindDef.cat; },
+    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, defineKind, removeKind, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef ? R.kindDef.cat : R.ledgeCat; },
     init(container, opts = {}) {
       if (R.renderer) return;
       build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;

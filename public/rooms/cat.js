@@ -1,12 +1,7 @@
-// Infinite Library — a simple low-poly cat for the reading rooms (prototype).
-// window.makeCat(THREE, { spots, coat }) returns { group, tick(t, dt), poke(), hit }.
-//   spots: named places the cat likes, each { x, y, z, heading, pose, floor? , route? }.
-//   The cat walks between floor spots along their route points and jumps up to raised spots.
-// Poses: 'sleep' (curled, breathing), 'sit' (tail sways, sometimes washes), 'walk', 'loaf'.
-// Everything here is a placeholder shape: swap the meshes for a modelled cat later,
-// keeping the same group names (body, head, legs, tail) and the animation keeps working.
+// Articulated Blender tabby, with shared geometry and per-cat animation.
 (function () {
   'use strict';
+  let model;
   window.makeCat = function (T, opts = {}) {
     const coat = new T.MeshStandardMaterial({ color: opts.coat || 0xc4762f, roughness: .85 });
     const light = new T.MeshStandardMaterial({ color: opts.chest || 0xf0dcc0, roughness: .9 });
@@ -15,35 +10,92 @@
     const eyeMat = new T.MeshStandardMaterial({ color: 0x9bbf3a, roughness: .2, emissive: 0x2a3a08, emissiveIntensity: .6 });
     const mesh = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
 
-    // ---- body parts (all sizes in metres; the cat is about 45 cm long) ----
-    const root = new T.Group(); root.name = 'cat';
-    const hips = new T.Group(); hips.position.set(0, .15, -.12); root.add(hips);            // pivot for sitting up
-    const body = mesh(new T.SphereGeometry(.1, 18, 12), coat, hips, 0, .02, .13); body.scale.set(1, .82, 2.05);
-    mesh(new T.SphereGeometry(.07, 14, 10), light, hips, 0, -.01, .25).scale.set(1, .9, 1.4); // pale chest
-    const neck = new T.Group(); neck.position.set(0, .07, .3); hips.add(neck);
-    const head = new T.Group(); head.position.set(0, .07, .04); neck.add(head);
-    mesh(new T.SphereGeometry(.075, 18, 12), coat, head).scale.set(1.05, .92, 1);
-    mesh(new T.SphereGeometry(.036, 12, 8), light, head, 0, -.025, .058).scale.set(1.2, .8, 1); // muzzle
-    mesh(new T.SphereGeometry(.009, 8, 6), pink, head, 0, -.008, .09);                         // nose
-    const ears = [];
-    for (const s of [-1, 1]) {
-      const ear = mesh(new T.ConeGeometry(.032, .07, 4), coat, head, s * .045, .07, -.005); ear.rotation.set(-.15, Math.PI / 4, s * -.32); ears.push(ear);
-      const eye = mesh(new T.SphereGeometry(.013, 10, 8), eyeMat, head, s * .03, .012, .062); eye.scale.set(1, 1, .5);
-      mesh(new T.SphereGeometry(.006, 6, 4), dark, eye, 0, 0, .012).scale.set(.5, 1.6, .6); // pupil
+    const root=new T.Group(); root.name='cat';
+    const hips=new T.Group(), head=new T.Group();
+    root.add(hips,head);
+    const legs=[], eyes=[], ears=[];
+    function mount(parent,name,x=0,y=0,z=0) {
+      const node=new T.Group(); node.name=name; node.position.set(x,y,z); parent.add(node);
+      return node;
     }
-    const legGeo = new T.CylinderGeometry(.018, .015, .15, 8); legGeo.translate(0, -.075, 0);
-    const pawGeo = new T.SphereGeometry(.022, 8, 6);
-    const legs = [];
-    for (const [x, z, front] of [[-.05, .25, 1], [.05, .25, 1], [-.055, 0, 0], [.055, 0, 0]]) {
-      const pivot = new T.Group(); pivot.position.set(x, 0, z); hips.add(pivot);
-      mesh(legGeo, coat, pivot); const paw = mesh(pawGeo, light, pivot, 0, -.15, .008); paw.scale.set(1, .6, 1.3);
-      legs.push({ pivot, front, phase: (front ? 0 : Math.PI) + (x < 0 ? 0 : Math.PI) });
+    const neck=mesh(new T.SphereGeometry(1,14,10),coat,root);
+    const body=mount(hips,'Torso'), face=mount(head,'Face');
+    mesh(new T.SphereGeometry(1,12,8),coat,body,0,.015,.12).scale.set(.102,.098,.21);
+    mesh(new T.SphereGeometry(.093,16,12),coat,face);
+    mesh(new T.SphereGeometry(.039,10,8),light,face,0,-.026,.068);
+    mesh(new T.SphereGeometry(.01,8,6),pink,face,0,-.016,.104);
+    for(const s of [-1,1]){
+      const key=s<0?'L':'R';
+      const ear=mount(head,'Ear'+key,s*.052,.04,0); ears.push(ear);
+      mesh(new T.ConeGeometry(.035,.08,5),coat,ear,0,.035,0);
+      const eye=mount(head,'Eye'+key,s*.039,.011,.076); eyes.push(eye);
+      mesh(new T.SphereGeometry(.018,10,8),dark,eye);
+      const lid=mesh(new T.TorusGeometry(.021,.0024,5,12,2.18),dark,head,s*.039,.02,.082);
+      lid.rotation.z=3.62; eye.userData.lid=lid;
+      for(const front of [true,false]){
+        const node=mount(root,front?'Foreleg':'Hindleg',s*.055,0,0);
+        mesh(new T.CylinderGeometry(.027,.017,.15,8),coat,node,0,-.075,0);
+        mesh(new T.SphereGeometry(.022,8,6),light,node,0,-.153,.012);
+        legs.push({node,front,phase:(s<0?0:Math.PI)+(front?0:Math.PI*.55)});
+      }
     }
-    const tail = []; let prev = hips;
-    for (let i = 0; i < 9; i++) {
-      const seg = new T.Group(); seg.position.set(0, i ? 0 : .05, i ? -.045 : -.06); prev.add(seg);
-      const g = new T.CylinderGeometry(.017 - i * .0011, .019 - i * .0011, .05, 7); g.rotateX(Math.PI / 2); g.translate(0, 0, -.022);
-      mesh(g, i > 6 ? light : coat, seg); tail.push(seg); prev = seg;
+    const tail=mount(root,'Tail'), rings=[], tailMeshes=[];
+    for(let i=0;i<=24;i++) rings.push(new T.Matrix4());
+    const point=new T.Vector3(),rotation=new T.Euler();
+    // Each animal owns a deformable tail. All other geometry is shared.
+    function rigTail(){
+      tailMeshes.length=0;
+      tail.traverse(o=>{
+        if(!o.isMesh)return;
+        const geo=o.geometry=o.geometry.clone();
+        const p=geo.attributes.position;
+        tailMeshes.push({p,n:geo.attributes.normal,rest:p.clone(),normal:geo.attributes.normal.clone(),
+          rows:Array.from({length:p.count},(_,i)=>Math.round(-p.getZ(i)/.0175))});
+        o.frustumCulled=false;
+      });
+    }
+    const tube=new T.CylinderGeometry(.015,.025,.42,8,24);
+    tube.rotateX(-Math.PI/2); tube.translate(0,0,-.21); mesh(tube,coat,tail);rigTail();
+    if(window.THREE_ADDONS?.GLTFLoader){
+      model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=1');
+      model.then(({scene})=>{
+        for(const node of [body,face,tail,...ears,...eyes,...legs.map(l=>l.node)]){
+          const part=scene.getObjectByName(node.name).clone();
+          part.traverse(o=>{
+            if(!o.isMesh)return;
+            if(o.material.name==='Fur')o.material=coat;
+            if(o.material.name==='Bib')o.material=light;
+            if(o.material.name==='Stripe' && opts.coat)o.material=stripes;
+            o.castShadow=true;
+          });
+          node.clear();node.add(part);
+        }
+        rigTail();root.userData.blender=true;
+      }).catch(e=>console.warn('Using lightweight cat',e));
+    }
+    const stripes=coat.clone();stripes.color.multiplyScalar(.38);
+    function bendTail(t,sleep,sit,walk,pet) {
+      tail.position.set(0,hips.position.y+.03,-.187);
+      point.set(0,0,0);
+      for(let i=0;i<=24;i++){
+        const u=i/24;
+        const bend=(1-walk)*Math.min(3.05,u*6.2)+.2*Math.sin(t*1.7-u*4)*(1-sleep);
+        const lift=walk*(1.22-.68*u**3) + pet*.18*Math.sin(t*4-u*3);
+        const pitch=lift-(1-walk)*(.52+.34*sit)*Math.max(0,1-u*2.3);
+        const m=rings[i].makeRotationFromEuler(rotation.set(pitch,-bend,0,'YXZ')).setPosition(point);
+        const a=m.elements;
+        point.x-=a[8]*.0175;point.y-=a[9]*.0175;point.z-=a[10]*.0175;
+      }
+      for(const {p,n,rest,normal,rows} of tailMeshes){
+        for(let i=0;i<p.count;i++){
+          const m=rings[rows[i]];
+          point.set(rest.getX(i),rest.getY(i),0).applyMatrix4(m);
+          p.setXYZ(i,point.x,point.y,point.z);
+          point.fromBufferAttribute(normal,i).transformDirection(m);
+          n.setXYZ(i,point.x,point.y,point.z);
+        }
+        p.needsUpdate=n.needsUpdate=true;
+      }
     }
     // invisible, generous hit box so the cat is easy to tap
     const hit = new T.Mesh(new T.BoxGeometry(.34, .34, .62), new T.MeshBasicMaterial({ visible: false })); hit.position.set(0, .16, .05); root.add(hit);
@@ -74,18 +126,19 @@
     const turnTo = (h, k) => { let d = h - heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; heading += d * k; };
 
     function tick(t, dt) {
-      S.t = t; let changed = false;
-      if (S.mode === 'rest' && t > S.until && t > S.petUntil) {               // pick somewhere new
+      S.t = t;
+      if (names.length>1 && S.mode === 'rest' && t > S.until && t > S.petUntil) {               // pick somewhere new
         const choices = names.filter(n => n !== at); plan(choices[Math.floor(Math.random() * choices.length)]);
       }
-      if (S.mode === 'walk') {
-        changed = true;
+      if (S.mode === 'walk' && (t>=S.petUntil || S.path[S.seg]?.jump)) {
         const p = S.path[S.seg], from = S.from || (S.from = pos.clone());
         const d = Math.hypot(p.x - from.x, p.z - from.z) + Math.abs(p.y - from.y);
         const dur = p.jump ? .65 : Math.max(.25, d / .7); // walking speed 0.7 m/s
+        if(!p.jump) S.stride=(S.stride||0)+Math.min(dt/dur,1-S.segT)*d*Math.PI*2/.30;
         S.segT += dt / dur; const k = Math.min(1, S.segT);
         if (p.jump) {                                                          // parabolic hop
-          const e = ease(k); pos.set(from.x + (p.x - from.x) * e, from.y + (p.y - from.y) * e + Math.sin(k * Math.PI) * .35, from.z + (p.z - from.z) * e);
+          const e = ease(k);
+          pos.set(from.x+(p.x-from.x)*e, from.y+(p.y-from.y)*k+1.96*k*(1-k), from.z+(p.z-from.z)*e);
         } else pos.set(from.x + (p.x - from.x) * k, p.y, from.z + (p.z - from.z) * k);
         if (d > .01) turnTo(Math.atan2(p.x - from.x, p.z - from.z), Math.min(1, dt * 8));
         if (k >= 1) {
@@ -95,44 +148,65 @@
           }
         }
       }
-      if (S.mode === 'rest' && S.settle != null) { turnTo(S.settle, Math.min(1, dt * 3)); if (Math.abs(S.settle - heading) < .01) S.settle = null; changed = true; }
+      if (S.mode === 'rest' && S.settle != null) { turnTo(S.settle, Math.min(1, dt * 3)); if (Math.abs(S.settle - heading) < .01) S.settle = null; }
       root.position.copy(pos); root.rotation.y = heading;
 
       // pose blend: sit (0..1) and sleep (0..1)
-      const petting = t < S.petUntil, wantSit = S.pose === 'sit' || petting ? 1 : 0, wantSleep = petting ? 0 : S.pose === 'sleep' ? 1 : S.pose === 'loaf' ? .7 : 0;
+      const petting = t < S.petUntil, wantSit = S.pose === 'sit' || (petting && !opts.ledge) ? 1 : 0, wantSleep = petting ? (opts.ledge ? .63 : 0) : S.pose === 'sleep' ? 1 : S.pose === 'loaf' ? .7 : 0;
       S.sit = (S.sit ?? wantSit) + (wantSit - (S.sit ?? wantSit)) * Math.min(1, dt * 3);
       S.sleep = (S.sleep ?? wantSleep) + (wantSleep - (S.sleep ?? wantSleep)) * Math.min(1, dt * 2);
-      const walking = S.mode === 'walk' && !(S.path[S.seg] || {}).jump;
-      hips.rotation.x = -.62 * S.sit; hips.position.y = .15 - .04 * S.sit - .085 * S.sleep;
-      body.scale.y = .82 * (1 + Math.sin(t * (S.sleep > .5 ? 2.2 : 3.4)) * (S.sleep > .5 ? .05 : .02)); // breathing
-      for (const L of legs) {
-        const swing = walking ? Math.sin(t * 11 + L.phase) * .55 : 0;
-        L.pivot.rotation.x = swing + (L.front ? .62 * S.sit : -1.35 * S.sit) - (L.front ? 1.4 : -1.4) * S.sleep;
-        L.pivot.scale.y = 1 - .45 * S.sleep;
+      const walking=S.mode==='walk' && !petting;
+      const leap=walking && S.path[S.seg]?.jump ? Math.sin(Math.PI*S.segT) : 0;
+      const blend=(a,b,k)=>a+(b-a)*(1-Math.exp(-dt*k));
+      S.walk=blend(S.walk||0,+walking,10);
+      S.pet=blend(S.pet||0,+petting,6);
+      const {sleep,sit,walk,pet}=S;
+      const breath=Math.sin(t*(sleep>.5?2.2:3.1));
+      const phase=S.stride||0;
+      const bounce=walk*.007*Math.sin(phase*2);
+      hips.position.set(0,.17-.06*sit-.078*sleep+bounce,-.12);
+      hips.rotation.x=-.54*sit-.28*leap*Math.cos(Math.PI*S.segT);
+      body.scale.y=1-.11*sleep+breath*(.018+.032*sleep);
+      const grooming=S.mode==='rest' && sit>.9 && !petting && t%19>16;
+      for(const {node,front,phase:offset} of legs){
+        const a=phase+offset;
+        const step=Math.sin(a)*walk*(1-leap);
+        const wash=grooming && front && node.position.x>0;
+        const lift=.046*Math.max(0,Math.cos(a))*walk+.068*leap+(wash ? .119:0);
+        const y=hips.position.y+(front ? .13*sit:0);
+        node.position.y=y;
+        node.position.z=(front ? .126:-.12)-(front ? .061:0)*sit;
+        node.position.x=Math.sign(node.position.x)*(.055+.022*sleep);
+        const reach=.075*step+(front ? .078:.025)*sleep+(wash ? .084:0);
+        node.rotation.x=-Math.atan2(reach,y-lift);
+        node.scale.y=Math.hypot(reach,y-lift)/.17;
       }
-      if (walking) hips.position.y += Math.abs(Math.sin(t * 11)) * .008;
-      // head: look around, groom, tuck in while asleep, look at the reader when petted
-      if (S.mode === 'rest' && S.pose === 'sit' && !petting && Math.random() < dt * .12) S.groom = t + 2.2;
-      const grooming = t < S.groom;
-      const lookY = petting ? S.look : Math.sin(t * .4) * .35 * (1 - S.sleep);
-      neck.rotation.x = .62 * S.sit + (grooming ? .9 + Math.sin(t * 9) * .12 : 0) + .55 * S.sleep;
-      neck.rotation.y = lookY + (grooming ? .5 : 0) + .9 * S.sleep;
-      neck.position.y = .07 - .05 * S.sleep;
-      ears.forEach((e, i) => { e.rotation.z = (i ? -.32 : .32) * -1 + (Math.sin(t * 7 + i) > .985 ? .3 : 0); });
-      // tail: lazy sway, curled around the body while asleep, upright while walking
-      tail.forEach((s, i) => {
-        s.rotation.y = Math.sin(t * (petting ? 5 : 1.6) - i * .5) * (.18 + .06 * i) * (1 - S.sleep) + .32 * S.sleep;
-        s.rotation.x = (walking ? -.32 : .14) * (i < 3 ? 1 : .4) + .25 * S.sit * (i === 0);
+      const tilt=grooming ? .52+.1*Math.sin(t*9):0;
+      head.position.set(.101*sleep+.035*sit,.302-.173*sleep+.071*sit+.004*breath+bounce-.069*tilt,.223-.113*sit-.033*sleep);
+      neck.position.set(.056*sleep,head.position.y-.061+.04*sleep,head.position.z-.038);
+      neck.scale.set(.068,.096-.037*sleep,.072);
+      const yaw=petting?S.look:opts.ledge?1.66:.36*Math.sin(t*.84)+sleep*.98;
+      head.rotation.order='YXZ';
+      head.rotation.y=blend(head.rotation.y,yaw+(grooming ? .28:0),7);
+      head.rotation.x=blend(head.rotation.x,tilt+.21*sleep-.26*pet+.05*Math.sin(t*1.6),8);
+      head.rotation.z=.18*sleep+pet*.16*Math.sin(t*3)+.028*Math.sin(phase)*walk;
+      const blink=Math.max(0,1-Math.abs(t%4.7-2.1)/.13);
+      const closed=Math.max(blink,Math.max(0,(sleep-.7)/.3),pet*Math.max(0,Math.sin(t*2.9)));
+      eyes.forEach((eye,i)=>{
+        eye.scale.y=Math.max(.025,1-closed);
+        eye.visible=closed<.86;eye.userData.lid.visible=!eye.visible;
+        const twitch=Math.max(0,1-Math.abs((t+i*.23)%6.8-4)/.18);
+        ears[i].rotation.z=(i?-1:1)*(.08+.22*sleep+.36*twitch+.1*pet);
       });
-      return changed || S.sleep < .99 || true;                               // always gently animated
+      bendTail(t,sleep,sit,walk,pet);
+      return true;
     }
-
     // tapping the cat: it stops, looks at the camera and purrs
     function poke(camPos) {
+      if(S.mode==='walk' && S.path[S.seg]?.jump)return;
       S.petUntil = S.t + 4; S.groom = 0;
-      if (S.mode === 'walk') { /* finish the walk, then react */ }
-      else S.until = Math.max(S.until, S.t + 6);
-      if (camPos) { const local = root.worldToLocal(camPos.clone()); S.look = Math.max(-1.1, Math.min(1.1, Math.atan2(local.x, local.z))); }
+      if (S.mode === 'rest') S.until = Math.max(S.until, S.t + 6);
+      if (camPos) { const local = root.worldToLocal(camPos.clone()); S.look = Math.max(-1.9, Math.min(1.9, Math.atan2(local.x, local.z))); }
       purr();
     }
     let ctx = null;
@@ -148,6 +222,6 @@
         src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(now);
       } catch (_) {}
     }
-    return { group: root, tick, poke, hit, get state() { return { at, mode: S.mode, pose: S.pose, petting: S.t < S.petUntil, pos: pos.clone() }; }, goTo: n => spots[n] && plan(n) };
+    return { group: root, tick, poke, hit, get state() { return { at, mode: S.mode, pose: S.pose, petting: S.t < S.petUntil, pos: pos.clone() }; }, goTo: n => names.length>1 && spots[n] && n!==at && plan(n) };
   };
 })();
