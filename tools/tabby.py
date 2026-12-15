@@ -89,7 +89,7 @@ for j in range(len(controls)-3):
         rows.append([(w*cos(i*pi/20),y+h*sin(i*pi/20),z) for i in range(40)])
 rings(rows,lambda j,i:'Bib' if sin((i+.5)*pi/20)<-.74 else 'Fur')
 finish('Torso',(0,.17,-.12))
-oval('Fur',0,0,0,.101,.087,.087,64,36)
+oval('Fur',0,0,0,.099,.089,.09,64,36)
 for s in [-1,1]:
     oval('Bib',s*.023,-.028,.074,.033,.024,.023)
     for j in range(3):
@@ -109,7 +109,7 @@ for s,key in [(-1,'L'),(1,'R')]:
     finish('Ear'+key,(s*.052,.348,.19))
     oval('Ink',0,0,0,.021,.022,.012)
     oval('Iris',0,-.001,.003,.019,.019,.011)
-    oval('Ink',0,0,.011,.009,.017,.005)
+    oval('Ink',0,0,.011,.006,.017,.005)
     oval('Spark',-.005,.008,.016,.0048,.0048,.002,8,6)
     oval('Spark',.006,-.008,.015,.002,.002,.001,8,5)
     finish('Eye'+key,(s*.039,.321,.27))
@@ -133,5 +133,70 @@ for o in list(bpy.context.scene.objects):
     x,y,z=o['rest'];o.location=(x,-z,y)
     if o.name.endswith('leg'):
         other=o.copy();bpy.context.collection.objects.link(other);other.location.x=-x
+# Native Blender hair curves. The web build packs each tapered strand into 16 bytes.
+from random import Random
+import struct
+rng=Random(541)
+def y_up(v):
+    return (v.x,v.z,-v.y)
+
+def groom(o,count,stream):
+    geo=o.data
+    geo.calc_loop_triangles()
+    triangles=[t for t in geo.loop_triangles if geo.materials[t.material_index].name=='Fur']
+    weights=[t.area for t in triangles]
+    paint=geo.color_attributes.get('Color')
+    positions=[]; radii=[]; packed=bytearray()
+    for t in rng.choices(triangles,weights,k=count):
+        a,b,c=[geo.vertices[i] for i in t.vertices]
+        u,v=rng.random(),rng.random()
+        if u+v>1:u,v=1-u,1-v
+        base=a.co*(1-u-v)+b.co*u+c.co*v
+        normal=(a.normal*(1-u-v)+b.normal*u+c.normal*v).normalized()
+        if normal.length<.9:continue
+        x,y,z=base
+        flow=Vector((.1,1,-.66))
+        length=.016
+        if o.name=='Face':
+            if y<-.038 and abs(x)<.071 and z<.047:continue
+            flow=Vector((x*15,.64,z*5-.42))
+            length=.011 if z<.04 else .006
+        elif o.name.startswith('Ear'):
+            flow=Vector((x*8,.1,1));length=.0055
+        elif o.name.endswith('leg'):
+            flow=Vector((0,.18,-1));length=.006
+        elif o.name=='Tail':
+            flow=Vector((0,1,0));length=.014
+        length*=rng.uniform(.57,1.26)
+        tangent=flow-normal.dot(flow)*normal
+        direction=(normal*rng.uniform(.43,.94)+tangent+Vector([rng.uniform(-.18,.18) for _ in range(3)])).normalized()
+        start=base-normal*.00085
+        tip=base+direction*length
+        positions.extend((*start,*(start.lerp(tip,.48)+normal*length*.14),*tip))
+        radii.extend((.00024,.00015,.000018))
+        tone=sum(paint.data[i].color[0]*w for i,w in zip(t.vertices,(1-u-v,u,v))) if paint else 1
+        tone=max(.24,min(1.55,tone*rng.uniform(.71,1.25)))
+        packed.extend(struct.pack('<6h3bB',*[round(q*30000) for q in (*y_up(start),*y_up(tip))],
+                                  *[round(q*127) for q in y_up(normal)],round(tone*160)))
+    name=o.name.encode()
+    stream.write(struct.pack('<BI',len(name),len(packed)//16)+name+packed)
+    hair=bpy.data.hair_curves.new(o.name+' coat')
+    hair.add_curves([3]*(len(radii)//3))
+    hair.attributes['position'].data.foreach_set('vector',positions)
+    hair.attributes.new('radius','FLOAT','POINT').data.foreach_set('value',radii)
+    hair.materials.append(mats['Fur'])
+    obj=bpy.data.objects.new(o.name+' strands',hair)
+    bpy.context.collection.objects.link(obj)
+    obj.parent=o
+    if o.name.endswith("leg"):
+        twin=obj.copy()
+        bpy.context.collection.objects.link(twin)
+        twin.parent=bpy.data.objects[o.name+".001"]
+
+with (root/'public/assets/models/tabby.fur').open('wb') as stream:
+    for name,count in [('Torso',12000),('Face',6800),('EarL',520),('EarR',520),('Foreleg',820),('Hindleg',1050),('Tail',2100)]:
+        groom(bpy.data.objects[name],count,stream)
+
+
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'tools/Tabby.blend'),compress=True)

@@ -164,6 +164,7 @@
   hookRoomAudio();
   window.Sound = {
     open, close, sfx, play, pause, next, prev, TRACKS,
+    prepareEffects() { if (S.fx.on && !S.muted && !ctx) ensureCtx(); },
     get state() { return S; }, get playing() { return playing; },
     setAmbience(on) { S.amb.on = !!on; changed(); render(); },
     onChange(f) { listeners.push(f); }, hookRoomAudio, onRoomSettings: null, room: null

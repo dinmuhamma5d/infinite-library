@@ -155,12 +155,11 @@
 
       // per-frame: flicker the candles and the hearth glow; animate the cat.
       // Return true when the room changed and needs a full redraw.
-      let lastCat = 0;
       function tick(t, dt) {
         const f = .85 + Math.sin(t * 13) * .08 + Math.sin(t * 7.3) * .07;
         for (const c of candles) c.scale.setScalar(f);
         glow.material.opacity = ctx.R.fire ? .13 + .06 * f : 0;
-        if (cat && t - lastCat > 1 / 30) { cat.tick(t, Math.min(.1, t - lastCat)); lastCat = t; }
+        if (cat) cat.tick(t,Math.min(.08,dt));
         return true;
       }
       // where the reader can't walk (x, z in metres), besides the shared furniture

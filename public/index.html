@@ -792,13 +792,13 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js?v=smooth5');
-  await load('room.js?v=soft2');
-  await Promise.all([load('rooms/cat.js?v=soft2'), load('rooms/fireplace.js?v=blender7'), load('rooms/custom.js?v=build1')]);
+  await load('room.js?v=groom1');
+  await Promise.all([load('rooms/cat.js?v=groom1'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=groom1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
-await load('sound.js?v=snd1');
+await load('sound.js?v=groom1');
 await load('dict.js?v=dict3');
-await load('roombook.js?v=smooth5');
+await load('roombook.js?v=groom1');
 await load('app.js?v=smooth5');
 </script>
 </body>

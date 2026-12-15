@@ -2,6 +2,44 @@
 (function () {
   'use strict';
   let model;
+  let groom;
+  // Blender exports root, tip, surface normal and pigment for each strand.
+  // Build one tapered triangle per hair, shared across cats and mirrored legs.
+  function unpackCoat(T,buffer) {
+    const src=new DataView(buffer), groups={}, decoder=new TextDecoder();
+    const low=window.Room?._R.q==='low';
+    const a=new T.Vector3(), b=new T.Vector3(), n=new T.Vector3(), w=new T.Vector3();
+    for(let offset=0;offset<buffer.byteLength;){
+      const length=src.getUint8(offset), count=src.getUint32(offset+1,true);
+      const key=decoder.decode(new Uint8Array(buffer,offset+5,length));
+      offset+=5+length;
+      if(offset+count*16>buffer.byteLength) throw Error('Incomplete coat');
+      const size=low?Math.ceil(count*.32):count;
+      const pos=new Float32Array(size*9), normals=new Float32Array(size*9), colors=new Float32Array(size*9);
+      for(let i=0;i<size;i++){
+        const p=offset+i*16;
+        a.set(src.getInt16(p,true),src.getInt16(p+2,true),src.getInt16(p+4,true)).divideScalar(30000);
+        b.set(src.getInt16(p+6,true),src.getInt16(p+8,true),src.getInt16(p+10,true)).divideScalar(30000);
+        n.set(src.getInt8(p+12),src.getInt8(p+13),src.getInt8(p+14)).normalize();
+        w.subVectors(b,a).cross(n).normalize().multiplyScalar(low ? .0021 : .0014);
+        const tone=src.getUint8(p+15)/160;
+        for(let j=0;j<3;j++){
+          const k=i*9+j*3, sign=j===0?-1:1;
+          if(j===2) b.toArray(pos,k);
+          else {pos[k]=a.x+sign*w.x; pos[k+1]=a.y+sign*w.y; pos[k+2]=a.z+sign*w.z;}
+          n.toArray(normals,k);
+          const c=tone*(j===2?1.28:.85);
+          colors.set([c,c**1.45,c**1.6],k);
+        }
+      }
+      const geo=new T.BufferGeometry();
+      for(const [name,values] of [['position',pos],['normal',normals],['color',colors]])
+        geo.setAttribute(name,new T.BufferAttribute(values,3));
+      groups[key]=geo;
+      offset+=count*16;
+    }
+    return groups;
+  }
   window.makeCat = function (T, opts = {}) {
     const coat = new T.MeshStandardMaterial({ color: opts.coat || 0xd98947, roughness: .85 });
     const light = new T.MeshStandardMaterial({ color: opts.chest || 0xf0dcc0, roughness: .9 });
@@ -50,15 +88,24 @@
         const geo=o.geometry=o.geometry.clone();
         const p=geo.attributes.position;
         tailMeshes.push({p,n:geo.attributes.normal,rest:p.clone(),normal:geo.attributes.normal.clone(),
-          rows:Array.from({length:p.count},(_,i)=>Math.round(-p.getZ(i)/.0175))});
+          rows:Array.from({length:p.count},(_,i)=>Math.max(0,Math.min(24,Math.round(-p.getZ(i)/.0175))))});
         o.frustumCulled=false;
       });
     }
     const tube=new T.CylinderGeometry(.015,.025,.42,8,24);
     tube.rotateX(-Math.PI/2); tube.translate(0,0,-.21); mesh(tube,coat,tail);rigTail();
     if(window.THREE_ADDONS?.GLTFLoader){
-      model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=soft2');
-      model.then(({scene})=>{
+      model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=groom1');
+      groom ||= fetch('/assets/models/tabby.fur?v=groom1')
+        .then(r=>{if(!r.ok) throw Error(r.status);return r.arrayBuffer();})
+        .then(data=>unpackCoat(T,data)).catch(e=>{console.warn('Coat unavailable',e);return {};});
+      Promise.all([model,groom]).then(([{scene},hair])=>{
+        const fibers=new T.MeshLambertMaterial({color:coat.color,vertexColors:true,side:T.DoubleSide});
+        // Both sides are lit by the underlying skin normal.
+        fibers.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+            T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+        };
         for(const node of [body,face,tail,...ears,...eyes,...legs.map(l=>l.node)]){
           const part=scene.getObjectByName(node.name).clone();
           part.traverse(o=>{
@@ -69,6 +116,11 @@
             o.castShadow=true;
           });
           node.clear();node.add(part);
+          if (hair[node.name]) {
+            const strands=new T.Mesh(hair[node.name],fibers);
+            strands.name='Groom';
+            node.add(strands);
+          }
         }
         rigTail();root.userData.blender=true;
       }).catch(e=>console.warn('Using lightweight cat',e));
@@ -90,7 +142,7 @@
       for(const {p,n,rest,normal,rows} of tailMeshes){
         for(let i=0;i<p.count;i++){
           const m=rings[rows[i]];
-          point.set(rest.getX(i),rest.getY(i),0).applyMatrix4(m);
+          point.set(rest.getX(i),rest.getY(i),rest.getZ(i)+rows[i]*.0175).applyMatrix4(m);
           p.setXYZ(i,point.x,point.y,point.z);
           point.fromBufferAttribute(normal,i).transformDirection(m);
           n.setXYZ(i,point.x,point.y,point.z);
@@ -134,14 +186,22 @@
       if (S.mode === 'walk' && (t>=S.petUntil || S.path[S.seg]?.jump)) {
         const p = S.path[S.seg], from = S.from || (S.from = pos.clone());
         const d = Math.hypot(p.x - from.x, p.z - from.z) + Math.abs(p.y - from.y);
-        const dur = p.jump ? .65 : Math.max(.25, d / .7); // walking speed 0.7 m/s
-        if(!p.jump) S.stride=(S.stride||0)+Math.min(dt/dur,1-S.segT)*d*Math.PI*2/.30;
+        const dur = p.jump ? .65 : Math.max(.25, d / .7);
+        const previous=S.segT;
         S.segT += dt / dur; const k = Math.min(1, S.segT);
         if (p.jump) {                                                          // parabolic hop
           const e = ease(k);
           pos.set(from.x+(p.x-from.x)*e, from.y+(p.y-from.y)*k+1.96*k*(1-k), from.z+(p.z-from.z)*e);
-        } else pos.set(from.x + (p.x - from.x) * k, p.y, from.z + (p.z - from.z) * k);
-        if (d > .01) turnTo(Math.atan2(p.x - from.x, p.z - from.z), Math.min(1, dt * 8));
+        } else {
+          // Ease in when standing up and brake before settling or jumping.
+          const start=S.seg===0 || S.path[S.seg-1].jump;
+          const stop=S.seg===S.path.length-1 || S.path[S.seg+1].jump;
+          const distance=u=>u+u*(1-u)*((stop?u:0)-(start?1-u:0));
+          const progress=distance(k);
+          S.stride=(S.stride||0)+(progress-distance(previous))*d*Math.PI*2/.30;
+          pos.set(from.x+(p.x-from.x)*progress,p.y,from.z+(p.z-from.z)*progress);
+        }
+        if (d > .01) turnTo(Math.atan2(p.x - from.x, p.z - from.z), 1-Math.exp(-dt*10));
         if (k >= 1) {
           S.seg++; S.segT = 0; S.from = null;
           if (S.seg >= S.path.length) {                                       // arrived
@@ -149,49 +209,53 @@
           }
         }
       }
-      if (S.mode === 'rest' && S.settle != null) { turnTo(S.settle, Math.min(1, dt * 3)); if (Math.abs(S.settle - heading) < .01) S.settle = null; }
+      if (S.mode === 'rest' && S.settle != null) { turnTo(S.settle, 1-Math.exp(-dt*4)); if (Math.abs(S.settle - heading) < .01) S.settle = null; }
       root.position.copy(pos); root.rotation.y = heading;
 
       // pose blend: sit (0..1) and sleep (0..1)
       const petting = t < S.petUntil, wantSit = S.pose === 'sit' || (petting && !opts.ledge) ? 1 : 0, wantSleep = petting ? (opts.ledge ? .63 : 0) : S.pose === 'sleep' ? 1 : S.pose === 'loaf' ? .7 : 0;
-      S.sit = (S.sit ?? wantSit) + (wantSit - (S.sit ?? wantSit)) * Math.min(1, dt * 3);
-      S.sleep = (S.sleep ?? wantSleep) + (wantSleep - (S.sleep ?? wantSleep)) * Math.min(1, dt * 2);
+      S.sit = (S.sit ?? wantSit) + (wantSit - (S.sit ?? wantSit)) * (1-Math.exp(-dt*5));
+      S.sleep = (S.sleep ?? wantSleep) + (wantSleep - (S.sleep ?? wantSleep)) * (1-Math.exp(-dt*4));
       const walking=S.mode==='walk' && !petting;
       const leap=walking && S.path[S.seg]?.jump ? Math.sin(Math.PI*S.segT) : 0;
       const blend=(a,b,k)=>a+(b-a)*(1-Math.exp(-dt*k));
       S.walk=blend(S.walk||0,+walking,10);
       S.pet=blend(S.pet||0,+petting,6);
       const {sleep,sit,walk,pet}=S;
-      const breath=Math.sin(t*(sleep>.5?2.2:3.1));
+      S.breath=(S.breath||0)+dt*(3.1-.9*sleep);
+      const breath=Math.sin(S.breath);
       const phase=S.stride||0;
-      const bounce=walk*.007*Math.sin(phase*2);
+      S.groomBlend=blend(S.groomBlend||0,+(S.mode==='rest' && sit>.9 && !petting && t%19>16),7);
+      const bounce=walk*.005*Math.sin(phase*2);
+      hips.rotation.z=.034*walk*Math.sin(phase);
+      hips.rotation.y=.038*walk*Math.cos(phase);
       hips.position.set(0,.17-.06*sit-.083*sleep+bounce,-.12);
       hips.rotation.x=-.54*sit-.28*leap*Math.cos(Math.PI*S.segT);
       body.scale.y=1-.06*sleep+breath*(.018+.032*sleep);
-      const grooming=S.mode==='rest' && sit>.9 && !petting && t%19>16;
+      const grooming=S.groomBlend;
       for(const {node,front,phase:offset} of legs){
         const a=phase+offset;
         const step=Math.sin(a)*walk*(1-leap);
-        const wash=grooming && front && node.position.x>0;
-        const lift=.046*Math.max(0,Math.cos(a))*walk+.068*leap+(wash ? .119:0);
+        const wash=front && node.position.x>0 ? grooming : 0;
+        const lift=.045*Math.max(0,Math.cos(a))**2*walk*(1-leap)+.068*leap+wash*.119;
         const y=hips.position.y+(front ? .13*sit:0);
         node.position.y=y;
         node.position.z=(front ? .126:-.12)-(front ? .061:0)*sit;
         node.position.x=Math.sign(node.position.x)*(.055+(front ? .004:-.022)*sleep);
-        const reach=.075*step+(front ? .035:.025)*sleep+(wash ? .084:0);
+        const reach=.075*step+(front ? .035:.025)*sleep+wash*.084;
         node.rotation.x=-Math.atan2(reach,y-lift);
         node.scale.y=Math.hypot(reach,y-lift)/.17;
         node.scale.x=1+.18*sleep;
       }
-      const tilt=grooming ? .52+.1*Math.sin(t*9):0;
+      const tilt=grooming*(.52+.1*Math.sin(t*9));
       head.position.set(.096*sleep+.035*sit,.302-.165*sleep+.071*sit+.004*breath+bounce-.069*tilt,.223-.113*sit-.06*sleep);
       neck.position.set(.056*sleep,head.position.y-.061+.04*sleep,head.position.z-.038);
       neck.scale.set(.068,.096-.037*sleep,.072);
       const yaw=petting?S.look:opts.ledge?1.66:.36*Math.sin(t*.84)+sleep*.98;
       head.rotation.order='YXZ';
-      head.rotation.y=blend(head.rotation.y,yaw+(grooming ? .28:0),7);
+      head.rotation.y=blend(head.rotation.y,yaw+grooming*.28,7);
       head.rotation.x=blend(head.rotation.x,tilt+.21*sleep-.26*pet+.05*Math.sin(t*1.6),8);
-      head.rotation.z=.12*sleep+pet*.16*Math.sin(t*3)+.028*Math.sin(phase)*walk;
+      head.rotation.z=blend(head.rotation.z,.12*sleep+pet*.16*Math.sin(t*3)+.028*Math.sin(phase)*walk,12);
       const blink=Math.max(0,1-Math.abs(t%4.7-2.1)/.13);
       const closed=Math.max(blink,Math.max(0,(sleep-.7)/.3),pet*Math.max(0,Math.sin(t*2.9)));
       eyes.forEach((eye,i)=>{
@@ -224,6 +288,6 @@
         src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(now);
       } catch (_) {}
     }
-    return { group: root, tick, poke, hit, get state() { return { at, mode: S.mode, pose: S.pose, petting: S.t < S.petUntil, pos: pos.clone() }; }, goTo: n => names.length>1 && spots[n] && n!==at && plan(n) };
+    return { group: root, tick, poke, hit, get petting() { return S.t<S.petUntil; }, get state() { return { at, mode: S.mode, pose: S.pose, petting: S.t < S.petUntil, pos: pos.clone() }; }, goTo: n => names.length>1 && spots[n] && n!==at && plan(n) };
   };
 })();

@@ -974,10 +974,17 @@
     if (!R.on) return; R.frameId = requestAnimationFrame(frame);
     // The page is animated independently in CSS. Leave the GPU free during turns.
     if (document.hidden) return;
+    // Reuse the preserved canvas while HTML pages move over it.
+    if (R.cb.flipping?.() && !R.walk) {
+      if (R.camT) R.camT.t0+=now-lastT;
+      R.t0+=now-lastT;
+      lastT=now;
+      return;
+    }
     const busy = R.cb.busy?.();
     const moving = R.walk && (R.walk.changed || R.walk.keys.size || R.walk.x || R.walk.z);
     const active = moving || R.camT;
-    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : R.kindDef ? 33 : 40)) return;
+    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : R.q==='low' ? 32 : R.kindDef || R.ledgeCat.petting ? 15 : 32)) return;
     if (moving && R.q !== 'ultra') {
       const elapsed=now-lastT;
       if (elapsed>0 && elapsed<250) {
@@ -1052,7 +1059,7 @@
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
     if (R.cat.visible) {
       R.ledgeCat.tick(t,dt);
-      if (R.ledgeCat.state.petting) R.dirty=true;
+      if (R.ledgeCat.petting) R.dirty=true;
     }
     if (R.kindDef && R.kindDef.tick && R.kindDef.tick(t, dt)) R.dirty = true;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light * R.fireBoost; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
@@ -1194,7 +1201,7 @@
       showScenery(opts.scenery || R.sceneryId); placeBook(); setCamera(false);
     },
     enterStudy() {
-      if (!R.on) return;
+      if (!R.on || R.cb.flipping?.()) return;
       // Approach over the chair, landing at the reader's chosen camera.
       const standing = R.mode==='standing';
       R.camera.position.set(standing ? 2.6 : 1.25, 2.15, .65);
