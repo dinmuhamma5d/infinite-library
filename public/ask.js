@@ -111,6 +111,7 @@
     io.observe($('#askFoot', W));
   }
   function onClick(e) {
+    if (e.target.closest('[data-chip-all]')) { const q = $('#askQ', W); q.value = S.q = ''; $('#askClear', W).hidden = true; S.room = 'hall'; return run(); }
     const t = e.target.closest('[data-x],[data-tab],[data-f],[data-chip],[data-read],[data-like],[data-ai],[data-more],[data-retry],[data-prompt],[data-signin],[data-guide]');
     if (!t) return;
     if (t.dataset.x === 'close') return close();
@@ -177,7 +178,8 @@
       fresh.forEach(b => { S.ids.add(b.id); app().registerBook && app().registerBook(b); });
       const ul = $('#askResults', W); ul.insertAdjacentHTML('beforeend', fresh.map(item).join('')); fixCovers(ul);
       S.done = S.offset >= r.total || !r.results.length;
-      if (!S.ids.size) { status(''); foot(`<div class="ask-empty"><b>No books found for “${esc(q)}”${S.field !== 'all' ? ` in ${S.field}s` : ''}.</b><span>Every edition here is reviewed for rights and age before it is published, so the shelves are small. Try another word, a theme from the chips above, or search “Everything”.</span>${S.field !== 'all' || S.lang !== 'all' ? `<button class="ask-btn ghost" data-f="all">Search everything</button>` : ''}</div>`); return; }
+      if (!S.ids.size && r.author) { status(''); foot(`<div class="ask-empty"><b>Books by ${esc(r.author)} (“${esc(q)}”) are not in the library yet.</b><span>Every edition here is reviewed for rights and age before it is published, so the shelves are small. Russian and Uzbek names work too: try “Остин”, “Кэрролл”, “Darvin” or “Машина времени”.</span><button class="ask-btn ghost" data-chip-all>Show the whole collection</button></div>`); return; }
+      if (!S.ids.size) { status(''); foot(`<div class="ask-empty"><b>No books found for “${esc(q)}”${S.field !== 'all' ? ` in ${S.field}s` : ''}.</b><span>Russian and Uzbek titles and names work too. Every edition here is reviewed for rights and age before it is published, so the shelves are small. Try another word, a theme from the chips above, or search “Everything”.</span>${S.field !== 'all' || S.lang !== 'all' ? `<button class="ask-btn ghost" data-f="all">Search everything</button>` : ''}</div>`); return; }
       status(`${r.total.toLocaleString()} book${r.total === 1 ? '' : 's'} found${S.altQ && alt ? ` for “${esc(alt)}”` : ''}`);
       foot(S.done ? `<p class="ask-end">That’s every match.</p>` : `<button class="ask-btn ghost wide" data-more>Show more books</button>`);
     } catch (e) {
@@ -270,6 +272,19 @@
     return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([c]) => c[0].toUpperCase() + c.slice(1));
   }
 
+  // ---------- on-screen keyboard: the window shrinks to the visible area so the field and results stay in view ----------
+  const vv = window.visualViewport;
+  function fit() {
+    if (!W || !S.open) return;
+    const h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0, typing = W.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    W.style.top = top + 'px'; W.style.height = h + 'px';
+    W.classList.toggle('short', h < 560); W.classList.toggle('typing', typing && h < 560); W.classList.toggle('tiny', typing && h < 360);
+    if (typing && h < 560) { const f = document.activeElement.closest('form'), panel = $('.ask-panel', W); if (f && panel) panel.scrollTop = Math.max(0, f.offsetTop - 6); }
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  addEventListener('resize', fit);
+  document.addEventListener('focusin', () => setTimeout(fit, 60)); document.addEventListener('focusout', () => setTimeout(fit, 60));
+
   // ---------- open / close ----------
   function open(roomId, opts = {}) {
     if (!W) build();
@@ -281,7 +296,7 @@
     $('#askChips', W).innerHTML = chipsFor(S.room).map(c => `<button class="ask-chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
     $('#askTabA', W).textContent = A.ai && A.ai() ? 'AI librarian' : 'AI librarian (off)';
     if (changed || !S.q) { $('#askQ', W).value = S.q = ''; $('#askClear', W).hidden = true; run(); }
-    W.hidden = false; S.open = true; clear(); dispatchEvent(new Event('ask:open'));
+    W.hidden = false; S.open = true; clear(); dispatchEvent(new Event('ask:open')); fit();
     requestAnimationFrame(() => W.classList.add('on'));
     document.documentElement.classList.add('ask-open');
     setTab(opts.tab || 'search');

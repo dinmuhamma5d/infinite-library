@@ -709,7 +709,12 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .ask-prompt.edge-l::after,.ask-prompt.edge-r::after{display:none}
 .ask-prompt:hover{border-color:#ecd49b}.ask-prompt:focus-visible{outline:2px solid #ecd49b;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.ask-prompt,.ask-win,.ask-panel{transition:none!important}}
-.ask-win{position:fixed;inset:0;z-index:75;display:grid;place-items:center;padding:24px}
+.ask-win{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:75;display:grid;place-items:center;padding:24px}
+.ask-win .ask-panel{max-height:calc(100% - 16px)}
+.ask-win.short{padding:8px}.ask-win.short .ask-head{padding:12px 18px 0}.ask-win.short .ask-sub,.ask-win.short .ask-where{display:none}.ask-win.short .ask-head h2{font-size:20px}
+.ask-win.short .ask-tabs{margin-top:6px}.ask-win.short .ask-tabs button{padding:6px 2px 8px}.ask-win.short .ask-pane{padding-top:10px}
+.ask-win.typing .ask-chips,.ask-win.typing .ask-filters{display:none}.ask-win.typing .ask-status{margin-top:8px}
+.ask-win.tiny .ask-head,.ask-win.tiny .ask-tabs{display:none}.ask-win.tiny .ask-panel{border-radius:14px}.ask-win.tiny .ask-search{height:48px}
 .ask-win[hidden]{display:none}
 .ask-scrim{position:absolute;inset:0;background:rgba(8,5,3,.55);backdrop-filter:blur(7px) saturate(.9);-webkit-backdrop-filter:blur(7px) saturate(.9);opacity:0;transition:opacity .22s ease}
 .ask-win.on .ask-scrim{opacity:1}
@@ -940,7 +945,7 @@ try {
 await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);
 await load('sound.js?v=privacy1');
 await load('roombook.js?v=ask5');
-await load('ask.js?v=ask6');
+await load('ask.js?v=ask7');
 await load('app.js?v=ask7');
 </script>
 </body>
