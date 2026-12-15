@@ -79,6 +79,9 @@
     foot.textContent = String(idx + 1);
     if (B.marks.some(m => m.ch === ch && findPage(ch, m.pi, m.w || 0) === idx)) { const r = document.createElement('i'); r.className = 'rr-ribbon'; el.appendChild(r); }
   }
+  // a bookmark counts as "here" when it is on any page you can see (both pages of a spread)
+  function onSpread(m) { if (m.ch !== B.ch) return false; const pg = findPage(m.ch, m.pi, m.w || 0); return pg === B.page || (two() && pg === B.page + 1); }
+  const markOnSpread = () => B.marks.find(onSpread);
   function show() {
     const L = $('#rrL'), Rt = $('#rrR');
     if (two()) { renderPage(L, B.ch, B.page, 'L'); renderPage(Rt, B.ch, B.page + 1, 'R'); Rt.style.display = ''; }
@@ -94,7 +97,7 @@
     $('#rrPage').textContent = `${B.data.chapters[B.ch].t} · ${two() ? `pp. ${B.page + 1}–${Math.min(n, B.page + 2)}` : `p. ${B.page + 1}`} of ${n} · ${Math.round(pct * 100)}%`;
     $('#rrPrev').disabled = B.ch === 0 && B.page === 0; $('#rrNext').disabled = B.ch === chs - 1 && B.page + (two() ? 2 : 1) >= n;
     const loc = locOf(B.ch, B.page); B.loc = loc;
-    $('#rrMark').classList.toggle('on', B.marks.some(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page));
+    $('#rrMark').classList.toggle('on', !!markOnSpread());
     B.cb.location && B.cb.location({ ...loc, pct, chTitle: B.data.chapters[B.ch].t });
     updateNoteBadge();
     if (!$('#rrNotes').classList.contains('hidden') && $('#rrNoteWhere')) { const c = B.data.chapters[loc.ch]; $('#rrNoteWhere').textContent = 'On this page: ' + c.t + ' — ' + (c.p[loc.pi] || '').split(/\s+/).slice(loc.w, loc.w + 8).join(' ').replace(/_/g, '') + '…'; renderNoteList(); }
@@ -658,8 +661,8 @@
     $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); };
     $('#rrHint').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(true); };
     $('#rrMark').onclick = () => {
-      const loc = B.loc; const ex = B.marks.find(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page);
-      if (ex) { B.cb.unmark && B.cb.unmark(ex); B.marks = B.marks.filter(m => m !== ex); }
+      const loc = B.loc; const on = B.marks.filter(m => onSpread(m));
+      if (on.length) { on.forEach(ex => B.cb.unmark && B.cb.unmark(ex)); B.marks = B.marks.filter(m => !on.includes(m)); }
       else { const c = B.data.chapters[loc.ch]; const label = c.t + ' — ' + c.p[loc.pi].split(/\s+/).slice(loc.w, loc.w + 9).join(' ').replace(/_/g, '') + '…'; const m = { ch: loc.ch, pi: loc.pi, w: loc.w, label }; B.marks.push(m); B.cb.mark && B.cb.mark(m); }
       show();
     };

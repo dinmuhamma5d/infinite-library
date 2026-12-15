@@ -1126,7 +1126,7 @@
       try { await Promise.race([document.fonts && document.fonts.load('600 24px "Cinzel"'), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
       // Prefiltered 128px hall cubemap in Three's packed CubeUV layout.
       try {
-        const env=await new T.TextureLoader().loadAsync('/assets/tex/hall-env.png');
+        const env=await new T.TextureLoader().loadAsync('/assets/tex/hall-env.jpg');
         env.mapping=T.CubeUVReflectionMapping;
         env.flipY=false; env.colorSpace=T.SRGBColorSpace;
         env.generateMipmaps=false; env.minFilter=T.LinearFilter;

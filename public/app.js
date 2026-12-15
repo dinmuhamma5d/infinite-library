@@ -42,7 +42,7 @@ function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, 
 
 // ---------- account storage (server database) ----------
 const Store = {
-  mode: 'pending', docs: new Map(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
+  mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
     try { const c = await api('/api/config'); this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
@@ -52,7 +52,9 @@ const Store = {
   async loadDocs() {
     try {
       const { docs } = await api('/api/docs');
-      const guest = this.mode === 'guest' ? new Map(this.docs) : new Map();
+      // carry over only what was done while signed out, never another account's data
+      const guest = this.mode === 'guest' ? new Map([...this.guestKeys].filter(k => this.docs.has(k)).map(k => [k, this.docs.get(k)])) : new Map();
+      this.guestKeys = new Set();
       this.docs = new Map(docs.map(d => [d.id, d.data])); this.name = this.user.name; this.mode = 'db';
       for (const [k, v] of guest) if (!this.docs.has(k)) this.set(k, v); // keep what was done before signing in
       for (const [, v] of this.docs) if (v && v.bookId && !book(v.bookId)) registerBook({ id: v.bookId, ...(v.meta || {}) });
@@ -61,13 +63,13 @@ const Store = {
   },
   set(id, data) {
     if (data && data.bookId && !data.meta && book(data.bookId)?.online) data = { ...data, meta: metaOf(data.bookId) };
-    this.docs.set(id, data); this.emit(); if (this.mode === 'db') this.push('PUT', id, data);
+    this.docs.set(id, data); if (this.mode === 'guest') this.guestKeys.add(id); this.emit(); if (this.mode === 'db') this.push('PUT', id, data);
   },
-  del(id) { this.docs.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
+  del(id) { this.docs.delete(id); this.guestKeys.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
   push(method, id, data) {
     const prev = this.chains.get(id) || Promise.resolve();
     const next = prev.then(() => api('/api/docs/' + encodeURIComponent(id), { method, body: method === 'PUT' ? JSON.stringify(data) : undefined }))
-      .catch(e => { if (e.status === 401) { this.mode = 'guest'; this.user = null; this.emit(); toast('Your session ended. Sign in again to keep saving.'); } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
+      .catch(e => { if (e.status === 401) { if (this.mode === 'db') { this.mode = 'guest'; this.user = null; this.docs = new Map(); this.guestKeys = new Set(); this.emit(); toast('Your session ended. Sign in again to keep saving.'); } } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
     this.chains.set(id, next);
   },
   all(prefix) { return [...this.docs.entries()].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => ({ id: k, ...v })); },
@@ -926,7 +928,7 @@ async function demoAnswer(q) {
 let regMode = false;
 function authUI() { $('#authT').textContent = regMode ? 'Create an account' : 'Sign in'; $('#aGo').textContent = regMode ? 'Create account' : 'Sign in'; $('#aSwitch').textContent = regMode ? 'Already have an account? Sign in' : 'New here? Create an account'; $('#aName').classList.toggle('hidden', !regMode); $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
 $('#authBtn').onclick = async () => {
-  if (Store.user) { await api('/api/logout', { method: 'POST' }).catch(() => {}); Store.user = null; Store.mode = 'guest'; Store.docs = new Map(); Store.emit(); toast('Signed out'); return; }
+  if (Store.user) { await api('/api/logout', { method: 'POST' }).catch(() => {}); Store.user = null; Store.mode = 'guest'; Store.docs = new Map(); Store.guestKeys = new Set(); Store.chains = new Map(); Store.emit(); toast('Signed out'); return; }
   regMode = false; authUI(); $('#auth').classList.remove('hidden'); $('#aEmail').focus();
 };
 $('#authX').onclick = () => $('#auth').classList.add('hidden');
