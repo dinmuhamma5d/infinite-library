@@ -36,12 +36,13 @@
 
       // ---------- HEARTH: a large stone fireplace on the right wall ----------
       const hearth = new T.Group(); hearth.position.set(3.98, 0, .2); hearth.rotation.y = -Math.PI / 2; G.add(hearth);
-      add(hearth, box(2.7, 1.45, .55), stone, 0, .725, .27);                // surround
+      const surround = new T.Group(); hearth.add(surround);
+      add(surround, box(2.7, 1.45, .55), stone, 0, .725, .27);                // surround
       add(hearth, box(1.25, .92, .12), soot, 0, .5, .5, 0, 0, 0, false);    // firebox opening
-      add(hearth, box(2.95, .1, .95), stone, 0, .05, .5);                   // hearth slab on the floor
-      add(hearth, box(3.05, .12, .7), wood, 0, 1.51, .32);                  // mantel shelf
+      add(surround, box(2.95, .1, .95), stone, 0, .05, .5);                   // hearth slab on the floor
+      add(surround, box(3.05, .12, .7), wood, 0, 1.51, .32);                  // mantel shelf
       add(hearth, box(2.35, 2.04, .48), stone, 0, 2.58, .2);                // chimney breast up to the ceiling
-      add(hearth, box(1.5, .05, .05), brass, 0, .97, .56);                  // brass trim over the opening
+      add(surround, box(1.5, .05, .05), brass, 0, .97, .56);                  // brass trim over the opening
       for (let i = 0; i < 4; i++) {                                         // logs
         const log = add(hearth, new T.CylinderGeometry(.065, .07, .78, 8), new T.MeshStandardMaterial({ color: 0x3a2416, roughness: .9 }), rr(-.18, .18), .14 + i * .05, .5 + rr(-.08, .08), 0, 0, Math.PI / 2 + rr(-.35, .35));
         log.castShadow = false;
@@ -49,11 +50,11 @@
       const flames = add(hearth, new T.PlaneGeometry(1.19, .95), flameMaterial(), 0, .58, .74, 0, 0, 0, false);
       const glow = add(hearth, new T.PlaneGeometry(1.4, .5), new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .28, blending: T.AdditiveBlending, depthWrite: false }), 0, .12, .99, -Math.PI / 2, 0, 0, false);
       for (const side of [-1,1]) {
-        add(hearth,box(.24,1.24,.14),stone,side*.97,.74,.57);
-        for(const y of [.18,1.29]) add(hearth,box(.36,.12,.21),stone,side*.97,y,.57);
-        add(hearth,box(.042,.91,.052),trim,side*.645,.55,.57);
+        add(surround,box(.24,1.24,.14),stone,side*.97,.74,.57);
+        for(const y of [.18,1.29]) add(surround,box(.36,.12,.21),stone,side*.97,y,.57);
+        add(surround,box(.042,.91,.052),trim,side*.645,.55,.57);
       }
-      add(hearth,box(2.93,.032,.71),trim,0,1.44,.32);
+      add(surround,box(2.93,.032,.71),trim,0,1.44,.32);
       // Moonlit mountain print
       add(hearth, box(1.35, .9, .05), brass, 0, 2.45, .46);
       add(hearth, new T.PlaneGeometry(1.2, .76), new T.MeshStandardMaterial({ roughness: .8, map: tex(256, 160, g => {
@@ -95,12 +96,12 @@
         return c;
       }
       // Keep clear: the standing reader at the lectern (x 1.8–2.9, z -2.4…-0.4) and the desk by the window.
-      armchair(1.21, -.48, .46);     // faces the fire
-      armchair(1.9, 1.96, 3.28);     // angled toward the fire
+      const left = armchair(1.21, -.48, .13);     // faces the fire
+      const right = armchair(1.9, 1.96, 3.84);     // angled toward the fire
 
       // ---------- RUG & TABLE ----------
       add(G,new T.PlaneGeometry(3.5,3.3),new T.MeshStandardMaterial({roughness:1,map:ctx.R.tx.rug}),1.53,.008,.79,-Math.PI/2,0,0,false);
-      const table = new T.Group(); table.position.set(.72, 0, 1.3); G.add(table);
+      const table = new T.Group(); table.position.set(1.02, 0, 1.34); G.add(table);
       add(table, new T.CylinderGeometry(.34, .34, .04, 28), wood, 0, .48, 0);
       add(table, new T.CylinderGeometry(.04, .05, .46, 10), wood, 0, .24, 0);
       add(table, new T.CylinderGeometry(.2, .22, .03, 20), wood, 0, .015, 0);
@@ -113,6 +114,23 @@
       add(table,new T.CylinderGeometry(.042,.052,.014,20),trim,-.08,.618,-.04);
       add(table,new T.SphereGeometry(.014,10,8),trim,-.08,.636,-.04);
       for (const [x, z] of [[.15, .1], [.12, -.16]]) add(table, new T.CylinderGeometry(.035, .028, .06, 14), china, x, .53, z);
+
+      // Keep the lightweight set visible until all three meshes are available.
+      if (ctx.R.q !== 'low' && window.THREE_ADDONS?.GLTFLoader) {
+        new window.THREE_ADDONS.GLTFLoader().load('/assets/models/lounge.glb?v=1', ({scene}) => {
+          const chair = scene.getObjectByName('Wingback');
+          const service = scene.getObjectByName('TeaService');
+          const portal = scene.getObjectByName('Mantel');
+          if (!chair || !service || !portal) return;
+          scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+          for (const [group, model] of [[left,chair],[right,chair.clone()],[table,service],[surround,portal]]) {
+            group.clear();
+            group.add(model);
+          }
+          ctx.R.sun.shadow.needsUpdate = ctx.R.lampLight.shadow.needsUpdate = true;
+          ctx.R.dirty = true;
+        }, undefined, e => console.warn('Using lightweight lounge furniture',e));
+      }
 
       // ---------- DECOR: a standing candelabrum in the corner ----------
       const cand = new T.Group(); cand.position.set(3.45, 0, 2.35); G.add(cand);
@@ -148,7 +166,7 @@
       // where the reader can't walk (x, z in metres), besides the shared furniture
       function block(x, z) {
         if (Math.hypot(x - 1.21, z + .48) < .6 || Math.hypot(x - 1.9, z - 1.96) < .6) return true;     // armchairs
-        if (Math.hypot(x - .72, z - 1.3) < .42) return true;                                          // tea table
+        if (Math.hypot(x - 1.02, z - 1.34) < .42) return true;                                          // tea table
         if (x > 2.9 && Math.abs(z - .2) < 1.5) return true;                                           // hearth slab
         return false;
       }
