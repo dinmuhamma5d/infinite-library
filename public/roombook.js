@@ -263,7 +263,15 @@
       const dbl = two(), k = dd.k || 0, leaf = $('#rrLeaf');
       const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -90 * k : -90 * (1 - k));
       if (e.type==='pointerup' && k > .3) { B.turning = false; finishDrag(dd.dir, cur); }
-      else { const back = dbl || dd.dir > 0 ? 0 : -90; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.flipping = B.turning = false; show(); }); }
+      else {
+        const back = dbl || dd.dir > 0 ? 0 : -90;
+        animateLeaf(leaf,cur,back,100+200*k).then(()=>{
+          // A cancelled drag keeps the same reading location and bookmarks.
+          if (dbl || dd.dir>0) landPage(dbl && dd.dir>0?'#rrR':'#rrL','#rrLeafF');
+          leaf.style.display='none';
+          B.flipping=B.turning=false;
+        });
+      }
     };
     book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
     book.addEventListener('contextmenu', e => { if (!window.Dict) return; e.preventDefault(); if (d?.started) return;
@@ -287,15 +295,15 @@
     leaf.style.setProperty('--curl',.26);
     fr.classList.add('face', 'front'); bk.classList.add('face', 'back'); leaf.style.display = 'block'; B.dragT = t;
   }
+  function landPage(dest,src) {
+    const page=$(dest), source=$(src);
+    page.classList.toggle('blank',source.classList.contains('blank'));
+    page.replaceChildren(...source.childNodes);
+  }
   function completeTurn(dir,t) {
     const dbl=two();
     // The landing page is already laid out on the moving leaf.
-    if (dbl || dir<0) {
-      const source=$(dbl?'#rrLeafB':'#rrLeafF');
-      const page=$(dbl && dir<0?'#rrR':'#rrL');
-      page.classList.toggle('blank',source.classList.contains('blank'));
-      page.replaceChildren(...source.childNodes);
-    }
+    if (dbl || dir<0) landPage(dbl && dir<0?'#rrR':'#rrL',dbl?'#rrLeafB':'#rrLeafF');
     B.ch=t.ch; B.page=t.page;
     $('#rrLeaf').style.display='none';
     B.flipping=B.turning=false;
