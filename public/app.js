@@ -5,7 +5,6 @@ const ROOMS = window.IL_ROOMS, BOOKS = window.IL_BOOKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const book = id => BOOKS.find(b => b.id === id);
-const coverUrl = id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
 const ROOM_HINTS = [['forbidden', /horror|ghost|vampire|gothic|supernatural|occult/], ['science', /science|biology|physics|chemistry|astronomy|geology|natural history|evolution|zoology|botany|medicine/], ['cs', /computer|logic|machin|invent|technology|engineering|telegraph/], ['math', /mathemat|arithmetic|geometry|algebra|calculus|puzzle/], ['history', /history|war|biography|travel|exploration|ancient/], ['philosophy', /philosoph|ethic|religio|politic|psycholog|stoic/], ['art', /\bart\b|painting|architecture|music|sculpture|drawing|design/]];
 function guessRoom(text) { const t = (text || '').toLowerCase(); for (const [r, rx] of ROOM_HINTS) if (rx.test(t)) return r; return 'literature'; }
 // Make an online catalog book known to the whole app (catalog cards, reader, 3D personal shelf).
@@ -17,7 +16,23 @@ function registerBook(m) {
   BOOKS.push(b); return b;
 }
 const metaOf = id => { const b = book(id); return b && b.online ? { title: b.title, author: b.author, room: b.room, desc: b.desc, lang: b.lang } : {}; };
-const api = async (url, opt = {}) => { const r = await fetch(url, { credentials: 'same-origin', ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } }); let j = null; try { j = await r.json(); } catch (_) {} if (!r.ok) { const e = new Error((j && j.error) || 'HTTP ' + r.status); e.status = r.status; e.body = j; throw e; } return j; };
+let sessionTag = '';
+const accounts = 'BroadcastChannel' in window ? new BroadcastChannel('il_account') : null;
+function resetAccount(notify = false) {
+  if (notify) accounts?.postMessage('changed');
+  document.body.hidden = true;
+  location.reload();
+}
+if (accounts) accounts.onmessage = () => resetAccount();
+addEventListener('pageshow', e => { if (e.persisted) resetAccount(); });
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || Store.mode === 'pending') return;
+  try {
+    const c = await api('/api/config');
+    if ((c.tag || '') !== sessionTag) resetAccount();
+  } catch {}
+});
+const api = async (url, opt = {}) => { const r = await fetch(url, { credentials: 'same-origin', ...opt, headers: { 'content-type': 'application/json', ...(sessionTag ? { 'X-Library-Session': sessionTag } : {}), ...(opt.headers || {}) } }); let j = null; try { j = await r.json(); } catch (_) {} if (!r.ok) { if (r.status === 401 && sessionTag) resetAccount(); const e = new Error((j && j.error) || 'HTTP ' + r.status); e.status = r.status; e.body = j; throw e; } return j; };
 const room = id => ROOMS.find(r => r.id === id);
 const yearStr = y => y == null ? '' : y < 0 ? `c. ${-y} BC` : String(y);
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -37,7 +52,7 @@ function coverSVG(b) {
   const fs = lines.length > 4 ? 18 : 22;
   return `<svg viewBox="0 0 256 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(b.title)} cover"><defs><linearGradient id="g${b.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs><rect width="256" height="360" fill="${base}"/><rect width="256" height="360" fill="url(#g${b.id})"/><rect x="0" width="10" height="360" fill="#000" opacity=".25"/><rect x="16" y="14" width="226" height="332" fill="none" stroke="#d8b46a" stroke-width="3"/><rect x="24" y="22" width="210" height="316" fill="none" stroke="#d8b46a" stroke-width="1"/>${lines.slice(0, 6).map((l, i) => `<text x="128" y="${86 + i * (fs + 9)}" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="600" font-size="${fs}" fill="#f2e2bc">${esc(l)}</text>`).join('')}<circle cx="128" cy="252" r="15" fill="none" stroke="#d8b46a" stroke-width="4"/><circle cx="128" cy="252" r="4" fill="#d8b46a"/><text x="128" y="310" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-style="italic" font-size="17" fill="#d8b46a">${esc(b.author)}</text></svg>`;
 }
-function coverHTML(b) { return coverSVG(b) + (b.online ? `<img src="${coverUrl(b.id)}" alt="" loading="lazy" onerror="this.remove()">` : ''); }
+function coverHTML(b) { return coverSVG(b); }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255; const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255; let h = 0; const d = max - min; if (d) { const R = r / 255, G = g / 255, B = b / 255; h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4; h *= 60; if (h < 0) h += 360; } const s = Math.min(45, (d / (1 - Math.abs(max + min - 1) || 1)) * 100); return `hsl(${Math.round(h)},${Math.round(s)}%,${16 + k * 2}%)`; }
 
 // ---------- account storage (server database) ----------
@@ -45,15 +60,16 @@ const Store = {
   mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
-    try { const c = await api('/api/config'); this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
+    try { const c = await api('/api/config'); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.1';
+      this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();
   },
-  async loadDocs() {
+  async loadDocs(importGuest = false) {
     try {
       const { docs } = await api('/api/docs');
       // carry over only what was done while signed out, never another account's data
-      const guest = this.mode === 'guest' ? new Map([...this.guestKeys].filter(k => this.docs.has(k)).map(k => [k, this.docs.get(k)])) : new Map();
+      const guest = importGuest && this.mode === 'guest' ? new Map([...this.guestKeys].filter(k => this.docs.has(k)).map(k => [k, this.docs.get(k)])) : new Map();
       this.guestKeys = new Set();
       this.docs = new Map(docs.map(d => [d.id, d.data])); this.name = this.user.name; this.mode = 'db';
       for (const [k, v] of guest) if (!this.docs.has(k)) this.set(k, v); // keep what was done before signing in
@@ -68,9 +84,10 @@ const Store = {
   del(id) { this.docs.delete(id); this.guestKeys.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
   push(method, id, data) {
     const prev = this.chains.get(id) || Promise.resolve();
-    const next = prev.then(() => api('/api/docs/' + encodeURIComponent(id), { method, body: method === 'PUT' ? JSON.stringify(data) : undefined }))
+    const next = prev.then(() => api('/api/docs/' + encodeURIComponent(id), { method, keepalive: document.hidden, body: method === 'PUT' ? JSON.stringify(data) : '{}' }))
       .catch(e => { if (e.status === 401) { if (this.mode === 'db') { this.mode = 'guest'; this.user = null; this.docs = new Map(); this.guestKeys = new Set(); this.emit(); toast('Your session ended. Sign in again to keep saving.'); } } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
     this.chains.set(id, next);
+    next.finally(() => { if (this.chains.get(id) === next) this.chains.delete(id); });
   },
   all(prefix) { return [...this.docs.entries()].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => ({ id: k, ...v })); },
   get(id) { return this.docs.get(id); }
@@ -193,8 +210,8 @@ mini.onclick = e => {
 UI = (() => {
   const LS = 'il_ui', lib = $('#v-library'), body = document.body;
   const D = { ctlHidden: false, collapsed: false, pos: null, joy: true, map: true, immersive: false, sens: 1, light: 1, vol: .6, sound: false, fly: false, run: false };
-  let u = { ...D }; try { u = { ...D, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch (_) {}
-  const save = () => { try { localStorage.setItem(LS, JSON.stringify(u)); } catch (_) {} };
+  let u = { ...D }; try { u = { ...D, ...JSON.parse(ILPrivacy.device.getItem(LS) || '{}') }; } catch (_) {}
+  const save = () => { try { ILPrivacy.device.setItem(LS, JSON.stringify(u)); } catch (_) {} };
   const set = (k, v) => { u[k] = v; save(); };
 
   // segmented controls with a sliding pill
@@ -721,7 +738,7 @@ function renderMine() {
   const prog = Store.all('p_'); const finished = prog.filter(p => p.pct > .97).length;
   const words = prog.reduce((s, p) => { const c = cache.get(p.bookId); return s + (c ? c.words * p.pct : 0); }, 0);
   $('#stats').innerHTML = [[saved.length, 'books on your shelf'], [hist.length, 'books opened'], [finished, 'finished'], [marks.length, 'bookmarks'], [notes.length, 'notes']].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
-  $('#storeNote').innerHTML = Store.mode === 'db' ? '' : Store.mode === 'pending' ? `<div class="notice">Connecting to your account…</div>` : `<div class="notice">You are browsing as a guest, so nothing is saved yet. <button class="btn pri" style="margin-left:8px" onclick="document.getElementById('authBtn').click()">Sign in or create an account</button></div>`;
+  $('#storeNote').innerHTML = Store.mode === 'db' ? '' : Store.mode === 'pending' ? `<div class="notice">Connecting to your account…</div>` : `<div class="notice">You are browsing as a guest, so nothing is saved yet. <button class="btn pri" style="margin-left:8px" onclick="document.getElementById('authBtn').click()">Sign in</button></div>`;
   $('#mineSub').textContent = Store.mode === 'db' ? `Saved to ${Store.name ? Store.name + '’s' : 'your'} account. Only you can see it.` : 'Your shelf, your notes, your reading life.';
   const body = $('#mbody'); const bookRow = (id, extra, act) => { const b = book(id); if (!b) return ''; return `<div class="item"><div style="width:52px;flex:none" class="cov">${coverHTML(b)}</div><div class="tx"><b>${esc(b.title)}</b> <span class="muted">· ${esc(b.author)}</span>${extra || ''}</div>${act || ''}<button class="btn" data-open="${b.id}">Read</button></div>`; };
   if (mtab === 'saved') body.innerHTML = saved.length ? `<div class="grid">${saved.map(s => book(s.bookId) && card(book(s.bookId))).join('')}</div>` : `<div class="empty">Your shelf is empty. Open any book and choose “Save to my shelf” — it will also appear in the Personal Library in 3D.</div>`;
@@ -927,9 +944,25 @@ async function demoAnswer(q) {
 
 // ---------- accounts ----------
 let regMode = false;
-function authUI() { $('#authT').textContent = regMode ? 'Create an account' : 'Sign in'; $('#aGo').textContent = regMode ? 'Create account' : 'Sign in'; $('#aSwitch').textContent = regMode ? 'Already have an account? Sign in' : 'New here? Create an account'; $('#aName').classList.toggle('hidden', !regMode); $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
+function authUI() {
+  $('#aSwitch').classList.toggle('hidden', !Store.registration);
+  $('#pauseNotice').hidden = !!Store.registration;
+  $('#agreeLine').classList.toggle('hidden', !regMode);
+  $('#agree').required = regMode;
+  $('#agree').checked = false;
+  $('#importLine').classList.toggle('hidden', !Store.guestKeys.size);
+  $('#importGuest').checked = false;
+  $('#authT').textContent = regMode ? 'Create an account' : 'Sign in'; $('#aGo').textContent = regMode ? 'Create account' : 'Sign in'; $('#aSwitch').textContent = regMode ? 'Already have an account? Sign in' : 'New here? Create an account'; $('#aName').classList.toggle('hidden', !regMode); $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
 $('#authBtn').onclick = async () => {
-  if (Store.user) { await api('/api/logout', { method: 'POST' }).catch(() => {}); Store.user = null; Store.mode = 'guest'; Store.docs = new Map(); Store.guestKeys = new Set(); Store.chains = new Map(); Store.emit(); toast('Signed out'); return; }
+  if (Store.user) {
+    try {
+      await Promise.all(Store.chains.values());
+      await api('/api/logout', { method: 'POST', body: '{}' });
+      resetAccount(true);
+    } catch { toast('Could not sign out. Check your connection and retry.'); }
+    return;
+  }
+  $('#authForm').reset();
   regMode = false; authUI(); $('#auth').classList.remove('hidden'); $('#aEmail').focus();
 };
 $('#authX').onclick = () => $('#auth').classList.add('hidden');
@@ -938,14 +971,44 @@ $('#aSwitch').onclick = () => { regMode = !regMode; authUI(); };
 $('#authForm').onsubmit = async e => {
   e.preventDefault(); $('#aErr').textContent = ''; $('#aGo').disabled = true;
   try {
-    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value }) });
-    Store.user = r.user; $('#auth').classList.add('hidden'); $('#aPass').value = ''; await Store.loadDocs(); toast(regMode ? 'Welcome, ' + r.user.name + '!' : 'Signed in as ' + r.user.name);
+    if (Store.guestKeys.size && !$('#importGuest').checked && !confirm('Continue without importing? This tab’s guest changes will be discarded.')) return;
+    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, policy: '2026-12-15.1' } : {}) }) });
+    sessionTag = r.tag;
+    accounts?.postMessage('changed');
+    if (!$('#importGuest').checked) return resetAccount();
+    Store.user = r.user; $('#auth').classList.add('hidden'); $('#authForm').reset();
+    prefsApplied = false;
+    await Store.loadDocs(true);
+    toast('Signed in as ' + r.user.name);
   } catch (err) { $('#aErr').textContent = err.message; } finally { $('#aGo').disabled = false; }
+};
+
+$('#exportAccount').onclick = async () => {
+  try {
+    await Promise.all(Store.chains.values());
+    const profile = await api('/api/account');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(profile, null, 2)], {type:'application/json'}));
+    a.download = 'infinite-library.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) { $('#accountError').textContent = e.message; }
+};
+$('#removeAccount').onsubmit = async event => {
+  event.preventDefault();
+  $('#deleteAccount').disabled = true;
+  try {
+    await api('/api/account', { method: 'DELETE', body: JSON.stringify({password: $('#confirmPassword').value}) });
+    resetAccount(true);
+  } catch (e) { $('#accountError').textContent = e.message; }
+  finally { $('#confirmPassword').value = ''; $('#deleteAccount').disabled = false; }
 };
 
 // ---------- boot ----------
 Store.on(() => {
   applyPrefs();
+  $('#accountTools').hidden = !Store.user;
+  $('#authBtn').disabled = Store.mode === 'pending';
   const a = $('#acct');
   a.innerHTML = Store.mode === 'db' ? `<b>${esc(Store.name || 'Your account')}</b> · library saved` : Store.mode === 'pending' ? 'Connecting…' : Store.mode === 'offline' ? 'Offline · not saving' : 'Guest · sign in to save';
   $('#authBtn').textContent = Store.user ? 'Sign out' : 'Sign in'; setMode();
@@ -958,7 +1021,8 @@ Store.on(() => {
 });
 // iOS Safari: block pinch / double-tap page zoom (it breaks the 3D controls and the reading room).
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-{ let lastTouch = 0; document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 320 && !e.target.closest('input,textarea,select,[contenteditable]')) e.preventDefault(); lastTouch = now; }, { passive: false }); }
+// CSS touch-action removes double-tap zoom without discarding quick taps on different buttons.
+$('#authBtn').disabled = true;
 Store.init();
 show(location.hash.slice(1) || 'library', false);
 }

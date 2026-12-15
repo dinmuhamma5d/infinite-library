@@ -1,0 +1,85 @@
+// Consent remembers only the choice and expiry, never a reader identifier.
+window.ILPrivacy = (() => {
+  const $ = id => document.getElementById(id);
+  const key = 'il_privacy_v1';
+  const deviceKeys = ['il_sound', 'il_ui', 'il_dict_hint', 'il_dict_to'];
+  function read() {
+    try {
+      const choice = JSON.parse(localStorage.getItem(key));
+      if (choice?.until > Date.now() && ['device', 'essential'].includes(choice.mode)) return choice.mode;
+    } catch {}
+    return '';
+  }
+  function clearDevice() {
+    try { for (const k of deviceKeys) localStorage.removeItem(k); } catch {}
+  }
+  const device = {
+    getItem(k) { try { if (read() === 'device') return localStorage.getItem(k); } catch {} return null; },
+    setItem(k, value) { try { if (read() === 'device') localStorage.setItem(k, value); } catch {} }
+  };
+  if (read() !== 'device') clearDevice();
+  const dialog = $('privacy');
+  const lang = $('privacyLang');
+  lang.value = ['ru', 'uz'].includes(navigator.language.slice(0, 2)) ? navigator.language.slice(0, 2) : 'en';
+  function draw() {
+    const t = (en, ru, uz) => ({en, ru, uz})[lang.value];
+    dialog.lang = $('cookieBar').lang = lang.value;
+    $('cookieDetails').textContent = $('privacyHeading').textContent = t('Privacy & cookies','Данные и cookie','Maxfiylik va cookie');
+    $('cookieIntro').textContent = t(
+      'Sign-in uses a necessary cookie. May we also remember sound, controls and dictionary preferences on this device? No advertising or analytics.',
+      'Для входа нужен cookie. Запоминать звук, управление и настройки словаря на этом устройстве? Рекламы и аналитики нет.',
+      'Kirish uchun cookie kerak. Ovoz, boshqaruv va lug‘at sozlamalari shu qurilmada saqlansinmi? Reklama va tahlil yo‘q.');
+    const labels = {essential:t('Necessary only','Только необходимые','Faqat zarur'),device:t('Remember settings','Запоминать настройки','Sozlamalarni saqlash')};
+    for (const b of document.querySelectorAll('[data-choice]')) {
+      b.textContent = labels[b.dataset.choice];
+      b.setAttribute('aria-pressed', String(read() === b.dataset.choice));
+    }
+    $('cookieState').textContent = $('cookieIntro').textContent;
+    $('agreement').textContent = t(
+      'I am 18 or older and consent to Stails processing my account and library data as described in the privacy notice.',
+      'Мне исполнилось 18 лет. Я даю Stails согласие на обработку данных аккаунта и библиотеки согласно политике конфиденциальности.',
+      '18 yoshga to‘lganman. Stails hisob va kutubxona ma’lumotlarimni maxfiylik siyosatiga muvofiq qayta ishlashiga roziman.');
+    $('pauseNotice').textContent = t('New accounts are paused while we verify hosting. Guest reading is available.','Регистрация на паузе до проверки размещения данных. Можно читать без входа.','Ma’lumotlar saqlanadigan joy tekshirilmoqda. Ro‘yxatdan o‘tish vaqtincha yopiq. Mehmon sifatida o‘qish mumkin.');
+    $('policyText').replaceChildren();
+    function section(title, text) {
+      const h = document.createElement('h3'), p = document.createElement('p');
+      h.textContent = title; p.textContent = text; $('policyText').append(h,p);
+    }
+    section(t('On this device','На устройстве','Qurilmada'), t(
+      'The il_s cookie signs you in for up to 60 days or until sign-out. We remember this choice in localStorage for 180 days. Optional settings are removed when you decline or next visit after expiry. Guest notes and books stay in the tab unless you choose to import them.',
+      'Cookie il_s поддерживает вход до 60 дней или до выхода. Выбор хранится в localStorage 180 дней. Дополнительные настройки удаляются при отказе или первом посещении после истечения срока. Гостевые заметки и книги остаются во вкладке, пока вы не выберете перенос.',
+      'il_s cookie hisobdan chiqmaguningizcha yoki 60 kungacha amal qiladi. Tanlov localStorage’da 180 kun saqlanadi. Qo‘shimcha sozlamalar rad etilganda yoki muddat tugagach keyingi tashrifda o‘chadi. Mehmon kitoblari va qaydlari ko‘chirishni tanlamaguningizcha shu varaqda qoladi.'));
+    section(t('Account and storage','Аккаунт и хранение','Hisob va saqlash'), t(
+      'Stails uses email, nickname, password hash, sessions and consent records for sign-in and account management. Your shelf, progress, collections, vocabulary, notes and settings sync until account deletion. Registration is for adults. Avoid sensitive data in notes. We temporarily use IP addresses for rate limiting.',
+      'Stails использует почту, псевдоним, хеш пароля, сеансы и сведения о согласии для входа и управления аккаунтом. Полка, прогресс, подборки, словарь, заметки и настройки синхронизируются до удаления аккаунта. Регистрация для взрослых. Не вносите чувствительные данные в заметки. IP временно используется для ограничения частоты запросов.',
+      'Stails kirish va hisobni boshqarish uchun email, taxallus, parol xeshi, seans va rozilik yozuvlaridan foydalanadi. Kitoblar, o‘qish tarixi, to‘plamlar, lug‘at, qaydlar va sozlamalar hisob o‘chirilguncha sinxronlanadi. Ro‘yxatdan o‘tish kattalar uchun. Qaydlarga maxfiy ma’lumot kiritmang. IP manzil so‘rovlar sonini cheklash uchun vaqtincha ishlatiladi.'));
+    section(t('Hosting and other services','Хостинг и внешние службы','Hosting va tashqi xizmatlar'),t(
+      'Render processes network requests. Server and database locations are being verified. The deployment template specifies Frankfurt, Germany. Hosting logs and backups may persist under provider policies. Book requests may send a book number to Project Gutenberg. Dictionary lookups may send the word to DictionaryAPI and MyMemory. Pronunciation can connect to an audio provider. If AI is enabled, Anthropic receives chat messages or dictionary excerpts and reading context.',
+      'Render обрабатывает сетевые запросы. Расположение сервера и базы уточняется. В шаблоне указан Франкфурт, Германия. Сроки хранения журналов и резервных копий зависят от хостинга. При открытии книги её номер может передаваться Project Gutenberg, при переводе слово — DictionaryAPI и MyMemory. Озвучивание может подключаться к звуковому сервису. При включённом ИИ Anthropic получает сообщения или отрывки для перевода и контекст чтения.',
+      'Render tarmoq so‘rovlarini qayta ishlaydi. Server va baza joylashuvi tekshirilmoqda. Andozada Frankfurt, Germaniya ko‘rsatilgan. Jurnallar va zaxira nusxalari hosting qoidalariga ko‘ra saqlanishi mumkin. Kitob raqami Project Gutenberg’ga, lug‘atdagi so‘z DictionaryAPI va MyMemory’ga yuborilishi mumkin. Talaffuz uchun audio xizmat ulanadi. AI yoqilganida Anthropic xabarlar yoki tarjima parchalarini va o‘qish kontekstini oladi.'));
+    section(t('Your rights','Ваши права','Huquqlaringiz'), t(
+      'Open My Library → Privacy & cookies to change your choice, download your data or withdraw consent and delete your account. For access, correction, restriction or withdrawal, contact the operator below. Never email your password.',
+      'В разделе My Library → Privacy & cookies можно изменить выбор, скачать данные, отозвать согласие и удалить аккаунт. По вопросам доступа, исправления, ограничения обработки или отзыва согласия напишите оператору. Не отправляйте пароль.',
+      'My Library → Privacy & cookies orqali tanlovni o‘zgartiring, ma’lumotlarni yuklab oling yoki rozilikni qaytarib, hisobni o‘chiring. Ma’lumotlarni olish, tuzatish, qayta ishlashni cheklash yoki rozilikni qaytarish uchun operatorga yozing. Parolni yubormang.'));
+    $('country').textContent = t('Uzbekistan','Узбекистан','O‘zbekiston');
+    $('exportAccount').textContent = t('Download my data','Скачать мои данные','Ma’lumotlarimni yuklab olish');
+    $('deleteTitle').textContent = t('Withdraw consent and delete account','Отозвать согласие и удалить аккаунт','Rozilikni qaytarish va hisobni o‘chirish');
+    $('deleteWarning').textContent = t('Permanently removes your account and library from the active database and ends all sessions. Enter your password.','Аккаунт и библиотека будут безвозвратно удалены из рабочей базы. Все сеансы завершатся. Введите пароль.','Hisob va kutubxona asosiy bazadan butunlay o‘chadi. Barcha seanslar tugaydi. Parolni kiriting.');
+    $('confirmPassword').placeholder = t('Password','Пароль','Parol');
+    $('deleteAccount').textContent = t('Delete permanently','Удалить навсегда','Butunlay o‘chirish');
+  }
+  function update() { draw(); $('cookieBar').hidden = !!read(); }
+  lang.onchange = draw;
+  for (const b of document.querySelectorAll('[data-privacy]')) b.onclick = () => { draw(); dialog.showModal(); dialog.scrollTop = 0; };
+  $('privacyX').onclick = () => dialog.close();
+  dialog.onclose = () => { $('removeAccount').reset(); dialog.querySelector('details').open = false; $('accountError').textContent = ''; };
+  for (const b of document.querySelectorAll('[data-choice]')) b.onclick = () => {
+    const mode = b.dataset.choice;
+    if (mode === 'essential') clearDevice();
+    try { localStorage.setItem(key, JSON.stringify({mode, until: Date.now() + 180 * 86400000})); } catch {}
+    draw(); $('cookieBar').hidden = true;
+  };
+  addEventListener('storage', event => { if (event.key === key) update(); });
+  update();
+  return { device };
+})();

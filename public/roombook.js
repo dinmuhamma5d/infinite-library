@@ -405,7 +405,13 @@
     });
   }
   let saveT, relayT;
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => B.cb.settings && B.cb.settings({ ...B.s, sound: { ...B.s.sound } }), 600); }
+  function flushSettings() {
+    if (!saveT) return;
+    clearTimeout(saveT); saveT = null;
+    B.cb.settings?.({ ...B.s, sound: { ...B.s.sound } });
+  }
+  function save() { clearTimeout(saveT); saveT = setTimeout(flushSettings, 600); }
+  addEventListener('pagehide', flushSettings);
   function apply(ch, live) {
     const prev = { ...B.s }; Object.assign(B.s, ch);
     const s = B.s;
@@ -636,7 +642,7 @@
       Sound.room = { label: 'Room sounds: rain, fire, wind', get on() { return !!B.s.sound.on; }, set: on => setSound(on) };
       Sound.onRoomSettings = () => { toggleDrawer('#rrSet', true); setTimeout(() => { const m = $('#rrSet [data-k=vol]'); m && m.scrollIntoView({ block: 'center' }); }, 60); };
     }
-    try { if (!localStorage.getItem('il_dict_hint')) { localStorage.setItem('il_dict_hint', '1'); setTimeout(() => B.cb.toast && B.cb.toast('Tip: press and hold any word to see its translation'), 2600); } } catch (_) {}
+    try { if (!ILPrivacy.device.getItem('il_dict_hint')) { ILPrivacy.device.setItem('il_dict_hint', '1'); setTimeout(() => B.cb.toast && B.cb.toast('Tip: press and hold any word to see its translation'), 2600); } } catch (_) {}
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
   }
@@ -709,7 +715,7 @@
     B.touching=false;
     if (B.walking) walk(false);
     if (BLD.id) { try { closeBuilder(false); } catch (_) {} }
-    if (!B.open) return; B.open = false;
+    if (!B.open) return; flushSettings(); B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
     if (window.Sound) { Sound.room = null; Sound.onRoomSettings = null; Sound.close(); }

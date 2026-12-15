@@ -16,8 +16,8 @@
   ].map(([id, title]) => ({ id, title, artist: 'Frédéric Chopin', src: `/assets/music/${id}.mp3` }));
   const KEY = 'il_sound';
   const D = { master: .8, muted: false, music: { on: false, vol: .45, track: 0, shuffle: false }, amb: { on: false, vol: .7 }, fx: { on: true, vol: .6 } };
-  let S; try { const j = JSON.parse(localStorage.getItem(KEY) || '{}'); S = { ...D, ...j, music: { ...D.music, ...(j.music || {}) }, amb: { ...D.amb, ...(j.amb || {}) }, fx: { ...D.fx, ...(j.fx || {}) } }; } catch (_) { S = JSON.parse(JSON.stringify(D)); }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
+  let S; try { const j = JSON.parse(ILPrivacy.device.getItem(KEY) || '{}'); S = { ...D, ...j, music: { ...D.music, ...(j.music || {}) }, amb: { ...D.amb, ...(j.amb || {}) }, fx: { ...D.fx, ...(j.fx || {}) } }; } catch (_) { S = JSON.parse(JSON.stringify(D)); }
+  const save = () => { try { ILPrivacy.device.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
   const listeners = []; const changed = () => { save(); listeners.forEach(f => { try { f(S); } catch (_) {} }); };
 
   // ---- audio graph: music and effects share one context; RoomAudio keeps its own but follows our levels ----

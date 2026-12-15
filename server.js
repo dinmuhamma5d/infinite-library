@@ -17,7 +17,9 @@ const TEXT_DIR = path.join(os.tmpdir(), 'il-texts'); fs.mkdirSync(TEXT_DIR, { re
 
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
-const mem = { users: [], sessions: new Map(), docs: new Map() };
+const POLICY = '2026-12-15.1';
+const registration = process.env.IL_REGISTRATION === 'enabled' && !!process.env.DATABASE_URL;
+const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
 async function initDb() {
   if (!process.env.DATABASE_URL) { console.warn('DATABASE_URL not set: using in-memory storage (data is lost on restart)'); return; }
   const { Pool } = require('pg');
@@ -25,24 +27,33 @@ async function initDb() {
   pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
   await pool.query(`
     create table if not exists users (id serial primary key, email text unique not null, name text not null, pass text not null, created timestamptz default now());
+    alter table users add column if not exists consent_version text;
+    alter table users add column if not exists consent_at timestamptz;
     create table if not exists sessions (token text primary key, user_id int not null references users(id) on delete cascade, expires timestamptz not null);
     create table if not exists docs (user_id int not null references users(id) on delete cascade, doc_id text not null, data jsonb not null, updated_at timestamptz default now(), primary key (user_id, doc_id));
     create index if not exists sessions_user on sessions(user_id);`);
   await pool.query('delete from sessions where expires < now()');
+  setInterval(() => q('delete from sessions where expires < now()').catch(() => console.warn('Session cleanup failed')), 3600e3).unref();
   console.log('database ready');
 }
 const q = (sql, args) => pool.query(sql, args);
 const DB = {
   async createUser(email, name, pass) {
-    if (!pool) { if (mem.users.some(u => u.email === email)) return null; const u = { id: mem.users.length + 1, email, name, pass }; mem.users.push(u); return u; }
-    const r = await q('insert into users(email,name,pass) values($1,$2,$3) on conflict (email) do nothing returning id,email,name', [email, name, pass]); return r.rows[0] || null;
+    if (!pool) { if (mem.users.some(u => u.email === email)) return null; const u = { id: mem.nextId++, email, name, pass, consent_version: POLICY, consent_at: new Date() }; mem.users.push(u); return u; }
+    const r = await q('insert into users(email,name,pass,consent_version,consent_at) values($1,$2,$3,$4,now()) on conflict (email) do nothing returning id,email,name', [email, name, pass, POLICY]); return r.rows[0] || null;
+  },
+  async remove(uid) {
+    if (pool) return q('delete from users where id=$1', [uid]); // sessions and docs cascade
+    mem.users = mem.users.filter(u => u.id !== uid);
+    mem.docs.delete(uid);
+    for (const [key, session] of mem.sessions) if (session.user_id === uid) mem.sessions.delete(key);
   },
   async userByEmail(email) { if (!pool) return mem.users.find(u => u.email === email) || null; return (await q('select * from users where email=$1', [email])).rows[0] || null; },
   async newSession(uid) { const t = crypto.randomBytes(32).toString('hex'); const exp = new Date(Date.now() + 60 * 864e5); if (!pool) mem.sessions.set(t, { user_id: uid, expires: exp }); else await q('insert into sessions(token,user_id,expires) values($1,$2,$3)', [t, uid, exp]); return t; },
   async session(t) {
     if (!t) return null;
     if (!pool) { const s = mem.sessions.get(t); if (!s || s.expires < new Date()) return null; const u = mem.users.find(x => x.id === s.user_id); return u ? { id: u.id, email: u.email, name: u.name } : null; }
-    return (await q('select u.id,u.email,u.name from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires>now()', [t])).rows[0] || null;
+    return (await q('select u.id,u.email,u.name,u.created,u.consent_version,u.consent_at from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires>now()', [t])).rows[0] || null;
   },
   async endSession(t) { if (!pool) mem.sessions.delete(t); else await q('delete from sessions where token=$1', [t]); },
   async docs(uid) { if (!pool) return [...(mem.docs.get(uid) || new Map())].map(([id, data]) => ({ id, data })); return (await q('select doc_id as id, data from docs where user_id=$1', [uid])).rows; },
@@ -56,8 +67,15 @@ const DUMMY_SALT = crypto.randomBytes(16).toString('hex');
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384 }, (e, k) => e ? rej(e) : res(k.toString('hex'))));
 async function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + await scrypt(pw, salt); }
 async function checkPw(pw, stored) { const [salt, h] = stored.split(':'); const k = await scrypt(pw, salt); return crypto.timingSafeEqual(Buffer.from(k, 'hex'), Buffer.from(h, 'hex')); }
-function cookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); }); return o; }
-function setSession(res, req, token, maxAge) { res.setHeader('Set-Cookie', `il_s=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.secure ? '; Secure' : ''}`); }
+function sessionToken(req) { return (req.headers.cookie || '').match(/(?:^|;\s*)il_s=([a-f0-9]{64})(?:;|$)/)?.[1]; }
+// A tab must still be using the session it initially loaded. Never expose the login cookie.
+function sessionTag(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
+async function signIn(req, res, u) {
+  const token = await DB.newSession(u.id);
+  setSession(res, req, token, 60 * 86400);
+  res.json({ user: { name: u.name, email: u.email }, tag: sessionTag(token) });
+}
+function setSession(res, req, token, maxAge) { res.setHeader('Set-Cookie', `il_s=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.secure || process.env.RENDER === 'true' ? '; Secure' : ''}`); }
 const buckets = new Map();
 function limited(key, max, windowMs) { const now = Date.now(); const b = buckets.get(key) || []; const recent = b.filter(t => now - t < windowMs); recent.push(now); buckets.set(key, recent); return recent.length > max; }
 setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v.some(t => now - t < 3600e3)) buckets.delete(k); }, 600e3).unref();
@@ -96,14 +114,39 @@ app.use((req, res, next) => {
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    const origin = req.get('Origin');
+    if ((origin && origin !== req.protocol + '://' + req.get('Host')) ||
+        (req.get('Sec-Fetch-Site') && req.get('Sec-Fetch-Site') !== 'same-origin') ||
+        !req.is('application/json')) return res.status(403).json({ error: 'Use the library website.' });
+  }
+  next();
+});
 app.use(express.json({ limit: '200kb' }));
-app.use(async (req, res, next) => { try { req.user = await DB.session(cookies(req).il_s); } catch (e) { req.user = null; } next(); });
+app.use((err, req, res, next) => res.status(err.status || 400).json({ error: 'Invalid request.' }));
+// Static assets, public books and search never need a session query.
+app.use(['/api/config', '/api/docs', '/api/account', '/api/librarian', '/api/logout'], async (req, res, next) => {
+  try {
+    const token = sessionToken(req);
+    if (token) req.user = await DB.session(token);
+    if (req.user) {
+      req.tag = sessionTag(token);
+      if (req.originalUrl.split('?')[0] !== '/api/config' && req.get('X-Library-Session') !== req.tag)
+        return res.status(401).json({ error: 'Session changed. Reload the page.' });
+    }
+    next();
+  } catch { res.status(503).json({ error: 'Account temporarily unavailable.' }); }
+});
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
-const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
+const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error('Request failed', e.code || e.name); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
 
-app.get('/api/config', (req, res) => res.json({ ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
+app.get('/api/config', (req, res) => res.json({ registration, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
 
 app.post('/api/register', wrap(async (req, res) => {
+  if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
+  if (req.body.policy !== POLICY || req.body.adult !== true) return res.status(400).json({ error: 'Review the privacy notice and confirm your consent.' });
   if (limited('reg:' + req.ip, 10, 3600e3)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
   const email = String(req.body.email || '').trim().toLowerCase(), name = String(req.body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60), pw = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -111,7 +154,7 @@ app.post('/api/register', wrap(async (req, res) => {
   if (pw.length > 200) return res.status(400).json({ error: 'That password is too long (200 characters at most).' });
   const u = await DB.createUser(email, name || email.split('@')[0], await hashPw(pw));
   if (!u) return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
-  setSession(res, req, await DB.newSession(u.id), 60 * 86400); res.json({ user: { name: u.name, email: u.email } });
+  await signIn(req, res, u);
 }));
 app.post('/api/login', wrap(async (req, res) => {
   if (limited('login:' + req.ip, 20, 900e3)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
@@ -120,15 +163,30 @@ app.post('/api/login', wrap(async (req, res) => {
   // an unknown email takes as long as a wrong password, so answers don't reveal who has an account
   const ok = u ? await checkPw(pw, u.pass).catch(() => false) : (await scrypt(pw.slice(0, 200), DUMMY_SALT), false);
   if (!ok) return res.status(401).json({ error: 'Email or password is incorrect.' });
-  setSession(res, req, await DB.newSession(u.id), 60 * 86400); res.json({ user: { name: u.name, email: u.email } });
+  await signIn(req, res, u);
 }));
-app.post('/api/logout', wrap(async (req, res) => { const t = cookies(req).il_s; if (t) await DB.endSession(t); setSession(res, req, '', 0); res.json({ ok: true }); }));
+app.post('/api/logout', wrap(async (req, res) => { const t = sessionToken(req); if (t) await DB.endSession(t); setSession(res, req, '', 0); res.json({ ok: true }); }));
+
+app.get('/api/account', auth, wrap(async (req, res) => {
+  const { name, email, created, consent_version, consent_at } = req.user;
+  res.json({ name, email, created, consent_version, consent_at, docs: await DB.docs(req.user.id) });
+}));
+app.delete('/api/account', auth, wrap(async (req, res) => {
+  if (limited('delete:' + req.user.id, 5, 900e3)) return res.status(429).json({ error: 'Try again later.' });
+  const u = await DB.userByEmail(req.user.email);
+  const pw = String(req.body.password || '');
+  if (!u || u.id !== req.user.id || pw.length > 200 || !await checkPw(pw, u.pass))
+    return res.status(403).json({ error: 'Incorrect password.' });
+  await DB.remove(u.id);
+  setSession(res, req, '', 0);
+  res.json({ ok: true });
+}));
 
 app.get('/api/docs', auth, wrap(async (req, res) => res.json({ docs: await DB.docs(req.user.id) })));
 app.put('/api/docs/:id', auth, wrap(async (req, res) => {
   const id = req.params.id; if (!/^[A-Za-z0-9_\-]{1,80}$/.test(id)) return res.status(400).json({ error: 'Bad id' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'Bad body' });
-  if (JSON.stringify(req.body).length > 64000) return res.status(413).json({ error: 'Too large' });
+  if (Buffer.byteLength(JSON.stringify(req.body)) > 64000) return res.status(413).json({ error: 'Too large' });
   if (limited('w:' + req.user.id, 240, 60e3)) return res.status(429).json({ error: 'Saving too fast.' });
   if ((await DB.countDocs(req.user.id)) > 5000) return res.status(507).json({ error: 'Your library storage is full.' });
   await DB.put(req.user.id, id, req.body); res.json({ ok: true });
@@ -215,7 +273,8 @@ app.use(express.static(PUB, {
 app.get('/healthz', (req, res) => res.send('ok'));
 
 initDb().then(() => {
-  app.listen(PORT, () => console.log('Infinite Library on :' + PORT));
+  app.listen(PORT, process.env.IL_TEST_OFFLINE === '1' ? '127.0.0.1' : undefined, () => console.log('Infinite Library on :' + PORT));
+  if (process.env.IL_TEST_OFFLINE === '1') return;
   catalog.load();
   setTimeout(() => dict.warm(), 4000);
   setInterval(() => catalog.load(true), 7 * 864e5).unref();

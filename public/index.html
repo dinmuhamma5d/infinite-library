@@ -8,8 +8,11 @@
 <meta name="theme-color" content="#0d0a07"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:image" content="/thumb.jpg"><meta property="og:title" content="Infinite Library">
 <meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. An AI librarian and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Crimson+Pro:ital,wght@0,400;1,400&family=Libre+Baskerville:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/fonts/library.css?v=1">
+<link rel="stylesheet" href="/privacy.css?v=1">
+<link rel="preload" href="/app.js?v=privacy1" as="script">
+<link rel="preload" href="/room.js?v=curios1" as="script">
+<link rel="preload" href="/world.js?v=smooth5" as="script">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4eee3,#0f0c09);--panel:light-dark(#fffaf2,#17120d);--panel2:light-dark(#efe6d6,#1f1812);--ink:light-dark(#221b13,#efe6d4);--muted:light-dark(#6c5d48,#a8987e);--gold:light-dark(#8f611a,#d4a857);--goldInk:light-dark(#fffaf2,#1a1208);--line:light-dark(rgba(120,90,40,.22),rgba(212,168,87,.2));--shadow:light-dark(0 8px 30px rgba(60,40,10,.12),0 10px 40px rgba(0,0,0,.45));--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sans:Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -160,6 +163,7 @@ body[data-view=library] .top{background:linear-gradient(to bottom,rgba(10,7,4,.8
   <div class="sep"></div>
   <div class="who" id="menuWho"></div>
   <button class="mi" id="menuAuth">Sign in</button>
+  <button class="mi" data-privacy>Privacy &amp; cookies</button>
   <button class="mi" id="menuQs"><svg class="ico"><use href="#i-gear"/></svg>Quick settings</button>
 </div>
 <div class="sheet glass" id="qs" role="dialog" aria-label="Quick settings">
@@ -434,7 +438,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .notice{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 14px;font-size:14px;margin:12px 0}
 </style>
 <section class="view hidden" id="v-mine"><div class="wrap">
-  <div class="head"><div><h1>My Library</h1><p id="mineSub">Your shelf, your notes, your reading life.</p></div></div>
+  <div class="head"><div><h1>My Library</h1><p id="mineSub">Your shelf, your notes, your reading life.</p></div><button class="btn" data-privacy>Privacy &amp; cookies</button></div>
   <div id="storeNote"></div>
   <div class="stats" id="stats"></div>
   <div class="tabs" role="tablist" id="mtabs">
@@ -465,6 +469,10 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <input type="text" id="aName" placeholder="Your name" autocomplete="name" maxlength="60" class="hidden">
     <input type="email" id="aEmail" placeholder="Email" autocomplete="email" required>
     <input type="password" id="aPass" placeholder="Password (8+ characters)" autocomplete="current-password" required minlength="8">
+    <label class="checkLine hidden" id="agreeLine"><input type="checkbox" id="agree"><span id="agreement"></span></label>
+    <label class="checkLine hidden" id="importLine"><input type="checkbox" id="importGuest">Copy this tab’s guest library to my account</label>
+    <button type="button" class="privacyLink" data-privacy>Privacy &amp; cookies · Maxfiylik · Конфиденциальность</button>
+    <div id="pauseNotice" hidden></div>
     <div class="err" id="aErr" role="alert"></div>
     <button class="btn pri" id="aGo">Sign in</button>
     <button type="button" class="btn ghost" id="aSwitch">New here? Create an account</button>
@@ -776,30 +784,52 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 <div id="tip" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
+<aside id="cookieBar" hidden aria-label="Cookies">
+  <button type="button" class="privacyLink" data-privacy id="cookieDetails"></button>
+  <p id="cookieIntro"></p>
+  <div class="cookieOptions"><button class="btn" data-choice="essential"></button><button class="btn" data-choice="device"></button></div>
+</aside>
+<dialog id="privacy" aria-labelledby="privacyHeading">
+  <header><h2 id="privacyHeading"></h2><select aria-label="Language" id="privacyLang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select>
+  <button id="privacyX" aria-label="Close" class="btn">✕</button></header>
+  <div class="policyBody">
+    <p id="cookieState"></p>
+    <div class="cookieOptions"><button class="btn" data-choice="essential"></button><button class="btn" data-choice="device"></button></div>
+    <div id="policyText"></div>
+    <p><b>Stails</b> · <span id="country"></span> · <a href="mailto:formafreelanceuz@gmail.com">formafreelanceuz@gmail.com</a></p>
+    <section id="accountTools" hidden>
+      <button class="btn" id="exportAccount"></button>
+      <details><summary id="deleteTitle"></summary>
+        <form id="removeAccount"><p id="deleteWarning"></p><input type="password" autocomplete="current-password" required id="confirmPassword"><button class="btn" id="deleteAccount"></button></form>
+      </details>
+      <p id="accountError" role="alert"></p>
+    </section>
+    <small>Infinite Library · 2026-12-15.1 · <a href="https://lex.uz/docs/4396428" target="_blank" rel="noreferrer">LexUZ ↗</a></small>
+  </div>
+</dialog>
+<script src="privacy.js?v=1"></script>
 <script src="data.js"></script>
 <script src="universe.js"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
 <script type="module">
 const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
 try {
-  const THREE = await import('three');
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+  const [THREE, rounded, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+    import('three'), import('three/addons/geometries/RoundedBoxGeometry.js'),
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
     import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js'),
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/environments/RoomEnvironment.js')]);
-  window.THREE = Object.assign({}, THREE, await import('three/addons/geometries/RoundedBoxGeometry.js'));
+  window.THREE = Object.assign({}, THREE, rounded);
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
-  await load('world.js?v=smooth5');
-  await load('room.js?v=curios1');
+  await Promise.all([load('world.js?v=smooth5'), load('room.js?v=curios1')]);
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=curios1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
-await load('roomaudio.js');
-await load('sound.js?v=groom1');
-await load('dict.js?v=dict3');
-await load('roombook.js?v=curios1');
-await load('app.js?v=smooth5');
+await Promise.all([load('roomaudio.js'), load('dict.js?v=privacy1')]);
+await load('sound.js?v=privacy1');
+await load('roombook.js?v=privacy1');
+await load('app.js?v=privacy1');
 </script>
 </body>
 </html>

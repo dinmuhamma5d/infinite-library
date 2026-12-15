@@ -7,7 +7,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LANGS = { ru: 'Русский', uz: 'Oʻzbek', kk: 'Қазақ', uk: 'Українська', en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', tr: 'Türkçe', zh: '中文', ar: 'العربية' };
-  let to = localStorage.getItem('il_dict_to') || ((navigator.language || 'ru').slice(0, 2) in LANGS && navigator.language.slice(0, 2) !== 'en' ? navigator.language.slice(0, 2) : 'ru');
+  let to = ILPrivacy.device.getItem('il_dict_to') || ((navigator.language || 'ru').slice(0, 2) in LANGS && navigator.language.slice(0, 2) !== 'en' ? navigator.language.slice(0, 2) : 'ru');
   const cache = new Map();
   let card = null, cur = null, audio = null;
 
@@ -44,7 +44,7 @@
       else if (a === 'say') say();
       else if (a === 'save' && cur && cur.data) { if (Dict.isSaved && Dict.isSaved(cur.data.lemma || cur.word)) { Dict.onRemove && Dict.onRemove(cur.data.lemma || cur.word); } else Dict.onSave && Dict.onSave({ word: cur.data.lemma || cur.word, form: cur.word, translation: cur.data.translation, alternatives: cur.data.alternatives, to, ctx: cur.ctx, bookId: cur.bookId, phonetic: cur.data.phonetic }); render(); }
     });
-    card.addEventListener('change', e => { if (e.target.id === 'dictTo') { to = e.target.value; localStorage.setItem('il_dict_to', to); if (cur) load(); } });
+    card.addEventListener('change', e => { if (e.target.id === 'dictTo') { to = e.target.value; ILPrivacy.device.setItem('il_dict_to', to); if (cur) load(); } });
     addEventListener('keydown', e => { if (e.key === 'Escape' && card && !card.classList.contains('hidden')) { e.stopImmediatePropagation(); close(); } }, true);
     addEventListener('pointerdown', e => { if (card && !card.classList.contains('hidden') && !e.target.closest('#dictCard')) close(); }, true);
     return card;
