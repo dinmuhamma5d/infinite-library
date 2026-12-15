@@ -21,11 +21,12 @@
     table:   { label: 'Tea table', type: 'bool' },
     light:   { label: 'Corner light', type: 'choice', choices: { none: 'None', candles: 'Candelabrum', lamp: 'Floor lamp' } },
     shelf:   { label: 'Extra bookcase', type: 'bool' },
+    curio:   { label: 'Ornament', type: 'choice', choices: { none:'None', Atlas:'Sphere', Lantern:'Lantern', Vase:'Blossom', Alps:'Snow globe', Shell:'Pearl' } },
     globe:   { label: 'Globe', type: 'bool' },
     art:     { label: 'Paintings', type: 'bool' },
     cat:     { label: 'Cat', type: 'choice', choices: { none: 'None', ginger: 'Ginger', grey: 'Grey', black: 'Black', white: 'White' } }
   };
-  const DEFAULTS = { wall: 'cream', panel: 'walnut', floor: 'honey', hearth: 'stone', seating: 'two', fabric: 'emerald', rug: 'round', rugColor: 'indigo', table: true, light: 'lamp', shelf: false, globe: true, art: true, cat: 'grey' };
+  const DEFAULTS = { curio:'Atlas', wall: 'cream', panel: 'walnut', floor: 'honey', hearth: 'stone', seating: 'two', fabric: 'emerald', rug: 'round', rugColor: 'indigo', table: true, light: 'lamp', shelf: false, globe: true, art: true, cat: 'grey' };
   const CAT_COATS = { ginger: [0xc4762f, 0xf0dcc0], grey: [0x7c7c80, 0xd8d6d2], black: [0x1f1c1c, 0x3a3434], white: [0xeeeae2, 0xffffff] };
   const val = (k, v) => OPTIONS[k].choices[v];
   const HEARTH = [3.98, .2]; // right wall, centred on the room

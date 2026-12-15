@@ -35,3 +35,8 @@ for (const spot of ['shelf','floor']) {
   assert.equal(cat.state.at,spot);
 }
 console.log('Cat routes verified.');
+
+const collection=require('node:fs').readFileSync(require.resolve('../public/assets/models/curios.glb'));
+const parts=JSON.parse(collection.toString('utf8',20,20+collection.readUInt32LE(12))).nodes;
+for(const name of ['Atlas','Orbit','Vase','Blossom','Lantern','Alps','Shell'])
+  assert(parts.some(p=>p.name===name && p.mesh!=null),name);

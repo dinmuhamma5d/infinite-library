@@ -521,8 +521,100 @@
     });
   }
 
+  // One shared collection for the study, fireplace lounge and custom rooms.
+  function buildCurios(S) {
+    const loader=window.THREE_ADDONS?.GLTFLoader;
+    if (!loader) return;
+    new loader().load('/assets/models/curios.glb?v=1',({scene})=>{
+      const root=new T.Group(), items=new Map();
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+      const part=name=>scene.getObjectByName(name);
+      const orbit=part('Orbit'), branch=part('Blossom');
+      const glass=new T.Mesh(new T.SphereGeometry(.103,28,18),new T.ShaderMaterial({
+        transparent:true,depthWrite:false,
+        vertexShader:`varying vec3 N,V;void main(){
+          vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;
+          gl_Position=projectionMatrix*p;}`,
+        fragmentShader:`varying vec3 N,V;void main(){
+          vec3 n=normalize(N);float f=pow(1.-max(0.,dot(n,normalize(V))),2.);
+          float h=pow(max(0.,dot(n,normalize(vec3(-.45,.6,.7)))),48.);
+          gl_FragColor=vec4(.83,.95,1.,.045+.62*f+.75*h);}`
+      }));
+      glass.position.y=.139;
+      for (const name of ['Atlas','Vase','Alps','Lantern','Shell']) {
+        const g=new T.Group();g.name=name;g.add(part(name));
+        if(name==='Atlas')g.add(orbit);
+        if(name==='Vase')g.add(branch);
+        if(name==='Alps')g.add(glass);
+        g.visible=false; root.add(g);items.set(name,g);
+      }
+      let bulb,pearl;
+      root.traverse(o=>{
+        if(!o.isMesh || o===glass)return;
+        const m=o.material;
+        if(m.name==='Antique brass') {m.metalness=.24;m.emissive.set(0x52350c);}
+        if(m.name==='Honey glass'){bulb=m;bulb.emissive.set(0xff9c36);}
+        if(m.name==='Mother of pearl'||m.name==='Cherry silk') m.side=T.DoubleSide;
+        if(m.name==='Bone china' && items.get('Shell').getObjectById(o.id)){
+          pearl=o.material=m.clone();pearl.emissive.set(0x75ffff);
+        }
+      });
+      const hit=new T.Mesh(new T.BoxGeometry(.25,.29,.23),new T.MeshBasicMaterial({visible:false}));
+      hit.position.y=.14; root.add(hit);
+      const count=R.q==='low'?18:42, matrix=new T.Matrix4();
+      const flecks=new T.InstancedMesh(new T.SphereGeometry(1,6,4),
+        new T.MeshBasicMaterial({transparent:true,depthWrite:false}),count);
+      flecks.frustumCulled=false;root.add(flecks);
+      let name,age=10;
+      function activate(){age=0; R.dirty=true;}
+      function select(){
+        const next=R.kindDef?.def.cfg?.curio || (R.kind==='fireplace'?'Lantern':
+          ({tea:'Vase',reef:'Shell',alpine:'Alps',hearth:'Lantern'})[R.interior] || 'Atlas');
+        if(name===next && root.userData.interior===R.interior)return;
+        root.userData.interior=R.interior;
+        name=next;
+        for(const [key,g] of items)g.visible=key===name;
+        root.visible=items.has(name);
+        root.position.set(-.46,R.interior==='reef'?1.042:.991,R.interior==='alpine'?-2.91:-2.79);
+        flecks.material.color.set(name==='Vase'?0xffb8ba:name==='Shell'?0x9fffff:0xfff8de);
+        activate();
+      }
+      function tick(t,dt){
+        if(!root.visible)return;
+        age+=dt;
+        const k=Math.min(1,age/2.6), calm=reduced.matches, pulse=calm||k===1?0:Math.sin(k*Math.PI);
+        const motion=calm?0:pulse;
+        const phase=calm?0:t;
+        orbit.rotation.y=.4+phase*.16+(calm?0:2*Math.PI*k*k*(3-2*k));
+        branch.rotation.z=motion*.09*Math.sin(age*6);
+        bulb.emissiveIntensity=.78+.08*Math.sin(phase*5)+1.6*pulse;
+        pearl.emissiveIntensity=.35+.14*Math.cos(phase*2)+pulse;
+        flecks.visible=motion>0 && ['Vase','Alps','Shell'].includes(name);
+        if(flecks.visible){
+          const snow=name==='Alps', petals=name==='Vase';
+          flecks.count=snow?count:Math.min(count,12);
+          flecks.material.opacity=.9*motion;
+          for(let i=0;i<flecks.count;i++){
+            const u=(i*.618+age*(.35+i%4*.07))%1, a=i*2.4+age*2;
+            const r=snow ? .078*Math.sqrt(4*u*(1-u)):.087;
+            const y=snow ? .228-.175*u:petals ? .28-.26*u:.11+.22*u;
+            const size=(snow ? .002:petals ? .005:.003)*(1+i%3*.24);
+            matrix.makeRotationZ(a).scale(scale.set(size,petals?size*.48:size,size));
+            matrix.setPosition(r*Math.sin(a),y,r*Math.cos(a));
+            flecks.setMatrixAt(i,matrix);
+          }
+          flecks.instanceMatrix.needsUpdate=true;
+        }
+        if(k<1 && !calm)R.dirty=true;
+      }
+      const scale=new T.Vector3();
+      R.curios={root,select,tick,hit,activate};R.reproject=true;
+      S.add(root);select();R.dirty=true;
+    },undefined,e=>console.warn('Windowsill collection unavailable',e));
+  }
+
   function selectInterior(id) {
-    R.interior=id;
+    R.interior=id; R.curios?.select();
     if (R.kind==='study') R.studyInterior=id;
     for(const [key,g] of Object.entries(R.interiors)) g.visible=key===id;
     R.frontWall.visible=id!=='alpine';
@@ -799,10 +891,12 @@
     invalidateShadows(); R.dirty = true; R.reproject = true;
   }
   function pickAt(clientX, clientY) {
-    const k = R.kindDef || R.ledgePick; if (!k || !k.pick || !k.pick.length) return false;
+    const k = R.kindDef || R.ledgePick;
     const r = R.renderer.domElement.getBoundingClientRect(), v = new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1);
     const ray = new T.Raycaster(); ray.setFromCamera(v, R.camera);
-    const hit = ray.intersectObjects(k.pick, false)[0]; if (!hit) return false;
+    const targets=R.curios?.root.visible ? [...(k?.pick||[]),R.curios.hit] : k?.pick||[];
+    const hit = ray.intersectObjects(targets,false)[0]; if(!hit)return false;
+    if(hit.object===R.curios?.hit){R.curios.activate();return true;}
     k.onPick && k.onPick(hit.object, R.camera.position.clone()); R.dirty = true; return true;
   }
 
@@ -888,7 +982,7 @@
     R.lampLight.position.set(0,-.07,.035); R.bulb.add(R.lampLight);
     R.sun.shadow.autoUpdate = R.lampLight.shadow.autoUpdate = false;
     R.fireLight = new T.PointLight(0xff923f, 1.4, 6, 1.6); R.fireLight.position.set(3.12,.62,.2); S.add(R.fireLight);
-    buildInteriors(S); selectInterior('study');
+    buildInteriors(S); selectInterior('study'); buildCurios(S);
     R.cur = params(R.weatherId); R.tgt = R.cur;
     upgradeRoom();
   }
@@ -1057,6 +1151,7 @@
       R.hemi.intensity=(.88+.32*outB)*R.light;
     } else R.hemi.groundColor.set(0x3a2a1a);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
+    R.curios?.tick(t,dt);
     if (R.cat.visible) {
       R.ledgeCat.tick(t,dt);
       if (R.ledgeCat.petting) R.dirty=true;
@@ -1083,8 +1178,13 @@
     // camera
     const moved = moving || R.camT || R.reproject;
     if (moved) {
-      R.cat.position.x = R.walk ? .57 : clamp(R.camera.aspect * .56 - .29, .018, .57);
-      R.cat.scale.setScalar(R.walk ? .84 : clamp(R.camera.aspect*1.47,.53,.84));
+      const narrow=!R.walk && R.camera.aspect<.95, phone=narrow && R.layout==='front';
+      R.cat.position.x = phone ? .265 : narrow ? .135 : .57;
+      R.cat.scale.setScalar(narrow && !phone ? .49 : .84);
+      if(R.curios){
+        R.curios.root.position.x=phone ? -.32 : narrow ? -.19 : -.46;
+        R.curios.root.scale.setScalar(phone ? 1.18 : narrow ? .58 : .85);
+      }
     }
     if (R.walk && moved) { R.walk.changed=false; moveReader(dt); }
     if (R.camT) { const k = Math.min(1, (now - R.camT.t0) / 900), e = 1 - Math.pow(1 - k, 3); R.camera.position.lerpVectors(R.camT.p0, R.camT.p1, e); R.look.lerpVectors(R.camT.l0, R.camT.l1, e); if (k >= 1) R.camT = null; }
@@ -1153,6 +1253,10 @@
     const ko = R.kindDef && R.kindDef.def.cams && R.kindDef.def.cams[R.mode] && R.kindDef.def.cams[R.mode][R.layout];
     const [p, l, fov] = ko || CAMS[R.mode][R.layout] || CAMS[R.mode].eye;
     let p1 = new T.Vector3(...p), l1 = new T.Vector3(...l);
+    if (R.layout==='front' && R.camera.aspect<.95 && !ko) {
+      // Keep the windowsill above the single page in portrait.
+      p1.set(0,1.25,-.6); l1.set(0,.47,-3);
+    }
     if (R.layout === 'eye') { // sit or stand squarely in front of the open book, with the window above it
       R.book.updateMatrixWorld(true); const c = new T.Vector3(0, .03, 0).applyMatrix4(R.book.matrixWorld);
       const n = new T.Vector3(0, 1, 0).transformDirection(R.book.matrixWorld);
@@ -1248,7 +1352,7 @@
     get ready() { return !!R.renderer; },
     start() { if (R.on || !R.renderer) return; R.on = true; R.reproject = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },
     stop() { R.on = false; cancelAnimationFrame(R.frameId); },
-    resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c || !c.clientWidth || !c.clientHeight) return; R.reproject = true; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); },
+    resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c || !c.clientWidth || !c.clientHeight) return; R.reproject = true; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); if (!R.walk && !R.camT) setCamera(false); },
     set(s) {
       R.dirty=true;
       let env = false, cam = false;

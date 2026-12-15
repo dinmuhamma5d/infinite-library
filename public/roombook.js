@@ -351,6 +351,7 @@
       <section><h4>Room</h4>${chips('kind', window.Room ? Room.KINDS : { study: { name: 'Reading study' } }, s.kind || 'study')}${(window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].note) ? `<p class="rr-note">${esc(Room.KINDS[s.kind].note)} · tap the cat to pet it.</p>` : ''}
         ${window.CustomRoom ? `<div class="rr-bld-row"><button class="btn" data-build="new">＋ Create room</button>${window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].custom ? `<button class="btn" data-build="edit">✎ Edit “${esc(Room.KINDS[s.kind].name)}”</button>` : ''}</div>` : ''}</section>
       ${s.kind==='study'?`<section><h4>Study style</h4>${chips('interior', INTERIORS, s.interior)}</section>`:''}
+      <p class="rr-note">Tap the ornament on the windowsill to animate it.</p>
       <section><h4>Position</h4><div class="rr-seg" data-k="mode"><button data-v="sitting" aria-pressed="${s.mode === 'sitting'}">Sitting</button><button data-v="standing" aria-pressed="${s.mode === 'standing'}">Standing</button></div></section>
       <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
       ${s.kind==='study' && s.interior==='reef'?'':`<section><h4>Weather</h4>${chips('weather', W(), s.weather)}
@@ -476,7 +477,7 @@
       if (BLD.isNew) Room.removeKind('__draft'); else if (BLD.orig) Room.defineKind(BLD.id, CustomRoom.make(BLD.orig.cfg, BLD.orig.name));
       B.s.kind = BLD.prevKind; Room.set({ kind: BLD.prevKind });
     }
-    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; const v = B.s.view === 'window' ? 'front' : B.s.view; Room.set({ layout: v }); }
+    if (BLD.prevView && BLD.prevView !== B.s.view) { B.s.view = BLD.prevView; const v = B.s.view === 'window' ? 'front' : B.s.view; Room.set({ layout: v }); }
     toggleDrawer('#rrBuild', false); BLD.id = null; relayout(); save();
   }
   function deleteRoom() {
@@ -484,7 +485,7 @@
     const d = $('#rrBuild [data-bd=del]'); if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; return; }
     B.cb.deleteRoom && B.cb.deleteRoom(BLD.id); Room.removeKind(BLD.id);
     B.s.kind = 'study'; Room.set({ kind: 'study' }); toggleDrawer('#rrBuild', false); BLD.id = null;
-    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; Room.set({ layout: B.s.view === 'window' ? 'front' : B.s.view }); }
+    if (BLD.prevView && BLD.prevView !== B.s.view) { B.s.view = BLD.prevView; Room.set({ layout: B.s.view === 'window' ? 'front' : B.s.view }); }
     relayout(); save(); B.cb.toast && B.cb.toast('Room deleted');
   }
   function renderBuilder() {
@@ -501,6 +502,7 @@
       ${group('Fireplace', ['hearth'])}
       ${group('Furniture', ['seating', 'fabric', 'table', 'shelf', 'globe'])}
       ${group('Rug &amp; light', ['rug', 'rugColor', 'light', 'art'])}
+      ${group('Windowsill', ['curio'])}
       ${group('Pet', ['cat'])}
       <div class="rr-bld-act"><button class="btn pri" data-bd="save">Save room</button><button class="btn" data-bd="cancel">Cancel</button>${BLD.isNew ? '' : '<button class="btn" data-bd="del">Delete</button>'}</div>
       <p class="rr-note">Changes show in the room right away. Reading, walking and the window view work the same in every room.</p>`;
@@ -510,6 +512,8 @@
     d.addEventListener('click', e => {
       const a = e.target.closest('[data-bd]'); if (a) { const k = a.dataset.bd; if (k === 'save') closeBuilder(true); else if (k === 'cancel') closeBuilder(false); else if (k === 'del') deleteRoom(); return; }
       const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.parentElement.dataset.bk; if (!k) return;
+      if(k==='curio' && B.s.view!=='front') { B.s.view='front'; Room.set({layout:'front'}); }
+      if(k!=='curio' && B.s.view==='front') { B.s.view='wide'; Room.set({layout:'wide'}); }
       BLD.cfg[k] = b.dataset.bv; b.parentElement.querySelectorAll('[data-bv]').forEach(x => x.setAttribute('aria-pressed', x === b)); previewRoom();
     });
     d.addEventListener('change', e => { const k = e.target.dataset.bk; if (k && e.target.type === 'checkbox') { BLD.cfg[k] = e.target.checked; previewRoom(); } });
