@@ -60,7 +60,7 @@ const Store = {
   mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
-    try { const c = await api('/api/config'); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.1';
+    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.1';
       this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();

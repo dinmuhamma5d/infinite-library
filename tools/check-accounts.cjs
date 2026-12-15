@@ -18,7 +18,8 @@ async function request(endpoint, method = 'GET', body, session = {}, status = 20
   return data;
 }
 async function check(restart) {
-  const { policy, registration } = await request('config');
+  const { policy, registration, storage } = await request('config');
+  assert.equal(storage, 'postgres');
   assert(registration);
   const create = () => ({ email: randomUUID()+'@example.invalid', name: 'Test', password: randomUUID(), adult: true, policy });
   const a = create(), b = create();

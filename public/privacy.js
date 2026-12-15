@@ -21,6 +21,7 @@ window.ILPrivacy = (() => {
   const dialog = $('privacy');
   const lang = $('privacyLang');
   lang.value = ['ru', 'uz'].includes(navigator.language.slice(0, 2)) ? navigator.language.slice(0, 2) : 'en';
+  let storage;
   function draw() {
     const t = (en, ru, uz) => ({en, ru, uz})[lang.value];
     dialog.lang = $('cookieBar').lang = lang.value;
@@ -53,10 +54,23 @@ window.ILPrivacy = (() => {
       'Stails uses email, nickname, password hash, sessions and consent records for sign-in and account management. Your shelf, progress, collections, vocabulary, notes and settings sync until account deletion. Registration is for adults. Avoid sensitive data in notes. We temporarily use IP addresses for rate limiting.',
       'Stails использует почту, псевдоним, хеш пароля, сеансы и сведения о согласии для входа и управления аккаунтом. Полка, прогресс, подборки, словарь, заметки и настройки синхронизируются до удаления аккаунта. Регистрация для взрослых. Не вносите чувствительные данные в заметки. IP временно используется для ограничения частоты запросов.',
       'Stails kirish va hisobni boshqarish uchun email, taxallus, parol xeshi, seans va rozilik yozuvlaridan foydalanadi. Kitoblar, o‘qish tarixi, to‘plamlar, lug‘at, qaydlar va sozlamalar hisob o‘chirilguncha sinxronlanadi. Ro‘yxatdan o‘tish kattalar uchun. Qaydlarga maxfiy ma’lumot kiritmang. IP manzil so‘rovlar sonini cheklash uchun vaqtincha ishlatiladi.'));
+    if (storage) {
+      const region = {
+        frankfurt: t('Frankfurt, Germany','Франкфурт, Германия','Frankfurt, Germaniya'),
+        oregon: t('Oregon, USA','Орегон, США','Oregon, AQSH'),
+        ohio: t('Ohio, USA','Огайо, США','Ogayo, AQSH'),
+        virginia: t('Virginia, USA','Виргиния, США','Virjiniya, AQSH'),
+        singapore: t('Singapore','Сингапур','Singapur')
+      }[storage];
+      section(t('Account storage','Хранение аккаунтов','Hisoblar saqlanishi'), region ||
+        (storage === 'memory'
+          ? t('No persistent account database is connected.', 'Постоянная база аккаунтов не подключена.', 'Doimiy hisoblar bazasi ulanmagan.')
+          : t('PostgreSQL is connected. Region pending verification.', 'PostgreSQL подключена. Регион уточняется.', 'PostgreSQL ulangan. Hudud tekshirilmoqda.')));
+    }
     section(t('Hosting and other services','Хостинг и внешние службы','Hosting va tashqi xizmatlar'),t(
-      'Render processes network requests. Server and database locations are being verified. The deployment template specifies Frankfurt, Germany. Hosting logs and backups may persist under provider policies. Book requests may send a book number to Project Gutenberg. Dictionary lookups may send the word to DictionaryAPI and MyMemory. Pronunciation can connect to an audio provider. If AI is enabled, Anthropic receives chat messages or dictionary excerpts and reading context.',
-      'Render обрабатывает сетевые запросы. Расположение сервера и базы уточняется. В шаблоне указан Франкфурт, Германия. Сроки хранения журналов и резервных копий зависят от хостинга. При открытии книги её номер может передаваться Project Gutenberg, при переводе слово — DictionaryAPI и MyMemory. Озвучивание может подключаться к звуковому сервису. При включённом ИИ Anthropic получает сообщения или отрывки для перевода и контекст чтения.',
-      'Render tarmoq so‘rovlarini qayta ishlaydi. Server va baza joylashuvi tekshirilmoqda. Andozada Frankfurt, Germaniya ko‘rsatilgan. Jurnallar va zaxira nusxalari hosting qoidalariga ko‘ra saqlanishi mumkin. Kitob raqami Project Gutenberg’ga, lug‘atdagi so‘z DictionaryAPI va MyMemory’ga yuborilishi mumkin. Talaffuz uchun audio xizmat ulanadi. AI yoqilganida Anthropic xabarlar yoki tarjima parchalarini va o‘qish kontekstini oladi.'));
+      'Render processes network requests. Hosting logs and backups may persist under provider policies. Book requests may send a book number to Project Gutenberg. Dictionary lookups may send the word to DictionaryAPI and MyMemory. Pronunciation can connect to an audio provider. If AI is enabled, Anthropic receives chat messages or dictionary excerpts and reading context.',
+      'Render обрабатывает сетевые запросы. Сроки хранения журналов и резервных копий зависят от хостинга. При открытии книги её номер может передаваться Project Gutenberg, при переводе слово — DictionaryAPI и MyMemory. Озвучивание может подключаться к звуковому сервису. При включённом ИИ Anthropic получает сообщения или отрывки для перевода и контекст чтения.',
+      'Render tarmoq so‘rovlarini qayta ishlaydi. Jurnallar va zaxira nusxalari hosting qoidalariga ko‘ra saqlanishi mumkin. Kitob raqami Project Gutenberg’ga, lug‘atdagi so‘z DictionaryAPI va MyMemory’ga yuborilishi mumkin. Talaffuz uchun audio xizmat ulanadi. AI yoqilganida Anthropic xabarlar yoki tarjima parchalarini va o‘qish kontekstini oladi.'));
     section(t('Your rights','Ваши права','Huquqlaringiz'), t(
       'Open My Library → Privacy & cookies to change your choice, download your data or withdraw consent and delete your account. For access, correction, restriction or withdrawal, contact the operator below. Never email your password.',
       'В разделе My Library → Privacy & cookies можно изменить выбор, скачать данные, отозвать согласие и удалить аккаунт. По вопросам доступа, исправления, ограничения обработки или отзыва согласия напишите оператору. Не отправляйте пароль.',
@@ -81,5 +95,5 @@ window.ILPrivacy = (() => {
   };
   addEventListener('storage', event => { if (event.key === key) update(); });
   update();
-  return { device };
+  return { device, setStorage(value) { storage = value; draw(); } };
 })();

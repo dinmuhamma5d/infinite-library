@@ -10,7 +10,7 @@
 <meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. An AI librarian and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
 <link rel="stylesheet" href="/assets/fonts/library.css?v=1">
 <link rel="stylesheet" href="/privacy.css?v=1">
-<link rel="preload" href="/app.js?v=privacy1" as="script">
+<link rel="preload" href="/app.js?v=storage1" as="script">
 <link rel="preload" href="/room.js?v=rel3" as="script">
 <link rel="preload" href="/world.js?v=rel3" as="script">
 <style>
@@ -807,7 +807,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <small>Infinite Library · 2026-12-15.1 · <a href="https://lex.uz/docs/4396428" target="_blank" rel="noreferrer">LexUZ ↗</a></small>
   </div>
 </dialog>
-<script src="privacy.js?v=1"></script>
+<script src="privacy.js?v=storage1"></script>
 <script src="data.js"></script>
 <script src="universe.js"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
@@ -829,7 +829,7 @@ try {
 await Promise.all([load('roomaudio.js'), load('dict.js?v=privacy1')]);
 await load('sound.js?v=privacy1');
 await load('roombook.js?v=privacy1');
-await load('app.js?v=privacy1');
+await load('app.js?v=storage1');
 </script>
 </body>
 </html>
