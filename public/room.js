@@ -420,12 +420,139 @@
     }
   }
 
+  function buildInteriors(S) {
+    function group(parent,x,y,z) {
+      const g=new T.Group(); parent.add(g); g.position.set(x,y,z); return g;
+    }
+    const finish=(color,roughness=.76)=>new T.MeshStandardMaterial({color,roughness});
+    const sphere=new T.SphereGeometry(1,24,16);
+    function oval(parent,mat,x,y,z,a,b,c) {
+      const m=add(parent,sphere,mat,x,y,z); m.scale.set(a,b,c); return m;
+    }
+    function curve(parent,mat,r,points) {
+      const line=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+      return add(parent,new T.TubeGeometry(line,24,r,8),mat,0,0,0);
+    }
+    const hearth=group(S,0,0,-3), tea=group(S,0,0,-3);
+    const alpine=group(S,0,0,-3), reef=group(S,0,0,-3);
+    R.interiors={hearth,tea,alpine,reef};
+
+    // A curled ginger tabby on the reading ledge.
+    const cat=R.cat=group(S,.57,.99,-2.79);
+    const fur=finish(0xd67932), cream=finish(0xffe4b6), stripe=finish(0x7e351c);
+    oval(cat,fur,.048,.081,0,.187,.092,.116);
+    const head=group(cat,-.086,.105,.05); head.rotation.z=.13;
+    oval(head,fur,0,0,0,.102,.088,.082);
+    const lids=finish(0x301a1a);
+    for(const s of [-1,1]){
+      add(head,new T.ConeGeometry(.047,.096,4),fur,s*.066,.071,0,0,0,-s*.28);
+      add(head,new T.ConeGeometry(.025,.058,4),finish(0xc16a58),s*.066,.076,.021,0,0,-s*.28);
+      oval(head,cream,s*.018,-.026,.073,.029,.021,.015);
+      curve(head,lids,.0035,[[s*.021,.002,.08],[s*.04,-.004,.076],[s*.059,.004,.066]]);
+      oval(cat,cream,-.106+s*.043,.022,.118,.041,.022,.034);
+    }
+    oval(head,lids,0,-.014,.089,.011,.007,.005);
+    for(let i=-1;i<=1;i++) oval(head,stripe,i*.022,.055,.061,.006,.026,.005).rotation.x=-.68;
+    curve(cat,fur,.032,[[.19,.084,0],[.214,.052,.064],[.142,.036,.133],[.027,.035,.148],[-.033,.04,.125]]);
+    oval(cat,cream,-.026,.04,.129,.039,.032,.032);
+    for(let i=0;i<3;i++) oval(cat,stripe,.05+i*.042,.035,.148-i*.004,.009,.034,.033);
+
+    // Raised stone firebox, brass surround and stacked logs.
+    add(hearth,BOXG(2.85,2.2,.15),M.stone,0,2,-.13);
+    add(hearth,BOXG(1.84,1.24,.07),M.brass,0,1.56,-.013);
+    add(hearth,BOXG(1.76,1.18,.07),new T.MeshBasicMaterial({color:0x140906}),0,1.56,0);
+    add(hearth,BOXG(3,.115,.48),M.dark,0,2.26,.08);
+    add(hearth,BOXG(3,.025,.49),M.brass,0,2.21,.08);
+    for(const s of [-1,1]){
+      add(hearth,BOXG(.34,1.23,.25),M.stone,s*1.1,1.57,.04);
+      for(let i=0;i<5;i++) add(hearth,new T.CylinderGeometry(.038,.043,.49,12),M.dark,s*.216,1.009+i*.026,.11+i*.017,0,0,1.57+s*i*.047);
+    }
+    const fire=R.flames.clone(); hearth.add(fire); fire.scale.set(1.64,.82,1); fire.position.set(0,1.31,.24);
+    const pot=group(R.sitGroup,.579,.79,-2.51); R.teapot=pot;
+    const jade=finish(0x438779,.22);
+    oval(pot,jade,0,.069,0,.098,.075,.09);
+    oval(pot,jade,0,.14,0,.067,.014,.067);
+    oval(pot,M.brass,0,.161,0,.014,.014,.014);
+    curve(pot,jade,.016,[[-.062,.047,0],[-.107,.071,0],[-.132,.123,0],[-.155,.135,0]]);
+    curve(pot,M.dark,.009,[[-.08,.106,0],[-.099,.187,0],[0,.243,0],[.099,.187,0],[.08,.106,0]]);
+    for(const y of [.036,.129,.144]) add(pot,new T.TorusGeometry(y===.036?.086:.06,.002,6,40),M.brass,0,y,0,Math.PI/2);
+    const paper=new T.MeshStandardMaterial({color:0xffd386,emissive:0xfa7933,emissiveIntensity:.68});
+    for(const s of [-1,1]){
+      const screen=group(tea,s*1.46,1.95,.09);
+      add(screen,BOXG(1.25,2.5,.04),finish(0xffdfab),0,0,0);
+      for(let i=-3;i<=3;i++) add(screen,BOXG(.023,2.5,.05),M.dark,i*.2,0,.03);
+      for(let i=-5;i<=5;i++) add(screen,BOXG(1.25,.025,.05),M.dark,0,i*.245,.03);
+      const lantern=group(tea,s*.63,1.49,.23);
+      add(lantern,BOXG(.01,1.83,.01),M.dark,0,1,0);
+      oval(lantern,paper,0,0,0,.14,.228,.14);
+      for(let i=-5;i<=5;i++) add(lantern,new T.TorusGeometry(.14*Math.sqrt(1-(i*.18)**2),.004,6,28),M.dark,0,i*.041,0,Math.PI/2);
+    }
+
+    // Open loggia with a continuous handrail and turned uprights.
+    add(alpine,BOXG(8,.105,.39),M.dark,0,.935,.08);
+    add(alpine,BOXG(8,.016,.4),M.brass,0,.977,.08);
+    for(let i=-12;i<=12;i++) {
+      const x=i*.32;
+      add(alpine,new T.CylinderGeometry(.027,.04,.88,8),M.dark,x,.44,.08);
+      oval(alpine,M.brass,x,.76,.08,.045,.065,.045);
+    }
+    for(const s of [-1,1]) add(alpine,BOXG(.22,3.6,.29),M.dark,s*2.62,1.8,0);
+
+    // Backlit observation glass. Keep the swimmers inside the wall opening.
+    const water=R.deepWater=new T.ShaderMaterial({
+      uniforms:{clock:{value:0}},
+      vertexShader:'varying vec2 v; void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:GLSL_NOISE+`
+        varying vec2 v; uniform float clock;
+        void main(){
+          float x=v.x+.23*v.y+.015*sin(clock*.5+v.y*7.);
+          float rays=noise(vec2(x*34.,clock*.16))+.44*noise(vec2(x*87.,clock*.21));
+          vec3 col=mix(vec3(.008,.22,.36),vec3(.035,.65,.72),v.y);
+          col+=vec3(.13,.34,.35)*pow(rays,3.)*(.24+v.y);
+          float ridge=fbm(vec2(v.x*6.,7.));
+          col*=.44+.56*smoothstep(ridge*.18-.08,ridge*.18-.07,v.y);
+          gl_FragColor=vec4(col,1.);
+        }`
+    });
+    add(reef,new T.PlaneGeometry(2.9,2.32),water,0,2,-.32,0,0,0,false);
+    for(const y of [1,3]) add(reef,BOXG(2.82,.082,.16),M.brass,0,y,.04);
+    for(const s of [-1,1]) add(reef,BOXG(.086,2.1,.16),M.brass,s*1.35,2,.04);
+    const coral=finish(0xff7252);
+    for(const s of [-1,1]) for(let j=0;j<6;j++){
+      const x=s*(.81+j*.084), h=.19+.41*Math.abs(Math.sin(j*4));
+      curve(reef,coral,.017,[[x,1,-.1],[x-.045,1+h*.6,-.1],[x+.016,1+h,-.1]]);
+      curve(reef,coral,.011,[[x-.04,1+h*.51,-.1],[x+.05,1+h*.7,-.1],[x+.04,1+h*.83,-.1]]);
+    }
+    R.fish=Array.from({length:18},(_,i)=>{
+      const fish=group(reef,0,0,-.25+i*.008), scales=finish([0xffa533,0x68cdda,0xff805a][i%3]);
+      oval(fish,scales,0,0,0,.085,.041,.018);
+      add(fish,new T.ConeGeometry(.046,.06,4),scales,-.091,0,0,0,0,-Math.PI/2);
+      oval(fish,lids,.05,.008,.015,.007,.007,.004);
+      scales.emissive.copy(scales.color).multiplyScalar(.45); fish.scale.setScalar(.5+(i%5)*.17); return fish;
+    });
+  }
+
+  function selectInterior(id) {
+    R.interior=id;
+    for(const [key,g] of Object.entries(R.interiors)) g.visible=key===id;
+    R.frontWall.visible=id!=='alpine';
+    R.frameGroup.visible=id==='study';
+    R.curtains.visible=id==='study'||id==='hearth';
+    R.stack.visible=id!=='tea'; R.teapot.visible=id==='tea';
+    R.cat.position.z=id==='alpine'?-2.90:-2.79;
+    R.sill.visible=id!=='alpine';
+    R.fireplace.visible=id==='study'||id==='tea';
+    R.fireLight.position.set(...(id==='hearth'?[0,1.42,-2.54]:[3.12,.62,.2]));
+    R.reproject=true; invalidateShadows();
+  }
+
+
   function buildRoom(S) {
     // floor, ceiling, walls with a window opening in the far wall
     add(S, new T.PlaneGeometry(9, 9), M.floor, 0, 0, .5, -Math.PI / 2, 0, 0, false);
     add(S, new T.PlaneGeometry(9, 9), M.ceiling, 0, 3.6, .5, Math.PI / 2, 0, 0, false);
     const wz = WIN.z, H = 3.6, W = 4;
-    const far = new T.Group(); S.add(far);
+    const far = new T.Group(); S.add(far); R.frontWall=far;
     add(far, BOXG(W * 2, WIN.y0, .3), M.wall, 0, WIN.y0 / 2, wz - .15, 0, 0, 0, true);
     add(far, BOXG(W * 2, H - WIN.y1, .3), M.wall, 0, (H + WIN.y1) / 2, wz - .15);
     add(far, BOXG(W + WIN.x0, WIN.y1 - WIN.y0, .3), M.wall, (-W + WIN.x0) / 2, (WIN.y0 + WIN.y1) / 2, wz - .15);
@@ -434,7 +561,7 @@
     add(S, new T.PlaneGeometry(W * 2, H), M.wall, 0, H / 2, 5, 0, Math.PI, 0, false);
     // wainscot panelling and skirting
     for (const s of [-1, 1]) add(S, new T.PlaneGeometry(9, 1), M.panel, s * (W - .01), .5, .5, 0, -s * Math.PI / 2, 0, false);
-    add(S, new T.PlaneGeometry(W * 2, .9), M.panel, 0, .45, wz + .01, 0, 0, 0, false);
+    add(far, new T.PlaneGeometry(W * 2, .9), M.panel, 0, .45, wz + .01, 0, 0, 0, false);
     // Coffered ceiling, chair rails, picture mouldings and parquet border.
     const wood = [], gilt = [];
     for (const sign of [-1,1]) {
@@ -460,8 +587,8 @@
     add(S,mergeBoxes(wood,1.2),M.dark,0,0,0);
     add(S,mergeBoxes(gilt,1),M.brass,0,0,0,0,0,0,false);
     // window frame, sill, mullions
-    const fr = new T.Group(); S.add(fr); const fw = .09;
-    add(fr, BOXG(WIN.x1 - WIN.x0 + .3, .12, .5), M.frame, 0, WIN.y0 - .02, wz + .1);
+    const fr = new T.Group(); S.add(fr); R.frameGroup=fr; const fw = .09;
+    R.sill=add(S, BOXG(WIN.x1 - WIN.x0 + .3, .12, .5), M.frame, 0, WIN.y0 - .02, wz + .1);
     add(fr, BOXG(WIN.x1 - WIN.x0 + .3, .14, .34), M.frame, 0, WIN.y1 + .05, wz);
     for (const x of [WIN.x0, WIN.x1]) add(fr, BOXG(.14, WIN.y1 - WIN.y0 + .2, .34), M.frame, x, (WIN.y0 + WIN.y1) / 2, wz);
     add(fr, BOXG(fw, WIN.y1 - WIN.y0, .1), M.frame, 0, (WIN.y0 + WIN.y1) / 2, wz - .02);
@@ -485,15 +612,16 @@
           vec3 col=mix(vec3(.75,.82,.9),vec3(1.),fr); float a=clamp(d*.54+fr*.85+.012,0.,1.);
           gl_FragColor=vec4(col*uTint,a); }` }));
     R.glass.position.set(0, (WIN.y0 + WIN.y1) / 2, wz - .02); R.glass.renderOrder = 5; S.add(R.glass);
+    const curtains=R.curtains=new T.Group(); S.add(curtains);
     // curtains
     for (const s of [-1, 1]) {
       const g = new T.PlaneGeometry(.75, 3.2, 24, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 22) * .05); g.computeVertexNormals();
-      add(S, g, M.curtain, s * 1.75, 1.75, wz + .2);
+      add(curtains, g, M.curtain, s * 1.75, 1.75, wz + .2);
     }
-    add(S, new T.CylinderGeometry(.025, .025, 4.2, 8), M.brass, 0, 3.32, wz + .2, 0, 0, Math.PI / 2);
+    add(curtains, new T.CylinderGeometry(.025, .025, 4.2, 8), M.brass, 0, 3.32, wz + .2, 0, 0, Math.PI / 2);
     for (const sign of [-1,1]) {
-      add(S,new T.CylinderGeometry(.018,.018,.79,10),M.brass,sign*1.75,1.34,wz+.39,0,0,Math.PI/2);
-      add(S,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
+      add(curtains,new T.CylinderGeometry(.018,.018,.79,10),M.brass,sign*1.75,1.34,wz+.39,0,0,Math.PI/2);
+      add(curtains,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
     }
     // rug, bookshelf, plant, picture
     add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
@@ -552,7 +680,7 @@
       m.multiply(new T.Matrix4().makeRotationZ(Math.PI/2)).scale(new T.Vector3(h,.29-i*.014,.213-i*.008));
       m.setPosition(.615,bottom+h/2,-2.49);stack.setMatrixAt(i,m);bottom+=h;
     }
-    stack.castShadow=stack.receiveShadow=true; sit.add(stack);
+    stack.castShadow=stack.receiveShadow=true; sit.add(stack); R.stack=stack;
     // armchair behind the reader
     const ch = new T.Group(); ch.position.set(0, 0, -.95); sit.add(ch); R.chair = ch;
     furniture(ch, 'chair');
@@ -714,6 +842,7 @@
     R.lampLight.position.set(0,-.07,.035); R.bulb.add(R.lampLight);
     R.sun.shadow.autoUpdate = R.lampLight.shadow.autoUpdate = false;
     R.fireLight = new T.PointLight(0xff923f, 1.4, 6, 1.6); R.fireLight.position.set(3.12,.62,.2); S.add(R.fireLight);
+    buildInteriors(S); selectInterior('study');
     R.cur = params(R.weatherId); R.tgt = R.cur;
     upgradeRoom();
   }
@@ -782,7 +911,7 @@
     function clear(x,z) {
       if (Math.abs(x)>3.74 || z< -2.5 || z>4.74) return false;
       if (x< -3.3 && z> -2 && z<.8 || Math.abs(x)<2.85 && z>4.28) return false;
-      if (x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
+      if (R.fireplace.visible && x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
       if (R.mode==='standing') return Math.hypot(x-1.85,z+1.95)>.63;
       return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
     }
@@ -868,11 +997,26 @@
     R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
-    R.glass.visible = E.glass > .001 || E.frost > .001;
+    R.glass.visible = (R.interior==='study'||R.interior==='tea') && (E.glass > .001 || E.frost > .001);
+    if (R.interior==='reef') {
+      R.sun.intensity=0; R.winLight.color.set(0x47eaff); R.winLight.intensity=2.5*R.light;
+      R.hemi.color.set(0x76ceff);
+      R.deepWater.uniforms.clock.value=t;
+      R.fish.forEach((fish,i)=>{
+        const a=t*(.13+.02*(i%4))+i*2.4;
+        fish.position.x=1.23*Math.sin(a);
+        fish.position.y=1.15+(i%9<4 ? i%4*.058 : .36+(i%9-4)*.31)+.048*Math.sin(t+i);
+        fish.rotation.y=Math.atan2(.09*Math.sin(a),Math.cos(a))+.18*Math.sin(t*6+i);
+      });
+    } else if (R.interior==='hearth') {
+      R.sun.intensity=0; R.winLight.intensity=0;
+      R.hemi.color.set(0xffc898);
+    }
     const gu = R.glass.material.uniforms; gu.uTime.value = t; gu.uRain.value = E.glass; gu.uFrost.value = E.frost;
     R.renderer.toneMappingExposure = .95 + (1 - outB) * .25;
     // camera
     const moved = moving || R.camT || R.reproject;
+    if (moved) R.cat.position.x = R.walk ? .57 : clamp(R.camera.aspect * .56 - .29, -.025, .57);
     if (R.walk && moved) { R.walk.changed=false; moveReader(dt); }
     if (R.camT) { const k = Math.min(1, (now - R.camT.t0) / 900), e = 1 - Math.pow(1 - k, 3); R.camera.position.lerpVectors(R.camT.p0, R.camT.p1, e); R.look.lerpVectors(R.camT.l0, R.camT.l1, e); if (k >= 1) R.camT = null; }
     const rd = R.renderer;
@@ -901,19 +1045,20 @@
       // Frame the garden gate and tiled roof in the narrow view above the desk.
       const garden = !R.walk && R.sceneryId === 'japanese' && R.mode === 'sitting' && R.layout === 'eye';
       R.dome.rotation.y = garden ? .32 : 0;
-      R.dome.position.y = garden ? -340 : -85;
+      const balcony = !R.walk && R.interior==='alpine' && R.mode==='sitting' && R.layout==='eye';
+      R.dome.position.y = balcony ? -510 : garden ? -340 : -85;
       R.cb.frame?.(t);
     }
     // Preserve the desk while the window animates. Refresh everything for
     // camera changes, assets, weather transitions and lightning.
-    const partial = !moved && !R.walk && !R.dirty && !R.flash && !R.wasFlash &&
+    const partial = R.interior!=='alpine' && !moved && !R.walk && !R.dirty && !R.flash && !R.wasFlash &&
       (R.layout==='eye' || R.layout==='front') && now>R.transitionUntil && now-R.lastFull<800;
     R.wasFlash=R.flash;
     if (!partial) { R.lastFull=now; R.dirty=false; }
     rd.setScissorTest(partial);
     rd.clear();
-    rd.setScissorTest(!R.walk);
-    if (!R.walk || R.windowVisible) rd.render(R.out, R.camera);
+    rd.setScissorTest(!R.walk && R.interior!=='alpine');
+    if (R.interior!=='reef' && R.interior!=='hearth' && (!R.walk || R.windowVisible || R.interior==='alpine')) rd.render(R.out, R.camera);
     rd.setScissorTest(partial);
     rd.clearDepth(); rd.render(R.in, R.camera);
     rd.setScissorTest(false);
@@ -1044,7 +1189,8 @@
       if (s.photo != null && !!s.photo !== R.photo) { R.photo = !!s.photo; showScenery(R.sceneryId); }
       if (s.light != null) R.light = s.light;
       if (s.lamp != null) R.lamp = s.lamp;
-      if (s.fire != null) { R.fire = s.fire; R.fireplace.visible = true; }
+      if (s.interior && s.interior!==R.interior) selectInterior(s.interior);
+      if (s.fire != null) R.fire = s.fire && R.interior!=='reef' && R.interior!=='alpine';
       if (cam) { placeBook(); setCamera(true); }
       if (env) { R.tgt = params(R.weatherId); R.transitionUntil=performance.now()+2700; }
       return this.env();
@@ -1084,6 +1230,7 @@
       if (['cabin', 'lake', 'japanese', 'mountains'].includes(R.sceneryId) && E.day > .3 && !w.precip) s.forest = Math.max(s.forest || 0, .35);
       if (E.night > .6 && !w.precip && !sc.space && R.sceneryId !== 'city' && R.sceneryId !== 'snowpeaks') s.insects = Math.max(s.insects || 0, .4);
       if (R.sceneryId === 'snowpeaks') s.storm = Math.max(s.storm || 0, w.precip ? .4 : .12);
+      if (R.interior==='reef') return {waves:.3};
       if (R.fire) s.fire = .55;
       return s;
     },

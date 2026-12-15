@@ -9,7 +9,14 @@
   const COVER = { oxblood: '#5a1e1a', navy: '#1e2a4a', forest: '#1f3a2a', ebony: '#1a1714', tan: '#8a5a32' };
   const FONTS = { garamond: '"EB Garamond", Georgia, serif', literata: 'Literata, Georgia, serif', crimson: '"Crimson Pro", Georgia, serif', baskerville: '"Libre Baskerville", Georgia, serif' };
   const VIEWS = { eye: 'At the desk', shoulder: 'Over the shoulder', wide: 'Whole room', front: 'Book in front', window: 'Window focus' };
-  const DEFAULTS = { mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
+  const INTERIORS = {
+    study: {name:'Classic study'},
+    hearth: {name:'Fireplace room',weather:'rainy',time:19,fire:true},
+    tea: {name:'Tea room',weather:'sunny',scenery:'japanese',time:16,fire:false},
+    alpine: {name:'Mountain balcony',weather:'sunny',scenery:'mountains',time:10},
+    reef: {name:'Underwater room',weather:'sunny',time:12}
+  };
+  const DEFAULTS = { interior:'study', mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
     paper: 'cream', cover: 'oxblood', font: 'literata', size: 21, leading: 1.5, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
 
   const B = { open: false, s: { ...DEFAULTS }, book: null, data: null, ch: 0, page: 0, pages: {}, turning: false, cb: {}, marks: [], measure: null };
@@ -270,14 +277,17 @@
     const A = window.RoomAudio ? RoomAudio.CHANNELS : [];
     return `
       <div class="rr-sh"><h3>Reading room</h3><button class="btn icon ghost" data-x aria-label="Close settings">✕</button></div>
+      <section><h4>Room</h4>${chips('interior', INTERIORS, s.interior)}</section>
       <section><h4>Position</h4><div class="rr-seg" data-k="mode"><button data-v="sitting" aria-pressed="${s.mode === 'sitting'}">Sitting</button><button data-v="standing" aria-pressed="${s.mode === 'standing'}">Standing</button></div></section>
       <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
-      <section><h4>Weather</h4>${chips('weather', W(), s.weather)}
+      ${s.interior==='reef'?'':`<section><h4>Weather</h4>${chips('weather', W(), s.weather)}
         <label class="rr-sl">Intensity <input type="range" min="0" max="1" step=".05" value="${s.intensity}" data-k="intensity"><span>${Math.round(s.intensity * 100)}%</span></label></section>
-      <section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
+      ${['study','tea'].includes(s.interior)?`<section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
+      `:''}
       <section><h4>Time of day</h4><label class="rr-sl">Time <input type="range" min="0" max="23.75" step=".25" value="${s.time}" data-k="time" ${env.timeLocked ? 'disabled' : ''}><span>${timeLabel(env.timeLocked ? env.time : s.time)}</span></label>${env.timeLocked ? `<div class="rr-note">Set by the “${esc(W()[s.weather].name)}” weather. Pick another weather to change the time.</div>` : ''}</section>
+      `}
       <section><h4>Lighting</h4><label class="rr-sl">Room light <input type="range" min=".3" max="1.8" step=".05" value="${s.light}" data-k="light"><span>${Math.round(s.light * 100)}%</span></label>
-        <div class="rr-tg"><label><input type="checkbox" data-k="lamp" ${s.lamp ? 'checked' : ''}> Desk lamp</label><label><input type="checkbox" data-k="fire" ${s.fire ? 'checked' : ''}> Fireplace</label></div></section>
+        <div class="rr-tg"><label><input type="checkbox" data-k="lamp" ${s.lamp ? 'checked' : ''}> Desk lamp</label>${['reef','alpine'].includes(s.interior)?'':`<label><input type="checkbox" data-k="fire" ${s.fire ? 'checked' : ''}> Fireplace</label>`}</div></section>
       <section><h4>Book</h4>
         <div class="rr-row"><span>Paper</span><div class="rr-seg sm" data-k="paper">${Object.keys(PAPER).map(k => `<button data-v="${k}" aria-pressed="${s.paper === k}"><i style="background:${PAPER[k][0]}"></i>${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
         <div class="rr-row"><span>Cover</span><div class="rr-seg sm" data-k="cover">${Object.keys(COVER).map(k => `<button data-v="${k}" aria-pressed="${s.cover === k}" title="${k}"><i style="background:${COVER[k]}"></i></button>`).join('')}</div></div>
@@ -297,7 +307,15 @@
     p.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) return toggleDrawer('#rrSet', false);
       const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k; if (!k) return;
-      apply({ [k]: b.dataset.v }); renderSettings();
+      if (k==='interior') {
+        const interior=b.dataset.v;
+        if (interior===B.s.interior) return;
+        const {name,...preset}=INTERIORS[interior];
+        const {weather,scenery,time,fire,windowStyle}=B.s;
+        const study=B.s.interior==='study'?{weather,scenery,time,fire,windowStyle}:B.s.study;
+        apply({interior,study,...(interior==='study'?study:{...preset,windowStyle:'photo'})});
+      } else apply({ [k]: b.dataset.v });
+      renderSettings();
     });
     p.addEventListener('input', e => {
       const t = e.target; if (t.dataset.mix) { B.s.sound.mix = { ...B.s.sound.mix, [t.dataset.mix]: +t.value }; t.nextElementSibling.textContent = Math.round(t.value * 100) + '%'; window.RoomAudio && RoomAudio.setMix(B.s.sound.mix); save(); return; }
@@ -318,7 +336,7 @@
     const s = B.s;
     if (window.Room && Room.ready) {
       const view = s.view === 'window' ? 'front' : s.view;
-      Room.set({ photo: s.windowStyle !== 'painted', mode: s.mode, layout: view, weather: s.weather, scenery: s.scenery, time: s.time, intensity: s.intensity, light: s.light, lamp: s.lamp, fire: s.fire });
+      Room.set({ interior:s.interior, photo: s.windowStyle !== 'painted', mode: s.mode, layout: view, weather: s.weather, scenery: s.scenery, time: s.time, intensity: s.intensity, light: s.light, lamp: s.lamp, fire: s.fire });
       Room.setBookLook(PAPER[s.paper][0], COVER[s.cover]);
       ambience();
     }
