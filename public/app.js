@@ -60,7 +60,7 @@ const Store = {
   mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
-    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.1';
+    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.2';
       this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();
@@ -948,11 +948,18 @@ function authUI() {
   $('#aSwitch').classList.toggle('hidden', !Store.registration);
   $('#pauseNotice').hidden = !!Store.registration;
   $('#agreeLine').classList.toggle('hidden', !regMode);
+  $('#transferLine').classList.toggle('hidden', !regMode);
+  $('#transfer').required = regMode;
+  $('#transfer').checked = false;
   $('#agree').required = regMode;
   $('#agree').checked = false;
   $('#importLine').classList.toggle('hidden', !Store.guestKeys.size);
   $('#importGuest').checked = false;
-  $('#authT').textContent = regMode ? 'Create an account' : 'Sign in'; $('#aGo').textContent = regMode ? 'Create account' : 'Sign in'; $('#aSwitch').textContent = regMode ? 'Already have an account? Sign in' : 'New here? Create an account'; $('#aName').classList.toggle('hidden', !regMode); $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
+  $('#aName').classList.toggle('hidden', !regMode);
+  $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password';
+  ILPrivacy.authLabels(regMode);
+  $('#aErr').textContent = '';
+}
 $('#authBtn').onclick = async () => {
   if (Store.user) {
     try {
@@ -972,13 +979,17 @@ $('#authForm').onsubmit = async e => {
   e.preventDefault(); $('#aErr').textContent = ''; $('#aGo').disabled = true;
   try {
     if (Store.guestKeys.size && !$('#importGuest').checked && !confirm('Continue without importing? This tab’s guest changes will be discarded.')) return;
-    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, policy: '2026-12-15.1' } : {}) }) });
+    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, transfer: $('#transfer').checked, policy: '2026-12-15.2' } : {}) }) });
+    if (regMode) {
+      try { sessionStorage.setItem('il_show_notice', '1'); } catch {}
+    }
     sessionTag = r.tag;
     accounts?.postMessage('changed');
     if (!$('#importGuest').checked) return resetAccount();
     Store.user = r.user; $('#auth').classList.add('hidden'); $('#authForm').reset();
     prefsApplied = false;
     await Store.loadDocs(true);
+    ILPrivacy.registrationNotice();
     toast('Signed in as ' + r.user.name);
   } catch (err) { $('#aErr').textContent = err.message; } finally { $('#aGo').disabled = false; }
 };
@@ -1023,6 +1034,6 @@ Store.on(() => {
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 // CSS touch-action removes double-tap zoom without discarding quick taps on different buttons.
 $('#authBtn').disabled = true;
-Store.init();
+Store.init().then(() => { if (Store.user) ILPrivacy.registrationNotice(); });
 show(location.hash.slice(1) || 'library', false);
 }

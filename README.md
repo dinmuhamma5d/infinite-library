@@ -20,7 +20,7 @@ DATABASE_URL=postgres://user:pass@localhost/il npm start   # without DATABASE_UR
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
-| `IL_REGISTRATION` | Set to `enabled` only after confirming data locations and updating the notice. Requires PostgreSQL. Existing accounts can still sign in while registration is paused. |
+| `IL_REGISTRATION` | Set to `disabled` to pause new accounts. Existing users can still sign in. On the production hostname, leaving it unset or setting `enabled` also requires the Frankfurt checks below. |
 | `ANTHROPIC_API_KEY` | optional, turns on the AI librarian |
 | `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
 
@@ -29,7 +29,9 @@ All book texts are public domain in the United States and come from [Project Gut
 ## Privacy and release checks
 Use **My Library → Privacy & cookies** to manage optional preferences, download the account JSON or withdraw consent and delete the account. The browser keeps the choice for 180 days. Deletion removes active records including all sessions. Confirm backup and log retention separately with the provider.
 
-Before opening registration, verify the actual service, PostgreSQL, backup and log regions in Render, the processing basis and recipients, the operator address, and local rights to the books. Check [Uzbekistan law on personal data](https://lex.uz/docs/4396428) and [Resolution 415](https://lex.uz/uz/docs/-8369688). Update the notice in all three languages, its policy version on the server and client, and asset versions in index.html when terms change.
+New accounts require both an adult declaration with consent and a separate transfer agreement. Each accepted notice version and timestamp are recorded. Production checks the app hostname, private database connection and matching database/user names from the original Frankfurt blueprint. It compares the service’s outbound country against Germany using a single request from the server to its own Cloudflare trace endpoint. A missing country pauses signup and triggers a retry after 60 seconds. A conflicting region prevents signup. This is a technical inference, not a Render dashboard attestation. See [Render private database connections](https://render.com/docs/postgresql-creating-connecting).
+
+Verify the actual service, PostgreSQL, backup and log regions in Render, the processing basis and recipients, the operator address, and local rights to the books when reviewing compliance. Check [Uzbekistan law on personal data](https://lex.uz/docs/4396428) and [Resolution 415](https://lex.uz/uz/docs/-8369688). Update the notice in all three languages, its policy version on the server and client, and asset versions in index.html when terms change.
 
 For the account test, start a separate server with a disposable local PostgreSQL database, `PORT=4452`, `IL_TEST_OFFLINE=1` and `IL_REGISTRATION=enabled`. Run `node tools/check-accounts.cjs`. Never point this test at live data.
 

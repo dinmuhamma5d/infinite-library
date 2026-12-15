@@ -18,8 +18,8 @@ const TEXT_DIR = path.join(os.tmpdir(), 'il-texts'); fs.mkdirSync(TEXT_DIR, { re
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
 let storage = 'memory', provider = null, deployment = null;
-const POLICY = '2026-12-15.1';
-const registration = process.env.IL_REGISTRATION === 'enabled' && !!process.env.DATABASE_URL;
+const POLICY = '2026-12-15.2';
+let registration = false;
 const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
 async function initDb() {
   if (!process.env.DATABASE_URL) { console.warn('DATABASE_URL not set: using in-memory storage (data is lost on restart)'); return; }
@@ -48,16 +48,26 @@ async function initDb() {
         matchesBlueprint: db.database === 'infinite_library_db' && db.user === 'infinite_library_db_user',
         serviceCountry: null
       };
-      // Check the server's own outbound route once. No client IP, headers or account data are used.
-      try {
-        const trace = await fetch('https://infinite-library-a0xf.onrender.com/cdn-cgi/trace', {
-          signal: AbortSignal.timeout(3500), redirect: 'error'
-        });
-        if (trace.ok) deployment.serviceCountry = (await trace.text()).match(/^loc=(DE|US|SG)$/m)?.[1] || null;
-      } catch { /* No inference if the edge lookup is unavailable. */ }
+      // No visitor headers, IPs or account data are sent with this startup check.
+      await checkLocation();
+    } else if (process.env.IL_TEST_OFFLINE === '1' && local && process.env.IL_REGISTRATION === 'enabled') {
+      registration = true;
     }
   } finally { client.release(); }
   console.log('database ready');
+}
+async function checkLocation() {
+  try {
+    const trace = await fetch('https://infinite-library-a0xf.onrender.com/cdn-cgi/trace', {
+      signal: AbortSignal.timeout(3500), redirect: 'error'
+    });
+    const country = trace.ok && (await trace.text()).match(/^loc=([A-Z]{2})$/m)?.[1];
+    if (country) deployment.serviceCountry = country;
+  } catch { /* An unavailable edge check cannot enable registration. */ }
+  const matched = require('./lib/storage').frankfurt(storage, deployment);
+  registration = matched && [undefined, 'enabled'].includes(process.env.IL_REGISTRATION);
+  if (matched) storage = 'frankfurt';
+  if (!deployment.serviceCountry) setTimeout(checkLocation, 60000).unref();
 }
 const q = (sql, args) => pool.query(sql, args);
 const DB = {
@@ -169,13 +179,13 @@ app.get('/api/config', (req, res) => res.json({ registration, storage, provider,
 
 app.post('/api/register', wrap(async (req, res) => {
   if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
-  if (req.body.policy !== POLICY || req.body.adult !== true) return res.status(400).json({ error: 'Review the privacy notice and confirm your consent.' });
+  if (req.body.policy !== POLICY || req.body.adult !== true || req.body.transfer !== true) return res.status(400).json({ error: 'Review the privacy notice and confirm your consent.' });
   if (limited('reg:' + req.ip, 10, 3600e3)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
   const email = String(req.body.email || '').trim().toLowerCase(), name = String(req.body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60), pw = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Enter a valid email address.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Use a password of at least 8 characters.' });
   if (pw.length > 200) return res.status(400).json({ error: 'That password is too long (200 characters at most).' });
-  const u = await DB.createUser(email, name || email.split('@')[0], await hashPw(pw));
+  const u = await DB.createUser(email, name || 'Reader', await hashPw(pw));
   if (!u) return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
   await signIn(req, res, u);
 }));

@@ -22,8 +22,26 @@ window.ILPrivacy = (() => {
   const lang = $('privacyLang');
   lang.value = ['ru', 'uz'].includes(navigator.language.slice(0, 2)) ? navigator.language.slice(0, 2) : 'en';
   let storage;
+  const t = (en, ru, uz) => ({en, ru, uz})[lang.value];
+  function authLabels(create) {
+    const signIn = t('Sign in', 'Войти', 'Kirish');
+    $('authT').textContent = $('aGo').textContent = create ? t('Create account', 'Создать аккаунт', 'Hisob yaratish') : signIn;
+    $('aSwitch').textContent = create ? t('Already registered? Sign in', 'Уже есть аккаунт? Войти', 'Hisobingiz bormi? Kirish') : t('Create account', 'Создать аккаунт', 'Hisob yaratish');
+    $('aName').placeholder = t('Nickname (optional)', 'Псевдоним (необязательно)', 'Taxallus (ixtiyoriy)');
+    $('aPass').placeholder = t('Password (8+ characters)', 'Пароль (от 8 символов)', 'Parol (kamida 8 belgi)');
+    $('authSub').textContent = t('Sync books, notes and settings between your devices.', 'Сохраняйте книги, заметки и настройки на всех устройствах.', 'Kitoblar, qaydlar va sozlamalarni qurilmalaringiz orasida sinxronlang.');
+  }
+  function registrationNotice() {
+    try {
+      if (sessionStorage.getItem('il_show_notice') !== '1') return;
+      sessionStorage.removeItem('il_show_notice');
+    } catch { return; }
+    $('accountNotice').hidden = false;
+    $('privacy').showModal();
+    $('privacy').scrollTop = 0;
+  }
   function draw() {
-    const t = (en, ru, uz) => ({en, ru, uz})[lang.value];
+    authLabels($('agree').required);
     dialog.lang = $('cookieBar').lang = lang.value;
     $('cookieDetails').textContent = $('privacyHeading').textContent = t('Privacy & cookies','Данные и cookie','Maxfiylik va cookie');
     $('cookieIntro').textContent = t(
@@ -40,6 +58,14 @@ window.ILPrivacy = (() => {
       'I am 18 or older and consent to Stails processing my account and library data as described in the privacy notice.',
       'Мне исполнилось 18 лет. Я даю Stails согласие на обработку данных аккаунта и библиотеки согласно политике конфиденциальности.',
       '18 yoshga to‘lganman. Stails hisob va kutubxona ma’lumotlarimni maxfiylik siyosatiga muvofiq qayta ishlashiga roziman.');
+    $('transferText').textContent = t(
+      'I agree to the transfer and storage of my account and library data with Render in Germany until I delete my account.',
+      'Согласен на передачу и хранение данных аккаунта и библиотеки в Германии у Render до удаления аккаунта.',
+      'Hisobim va kutubxonam ma’lumotlarini hisob o‘chirilguncha Germaniyadagi Render xizmatiga uzatish va saqlashga roziman.');
+    $('accountNotice').textContent = t(
+      'Account created. Stails uses Render to store and synchronise your library. Below are your rights and how to exercise them.',
+      'Аккаунт создан. Stails использует Render для хранения и синхронизации библиотеки. Ниже указаны ваши права и способы ими воспользоваться.',
+      'Hisob yaratildi. Stails kutubxonani saqlash va sinxronlash uchun Render xizmatidan foydalanadi. Huquqlaringiz quyida keltirilgan.');
     $('pauseNotice').textContent = t('New accounts are paused while we verify hosting. Guest reading is available.','Регистрация на паузе до проверки размещения данных. Можно читать без входа.','Ma’lumotlar saqlanadigan joy tekshirilmoqda. Ro‘yxatdan o‘tish vaqtincha yopiq. Mehmon sifatida o‘qish mumkin.');
     $('policyText').replaceChildren();
     function section(title, text) {
@@ -56,7 +82,7 @@ window.ILPrivacy = (() => {
       'Stails kirish va hisobni boshqarish uchun email, taxallus, parol xeshi, seans va rozilik yozuvlaridan foydalanadi. Kitoblar, o‘qish tarixi, to‘plamlar, lug‘at, qaydlar va sozlamalar hisob o‘chirilguncha sinxronlanadi. Ro‘yxatdan o‘tish kattalar uchun. Qaydlarga maxfiy ma’lumot kiritmang. IP manzil so‘rovlar sonini cheklash uchun vaqtincha ishlatiladi.'));
     if (storage) {
       const region = {
-        frankfurt: t('Frankfurt, Germany','Франкфурт, Германия','Frankfurt, Germaniya'),
+        frankfurt: t('Render Postgres · Frankfurt, Germany (based on deployment configuration and technical checks).','Render Postgres · Франкфурт, Германия (по конфигурации и технической проверке).','Render Postgres · Frankfurt, Germaniya (sozlamalar va texnik tekshiruv asosida).'),
         oregon: t('Oregon, USA','Орегон, США','Oregon, AQSH'),
         ohio: t('Ohio, USA','Огайо, США','Ogayo, AQSH'),
         virginia: t('Virginia, USA','Виргиния, США','Virjiniya, AQSH'),
@@ -75,6 +101,10 @@ window.ILPrivacy = (() => {
       'Open My Library → Privacy & cookies to change your choice, download your data or withdraw consent and delete your account. For access, correction, restriction or withdrawal, contact the operator below. Never email your password.',
       'В разделе My Library → Privacy & cookies можно изменить выбор, скачать данные, отозвать согласие и удалить аккаунт. По вопросам доступа, исправления, ограничения обработки или отзыва согласия напишите оператору. Не отправляйте пароль.',
       'My Library → Privacy & cookies orqali tanlovni o‘zgartiring, ma’lumotlarni yuklab oling yoki rozilikni qaytarib, hisobni o‘chiring. Ma’lumotlarni olish, tuzatish, qayta ishlashni cheklash yoki rozilikni qaytarish uchun operatorga yozing. Parolni yubormang.'));
+    section(t('Access and complaints','Доступ и обращения','Kirish va murojaatlar'), t(
+      'Ask Stails who can access your data, how it is processed or to suspend processing of inaccurate, unnecessary or unlawfully obtained data. You may contact the competent authority or a court.',
+      'У Stails можно узнать, кто имеет доступ к данным и как они обрабатываются, потребовать приостановить обработку неточных, избыточных или незаконно полученных данных. Вы вправе обратиться в уполномоченный орган или суд.',
+      'Stails’dan ma’lumotlaringizga kim kirishi va ishlov berish tartibini so‘rashingiz, noto‘g‘ri, ortiqcha yoki noqonuniy olingan ma’lumotlarga ishlov berishni to‘xtatishni talab qilishingiz mumkin. Vakolatli organga yoki sudga murojaat qilishingiz mumkin.'));
     $('country').textContent = t('Uzbekistan','Узбекистан','O‘zbekiston');
     $('exportAccount').textContent = t('Download my data','Скачать мои данные','Ma’lumotlarimni yuklab olish');
     $('deleteTitle').textContent = t('Withdraw consent and delete account','Отозвать согласие и удалить аккаунт','Rozilikni qaytarish va hisobni o‘chirish');
@@ -86,7 +116,7 @@ window.ILPrivacy = (() => {
   lang.onchange = draw;
   for (const b of document.querySelectorAll('[data-privacy]')) b.onclick = () => { draw(); dialog.showModal(); dialog.scrollTop = 0; };
   $('privacyX').onclick = () => dialog.close();
-  dialog.onclose = () => { $('removeAccount').reset(); dialog.querySelector('details').open = false; $('accountError').textContent = ''; };
+  dialog.onclose = () => { $('accountNotice').hidden = true; $('removeAccount').reset(); dialog.querySelector('details').open = false; $('accountError').textContent = ''; };
   for (const b of document.querySelectorAll('[data-choice]')) b.onclick = () => {
     const mode = b.dataset.choice;
     if (mode === 'essential') clearDevice();
@@ -95,5 +125,5 @@ window.ILPrivacy = (() => {
   };
   addEventListener('storage', event => { if (event.key === key) update(); });
   update();
-  return { device, setStorage(value) { storage = value; draw(); } };
+  return { device, authLabels, registrationNotice, setStorage(value) { storage = value; draw(); } };
 })();

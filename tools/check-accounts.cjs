@@ -8,6 +8,13 @@ assert.equal(describe('dpg-test-a.frankfurt-postgres.render.com.example').storag
 assert.equal(describe('other', null, 'frankfurt').storage, 'postgres');
 assert.equal(describe('ep-test.eu-central-1.aws.neon.tech').storage, 'frankfurt');
 assert.equal(describe('aws-0-ap-southeast-1.pooler.supabase.com').storage, 'singapore');
+const binding = { matchesBlueprint: true, serviceCountry: 'DE' };
+assert(describe.frankfurt('postgres', binding));
+assert(!describe.frankfurt('postgres', null));
+assert(!describe.frankfurt('postgres', {...binding, serviceCountry: null}));
+assert(!describe.frankfurt('postgres', {...binding, matchesBlueprint: false}));
+assert(!describe.frankfurt('oregon', binding));
+assert(!describe.frankfurt('postgres', {...binding, serviceCountry: 'US'}));
 const base = 'http://127.0.0.1:4452/api/';
 async function request(endpoint, method = 'GET', body, session = {}, status = 200) {
   const res = await fetch(base + endpoint, {
@@ -28,10 +35,11 @@ async function check(restart) {
   const { policy, registration, storage } = await request('config');
   assert.equal(storage, 'postgres');
   assert(registration);
-  const create = () => ({ email: randomUUID()+'@example.invalid', name: 'Test', password: randomUUID(), adult: true, policy });
+  const create = () => ({ email: randomUUID()+'@example.invalid', name: 'Test', password: randomUUID(), adult: true, transfer: true, policy });
   const a = create(), b = create();
   await request('register','POST',{...a, adult:false}, {}, 400);
   await request('register','POST',{...a, policy:''}, {}, 400);
+  await request('register','POST',{...a, transfer:false}, {}, 400);
   const one = await request('register','POST',a);
   await request('register','POST',a,{},409);
   const two = await request('register','POST',b);
