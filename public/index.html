@@ -787,13 +787,13 @@ try {
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
     import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js'),
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/environments/RoomEnvironment.js')]);
-  window.THREE = Object.assign({}, THREE);
+  window.THREE = Object.assign({}, THREE, await import('three/addons/geometries/RoundedBoxGeometry.js'));
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js?v=smooth5');
-  await load('room.js?v=smooth5');
-  await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=rooms3'), load('rooms/custom.js?v=build1')]);
+  await load('room.js?v=lounge6');
+  await Promise.all([load('rooms/cat.js?v=rooms3'), load('rooms/fireplace.js?v=lounge6'), load('rooms/custom.js?v=build1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
 await load('sound.js?v=snd1');

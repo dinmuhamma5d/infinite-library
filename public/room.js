@@ -1056,6 +1056,11 @@
     if (R.sun.castShadow && R.sun.shadow.camera.position.distanceToSquared(R.sun.position) > .0001) R.sun.shadow.needsUpdate = true;
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
     R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
+    if (R.kind==='fireplace') {
+      R.hemi.color.set(0xffebd2);
+      R.hemi.groundColor.set(0xab7860);
+      R.hemi.intensity=(.88+.32*outB)*R.light;
+    } else R.hemi.groundColor.set(0x3a2a1a);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
     if (R.kindDef && R.kindDef.tick && R.kindDef.tick(t, dt)) R.dirty = true;
     const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light * R.fireBoost; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
@@ -1229,7 +1234,7 @@
         M.page.map=print;
         const ws = (R.kindDef && R.kindDef.def.walkStart) || { pos: [1.5, 1.58, 1.18] }; // each room has its own clear starting spot
         R.camera.position.set(...ws.pos); if (ws.yaw != null) input.yaw = ws.yaw;
-        R.camera.fov=68; R.camera.updateProjectionMatrix();
+        R.camera.fov=ws.fov || 68; R.camera.updateProjectionMatrix();
         R.book.visible=R.restSit.visible=R.restStand.visible=true;
         invalidateShadows();
       } else {
