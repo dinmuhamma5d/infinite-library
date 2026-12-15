@@ -17,7 +17,7 @@ const TEXT_DIR = path.join(os.tmpdir(), 'il-texts'); fs.mkdirSync(TEXT_DIR, { re
 
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
-let storage = 'memory', provider = null;
+let storage = 'memory', provider = null, deployment = null;
 const POLICY = '2026-12-15.1';
 const registration = process.env.IL_REGISTRATION === 'enabled' && !!process.env.DATABASE_URL;
 const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
@@ -40,7 +40,22 @@ async function initDb() {
   try {
     const describeStorage = require('./lib/storage');
     const cert = client.connection.stream.getPeerCertificate?.();
-    ({ storage, provider } = describeStorage(client.connectionParameters.host, cert?.subject?.CN, process.env.RENDER_REGION));
+    const db = client.connectionParameters;
+    ({ storage, provider } = describeStorage(db.host, cert?.subject?.CN, process.env.RENDER_REGION));
+    if (provider === 'Render' && /^dpg-[a-z0-9-]+$/i.test(db.host) &&
+        process.env.RENDER_EXTERNAL_HOSTNAME === 'infinite-library-a0xf.onrender.com') {
+      deployment = {
+        matchesBlueprint: db.database === 'infinite_library_db' && db.user === 'infinite_library_db_user',
+        serviceCountry: null
+      };
+      // Check the server's own outbound route once. No client IP, headers or account data are used.
+      try {
+        const trace = await fetch('https://infinite-library-a0xf.onrender.com/cdn-cgi/trace', {
+          signal: AbortSignal.timeout(3500), redirect: 'error'
+        });
+        if (trace.ok) deployment.serviceCountry = (await trace.text()).match(/^loc=(DE|US|SG)$/m)?.[1] || null;
+      } catch { /* No inference if the edge lookup is unavailable. */ }
+    }
   } finally { client.release(); }
   console.log('database ready');
 }
@@ -150,7 +165,7 @@ app.use(['/api/config', '/api/docs', '/api/account', '/api/librarian', '/api/log
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error('Request failed', e.code || e.name); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
 
-app.get('/api/config', (req, res) => res.json({ registration, storage, provider, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
+app.get('/api/config', (req, res) => res.json({ registration, storage, provider, deployment, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
 
 app.post('/api/register', wrap(async (req, res) => {
   if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
