@@ -2,44 +2,6 @@
 (function () {
   'use strict';
   let model;
-  let groom;
-  // Blender exports root, tip, surface normal and pigment for each strand.
-  // Build one tapered triangle per hair, shared across cats and mirrored legs.
-  function unpackCoat(T,buffer) {
-    const src=new DataView(buffer), groups={}, decoder=new TextDecoder();
-    const low=window.Room?._R.q==='low';
-    const a=new T.Vector3(), b=new T.Vector3(), n=new T.Vector3(), w=new T.Vector3();
-    for(let offset=0;offset<buffer.byteLength;){
-      const length=src.getUint8(offset), count=src.getUint32(offset+1,true);
-      const key=decoder.decode(new Uint8Array(buffer,offset+5,length));
-      offset+=5+length;
-      if(offset+count*16>buffer.byteLength) throw Error('Incomplete coat');
-      const size=low?Math.ceil(count*.32):count;
-      const pos=new Float32Array(size*9), normals=new Float32Array(size*9), colors=new Float32Array(size*9);
-      for(let i=0;i<size;i++){
-        const p=offset+i*16;
-        a.set(src.getInt16(p,true),src.getInt16(p+2,true),src.getInt16(p+4,true)).divideScalar(30000);
-        b.set(src.getInt16(p+6,true),src.getInt16(p+8,true),src.getInt16(p+10,true)).divideScalar(30000);
-        n.set(src.getInt8(p+12),src.getInt8(p+13),src.getInt8(p+14)).normalize();
-        w.subVectors(b,a).cross(n).normalize().multiplyScalar(low ? .0021 : .0014);
-        const tone=src.getUint8(p+15)/160;
-        for(let j=0;j<3;j++){
-          const k=i*9+j*3, sign=j===0?-1:1;
-          if(j===2) b.toArray(pos,k);
-          else {pos[k]=a.x+sign*w.x; pos[k+1]=a.y+sign*w.y; pos[k+2]=a.z+sign*w.z;}
-          n.toArray(normals,k);
-          const c=tone*(j===2?1.28:.85);
-          colors.set([c,c**1.45,c**1.6],k);
-        }
-      }
-      const geo=new T.BufferGeometry();
-      for(const [name,values] of [['position',pos],['normal',normals],['color',colors]])
-        geo.setAttribute(name,new T.BufferAttribute(values,3));
-      groups[key]=geo;
-      offset+=count*16;
-    }
-    return groups;
-  }
   window.makeCat = function (T, opts = {}) {
     const coat = new T.MeshStandardMaterial({ color: opts.coat || 0xd98947, roughness: .85 });
     const light = new T.MeshStandardMaterial({ color: opts.chest || 0xf0dcc0, roughness: .9 });
@@ -96,16 +58,7 @@
     tube.rotateX(-Math.PI/2); tube.translate(0,0,-.21); mesh(tube,coat,tail);rigTail();
     if(window.THREE_ADDONS?.GLTFLoader){
       model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=groom1');
-      groom ||= fetch('/assets/models/tabby.fur?v=groom1')
-        .then(r=>{if(!r.ok) throw Error(r.status);return r.arrayBuffer();})
-        .then(data=>unpackCoat(T,data)).catch(e=>{console.warn('Coat unavailable',e);return {};});
-      Promise.all([model,groom]).then(([{scene},hair])=>{
-        const fibers=new T.MeshLambertMaterial({color:coat.color,vertexColors:true,side:T.DoubleSide});
-        // Both sides are lit by the underlying skin normal.
-        fibers.onBeforeCompile=shader=>{
-          shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
-            T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
-        };
+      model.then(({scene})=>{
         for(const node of [body,face,tail,...ears,...eyes,...legs.map(l=>l.node)]){
           const part=scene.getObjectByName(node.name).clone();
           part.traverse(o=>{
@@ -116,11 +69,6 @@
             o.castShadow=true;
           });
           node.clear();node.add(part);
-          if (hair[node.name]) {
-            const strands=new T.Mesh(hair[node.name],fibers);
-            strands.name='Groom';
-            node.add(strands);
-          }
         }
         rigTail();root.userData.blender=true;
       }).catch(e=>console.warn('Using lightweight cat',e));

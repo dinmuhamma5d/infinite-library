@@ -18,21 +18,7 @@ for (const name of ['folio','distant','lantern','glow','caseWalnut','caseBrass',
 }
 console.log(books.length + ' local books and 15 Blender meshes verified.');
 
-// Check that every Blender groom region has a matching animated part.
-const {readFileSync} = require('node:fs');
-const model = file => readFileSync(require.resolve('../public/assets/models/tabby.'+file));
-const glb = model('glb'), fur = model('fur');
-const nodes = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12))).nodes;
-const regions = new Set(['Face','EarL','EarR','Torso','Tail','Foreleg','Hindleg']);
-let total = 0;
-for (let p=0; p<fur.length;) {
-  const len=fur[p], count=fur.readUInt32LE(p+1), name=fur.toString('utf8',p+5,p+5+len);
-  assert(regions.delete(name) && nodes.some(o=>o.name===name), name);
-  p+=5+len+16*count;
-  assert(count>0 && p<=fur.length, name);
-  total+=count;
-}
-assert.equal(regions.size,0);
+// Check the walk and both jump directions.
 require('../public/rooms/cat.js');
 const cat=makeCat(require('three'), {spots:{
   floor:{x:0,y:0,z:0,pose:'sleep',heading:0},
@@ -48,4 +34,4 @@ for (const spot of ['shelf','floor']) {
   }
   assert.equal(cat.state.at,spot);
 }
-console.log(total+' groom strands and both jump directions verified.');
+console.log('Cat routes verified.');

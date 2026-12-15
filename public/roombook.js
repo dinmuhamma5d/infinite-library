@@ -122,6 +122,9 @@
     if (two()) { renderPage(L, B.ch, B.page, 'L'); renderPage(Rt, B.ch, B.page + 1, 'R'); Rt.style.display = ''; }
     else { renderPage(L, B.ch, B.page, 'S'); Rt.style.display = 'none'; }
     $('#rrBook').classList.toggle('single', !two());
+    afterPaint();
+  }
+  function afterPaint() {
     updateStatus();
     prepareNext();
     if (B.zoom) refreshLens();
@@ -152,10 +155,10 @@
     prepDrag(dir,t);
     const leaf = $('#rrLeaf'), dbl = two();
     const sign = dbl ? (dir > 0 ? -1 : 1) : -1;
-    const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
+    const from = !dbl && dir < 0 ? -90 : 0, to = dbl ? 180*sign : dir<0 ? 0 : -90;
     try { window.Sound?.sfx('page'); } catch (e) { console.warn('Page sound unavailable',e); }
-    return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 460).then(() => {
-      B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.flipping = B.turning = false; show(); return true;
+    return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || (dbl ? 460 : 330)).then(() => {
+      completeTurn(dir,t); return true;
     });
   }
   function leafFrame(a) {
@@ -168,7 +171,7 @@
   function setLeaf(leaf,a) {
     const frame=leafFrame(a), shade=$('#rrShade');
     leaf.style.transform=frame.transform;
-    leaf.style.setProperty('--curl',frame.lift);
+    if (!B.dragging) leaf.style.setProperty('--curl',frame.lift);
     shade.style.opacity=frame.lift*.65;
     shade.style.transform=frame.shadow;
   }
@@ -232,8 +235,9 @@
   function bindDrag() {
     const book = $('#rrBook'); let d = null;
     book.addEventListener('pointerdown', e => {
-      if (B.turning || e.button > 0) return;
+      if (B.turning || !e.isPrimary || e.button > 0) return;
       if (B.zoom) { if (e.isPrimary) book.setPointerCapture(e.pointerId); moveLens(e); return; }
+      B.touching=true;
       const r = book.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
       d = { x: e.clientX, y: e.clientY, dir: two() ? (right ? 1 : -1) : (right ? 1 : -1), w: two() ? r.width / 2 : r.width, started: false, t: performance.now() };
       // press and hold a word: dictionary card instead of a page turn
@@ -245,22 +249,25 @@
       if (!d) return; const dx = e.clientX - d.x;
       if (!d.started && Math.abs(dx) > 10) {
         clearTimeout(d.hold); if (d.lookup) return;
-        const t = target(d.dir); if (!t) { d = null; return; }
+        const t = target(d.dir); if (!t) { B.touching=false; d = null; return; }
         d.started = true; B.dragging = true; prepDrag(d.dir,t);
       }
-      if (d.started) { const k = Math.max(0, Math.min(1, -dx * d.dir / d.w)); d.k = k; const leaf = $('#rrLeaf'); const dbl = two(); setLeaf(leaf, dbl ? (d.dir > 0 ? -180 * k : 180 * k) : (d.dir > 0 ? -180 * k : -180 * (1 - k))); }
+      if (d.started) { const k = Math.max(0, Math.min(1, -dx * d.dir / d.w)); d.k = k; const leaf = $('#rrLeaf'); const dbl = two(); setLeaf(leaf, dbl ? (d.dir > 0 ? -180 * k : 180 * k) : (d.dir > 0 ? -90 * k : -90 * (1 - k))); }
     });
     const end = e => {
+      if (!e.isPrimary) return;
+      B.touching=false;
       if (!d) return; const dd = d; d = null; B.dragging = false;
       clearTimeout(dd.hold); if (dd.lookup) return;
-      if (!dd.started) { if (performance.now() - dd.t < 500 && !window.getSelection().toString()) turn(dd.dir); return; }
+      if (!dd.started) { if (e.type==='pointerup' && performance.now() - dd.t < 500 && !window.getSelection().toString()) turn(dd.dir); return; }
       const dbl = two(), k = dd.k || 0, leaf = $('#rrLeaf');
-      const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -180 * k : -180 * (1 - k));
-      if (k > .3) { B.turning = false; finishDrag(dd.dir, cur); }
-      else { const back = dbl || dd.dir > 0 ? 0 : -180; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.flipping = B.turning = false; show(); }); }
+      const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -90 * k : -90 * (1 - k));
+      if (e.type==='pointerup' && k > .3) { B.turning = false; finishDrag(dd.dir, cur); }
+      else { const back = dbl || dd.dir > 0 ? 0 : -90; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.flipping = B.turning = false; show(); }); }
     };
     book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
-    book.addEventListener('contextmenu', e => { if (!window.Dict) return; e.preventDefault(); if (d) { clearTimeout(d.hold); d = null; B.dragging = false; } Dict.at(e.clientX, e.clientY, lookupOpts()); });
+    book.addEventListener('contextmenu', e => { if (!window.Dict) return; e.preventDefault(); if (d?.started) return;
+      if (d) { clearTimeout(d.hold); d = null; B.touching = false; } Dict.at(e.clientX, e.clientY, lookupOpts()); });
   }
   function lookupOpts() { return { from: (B.book && B.book.lang) || 'en', bookId: B.book && B.book.id }; }
   function prepDrag(dir,t) {
@@ -269,13 +276,35 @@
     const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
     leaf.className = 'rr-leaf ' + (dbl ? (dir > 0 ? 'nextD' : 'prevD') : (dir > 0 ? 'nextS' : 'prevS'));
     if (dbl) { if (dir > 0) { renderPage(fr, B.ch, B.page + 1, 'R'); renderPage(bk, t.ch, t.page, 'L'); renderPage(Rt, t.ch, t.page + 1, 'R'); } else { renderPage(fr, B.ch, B.page, 'L'); renderPage(bk, t.ch, t.page + 1, 'R'); renderPage(L, t.ch, t.page, 'L'); } }
-    else { if (dir > 0) { renderPage(fr, B.ch, B.page, 'S'); renderPage(L, t.ch, t.page, 'S'); } else renderPage(fr, t.ch, t.page, 'S'); bk.textContent = ''; bk.className = 'rr-pg back blank'; }
+    else {
+      if (dir>0) {
+        fr.className=L.className;
+        fr.replaceChildren(...L.childNodes);
+        renderPage(L,t.ch,t.page,'S');
+      } else renderPage(fr,t.ch,t.page,'S');
+      bk.textContent=''; bk.className='rr-pg back blank';
+    }
+    leaf.style.setProperty('--curl',.26);
     fr.classList.add('face', 'front'); bk.classList.add('face', 'back'); leaf.style.display = 'block'; B.dragT = t;
+  }
+  function completeTurn(dir,t) {
+    const dbl=two();
+    // The landing page is already laid out on the moving leaf.
+    if (dbl || dir<0) {
+      const source=$(dbl?'#rrLeafB':'#rrLeafF');
+      const page=$(dbl && dir<0?'#rrR':'#rrL');
+      page.classList.toggle('blank',source.classList.contains('blank'));
+      page.replaceChildren(...source.childNodes);
+    }
+    B.ch=t.ch; B.page=t.page;
+    $('#rrLeaf').style.display='none';
+    B.flipping=B.turning=false;
+    afterPaint();
   }
   function finishDrag(dir, cur) {
     const leaf = $('#rrLeaf'), dbl = two(), t = B.dragT; B.turning = true;
-    const to = dbl ? (dir > 0 ? -180 : 180) : (dir > 0 ? -180 : 0);
-    animateLeaf(leaf, cur, to, 300).then(() => { B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.flipping = B.turning = false; show(); });
+    const to = dbl ? (dir > 0 ? -180 : 180) : (dir > 0 ? -90 : 0);
+    animateLeaf(leaf,cur,to,Math.max(100,300*Math.abs(to-cur)/(dbl?180:90))).then(()=>completeTurn(dir,t));
   }
 
   // ---------- placing the book: on the 3D desk, or in front ----------
@@ -584,7 +613,7 @@
     if (!B.open || B.book!==opts.book) return;
     if (window.Room) {
       registerRooms();
-      if (!Room.ready) Room.init($('#rrGl'), { scenery:B.s.scenery, photo:B.s.windowStyle !== 'painted', quality: opts.quality || 'high', cb: { frame: place, flipping: () => B.flipping, busy: () => B.turning || B.dragging || B.zoom } });
+      if (!Room.ready) Room.init($('#rrGl'), { scenery:B.s.scenery, photo:B.s.windowStyle !== 'painted', quality: opts.quality || 'high', cb: { frame: place, flipping: () => B.flipping || B.touching, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
     } else { B.s.view = 'front'; }
     B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, opts.ch || 0)); B.page = norm(findPage(B.ch, opts.pi || 0, opts.w || 0));
@@ -665,6 +694,7 @@
   }
 
   function close() {
+    B.touching=false;
     if (B.walking) walk(false);
     if (BLD.id) { try { closeBuilder(false); } catch (_) {} }
     if (!B.open) return; B.open = false;

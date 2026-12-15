@@ -578,8 +578,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .rr-t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rrLayer.flat{perspective:2200px}
 .rr-book{position:absolute;left:0;top:0;width:1040px;height:720px;transform-origin:0 0;transform-style:preserve-3d;pointer-events:auto;cursor:grab;touch-action:none;--paper:#f4ecd8;--ink:#2a2118;user-select:text}
-#rrLayer.flat .rr-book{filter:drop-shadow(0 30px 40px rgba(0,0,0,.55))}
-#rrLayer.flat .rr-book{background:var(--binding);box-shadow:0 2px 0 #b99258,0 5px 0 var(--paper),0 6px 0 #a58451,0 9px 0 var(--paper),0 10px 0 #ac8e57,0 12px 0 7px var(--binding),0 11px 0 9px #d9af65,0 12px 0 13px var(--binding)}
+#rrLayer.flat .rr-book{background:var(--binding);box-shadow:0 2px 0 #b99258,0 5px 0 var(--paper),0 6px 0 #a58451,0 9px 0 var(--paper),0 10px 0 #ac8e57,0 12px 0 7px var(--binding),0 11px 0 9px #d9af65,0 12px 0 13px var(--binding),0 35px 40px #0008}
 #rrLayer:not(.flat) #rrBook{box-shadow:0 2px #ae9264,0 5px var(--paper),0 6px #ad9166,0 9px var(--paper),0 10px #a88750,0 14px var(--binding),0 16px #d3aa61,0 19px var(--binding)}
 .rr-pg.L{border-radius:6px 22px 0 5px}
 .rr-pg.R{border-radius:22px 6px 5px 0}
@@ -608,7 +607,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .rr-ribbon{position:absolute;top:-6px;right:18px;width:15px;height:160px;background:#9b2a22;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 2px 4px rgba(0,0,0,.3)}
 .rr-pg.R .rr-ribbon,.rr-pg.S .rr-ribbon{right:auto;left:18px}
 .rr-pg.blank .rr-head,.rr-pg.blank .rr-foot{display:none}
-.rr-leaf{position:absolute;top:0;width:520px;height:720px;transform-style:preserve-3d;display:none;z-index:3;--curl:0}
+.rr-leaf{position:absolute;top:0;width:520px;height:720px;transform-style:preserve-3d;will-change:transform;display:none;z-index:3;--curl:0}
 .rr-leaf.nextD{left:520px;transform-origin:0 50%}.rr-leaf.prevD{left:0;transform-origin:100% 50%}.rr-leaf.nextS,.rr-leaf.prevS{left:0;transform-origin:0 50%}
 .rr-leaf .rr-pg{left:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .rr-leaf .rr-pg.back{transform:rotateY(180deg)}
@@ -793,12 +792,12 @@ try {
   window.Bindings = makeBindings(THREE, bindings);
   await load('world.js?v=smooth5');
   await load('room.js?v=groom1');
-  await Promise.all([load('rooms/cat.js?v=groom1'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=groom1')]);
+  await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=groom1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await load('roomaudio.js');
 await load('sound.js?v=groom1');
 await load('dict.js?v=dict3');
-await load('roombook.js?v=groom1');
+await load('roombook.js?v=swipe2');
 await load('app.js?v=smooth5');
 </script>
 </body>
