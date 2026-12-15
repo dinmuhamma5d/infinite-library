@@ -42,7 +42,7 @@ function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, 
 
 // ---------- account storage (server database) ----------
 const Store = {
-  mode: 'pending', docs: new Map(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
+  mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
     try { const c = await api('/api/config'); this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
@@ -52,7 +52,9 @@ const Store = {
   async loadDocs() {
     try {
       const { docs } = await api('/api/docs');
-      const guest = this.mode === 'guest' ? new Map(this.docs) : new Map();
+      // carry over only what was done while signed out, never another account's data
+      const guest = this.mode === 'guest' ? new Map([...this.guestKeys].filter(k => this.docs.has(k)).map(k => [k, this.docs.get(k)])) : new Map();
+      this.guestKeys = new Set();
       this.docs = new Map(docs.map(d => [d.id, d.data])); this.name = this.user.name; this.mode = 'db';
       for (const [k, v] of guest) if (!this.docs.has(k)) this.set(k, v); // keep what was done before signing in
       for (const [, v] of this.docs) if (v && v.bookId && !book(v.bookId)) registerBook({ id: v.bookId, ...(v.meta || {}) });
@@ -61,13 +63,13 @@ const Store = {
   },
   set(id, data) {
     if (data && data.bookId && !data.meta && book(data.bookId)?.online) data = { ...data, meta: metaOf(data.bookId) };
-    this.docs.set(id, data); this.emit(); if (this.mode === 'db') this.push('PUT', id, data);
+    this.docs.set(id, data); if (this.mode === 'guest') this.guestKeys.add(id); this.emit(); if (this.mode === 'db') this.push('PUT', id, data);
   },
-  del(id) { this.docs.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
+  del(id) { this.docs.delete(id); this.guestKeys.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
   push(method, id, data) {
     const prev = this.chains.get(id) || Promise.resolve();
     const next = prev.then(() => api('/api/docs/' + encodeURIComponent(id), { method, body: method === 'PUT' ? JSON.stringify(data) : undefined }))
-      .catch(e => { if (e.status === 401) { this.mode = 'guest'; this.user = null; this.emit(); toast('Your session ended. Sign in again to keep saving.'); } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
+      .catch(e => { if (e.status === 401) { if (this.mode === 'db') { this.mode = 'guest'; this.user = null; this.docs = new Map(); this.guestKeys = new Set(); this.emit(); toast('Your session ended. Sign in again to keep saving.'); } } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
     this.chains.set(id, next);
   },
   all(prefix) { return [...this.docs.entries()].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => ({ id: k, ...v })); },
@@ -102,7 +104,8 @@ const rootEl = document.documentElement;
 function curTheme() { return rootEl.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
 function applyTheme(t) { rootEl.dataset.theme = t; $('#themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; UI && UI.themeChanged(); }
 $('#themeBtn').onclick = () => { const t = curTheme() === 'dark' ? 'light' : 'dark'; applyTheme(t); savePrefs({ theme: t }); };
-let quality = coarse ? (Math.min(screen.width, screen.height) >= 700 ? 'medium' : 'low') : 'high';
+const limitedDevice = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
+let quality = limitedDevice ? 'low' : coarse ? (Math.min(screen.width, screen.height) >= 700 ? 'medium' : 'low') : 'high';
 $('#quality').value = quality;
 $('#quality').onchange = e => { quality = e.target.value; savePrefs({ quality }); if (worldReady) { World.setQuality(quality); toast('Graphics: ' + quality); } };
 function savePrefs(p) { Store.set('prefs', { ...(Store.get('prefs') || {}), ...p, type: 'prefs' }); }
@@ -127,7 +130,7 @@ function startWorld() {
       await World.init($('#gl'), {
         quality, map: drawMini,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
-        openBook: id => openReader(id, { origin: '3d' }), toast,
+        openBook: id => { window.Sound && Sound.sfx('open'); openReader(id, { origin: '3d' }); }, toast,
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -227,9 +230,6 @@ UI = (() => {
   const slider = (id, k, fn) => { const el = $(id); el.value = u[k]; $(id + 'V').textContent = pct(u[k]); el.oninput = () => { const v = +el.value; $(id + 'V').textContent = pct(v); set(k, v); fn(v); }; };
   slider('#qLight', 'light', v => worldReady && World.setLight(v));
   slider('#qSens', 'sens', v => worldReady && World.setSensitivity(v));
-  slider('#qVol', 'vol', v => window.RoomAudio && RoomAudio.setVolume(v));
-  $('#qSound').checked = u.sound;
-  $('#qSound').onchange = e => { set('sound', e.target.checked); ambience(); };
   // full screen
   const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -351,16 +351,17 @@ UI = (() => {
   let soundOn = false;
   async function ambience() {
     if (!window.RoomAudio) return;
-    const want = u.sound && view === 'library' && $('#reader').classList.contains('hidden') && !(window.RoomBook && RoomBook.state.open);
+    const amb = window.Sound ? Sound.state.amb.on : u.sound;
+    const want = amb && view === 'library' && $('#reader').classList.contains('hidden') && !(window.RoomBook && RoomBook.state.open);
     if (want && !soundOn) {
       soundOn = true; const ok = await RoomAudio.start();
-      if (!ok) { soundOn = false; toast('Sound is not supported in this browser.'); set('sound', false); $('#qSound').checked = false; return; }
-      RoomAudio.setMix({}); RoomAudio.setAuto({ fire: .35, wind: .14 }); RoomAudio.setVolume(u.vol); RoomAudio.setMuted(false);
+      if (!ok) { soundOn = false; toast('Sound is not supported in this browser.'); window.Sound && Sound.setAmbience(false); return; }
+      RoomAudio.setMix({}); RoomAudio.setAuto({ fire: .35, wind: .14 }); RoomAudio.setVolume(.8); RoomAudio.setMuted(false);
     } else if (!want && soundOn) { soundOn = false; if (!(window.RoomBook && RoomBook.state.open)) RoomAudio.setMuted(true); }
   }
 
   // ---- contextual: hide movement controls while a book is opening; keep state in sync ----
-  setInterval(() => { if (u.sound || soundOn) ambience(); if (!worldReady || view !== 'library') return; const st = World.state(); lib.classList.toggle('bookfocus', st.openBook); }, 300);
+  setInterval(() => { if ((window.Sound ? Sound.state.amb.on : u.sound) || soundOn) ambience(); if (!worldReady || view !== 'library') return; const st = World.state(); lib.classList.toggle('bookfocus', st.openBook); }, 300);
   setTimeout(() => $('#help').classList.add('fade'), 12000);
 
   // first paint
@@ -590,6 +591,10 @@ function openRoom(b, data, ch, pi, w, animate) {
     unmark: m => { if (m.id) Store.del(m.id); toast('Bookmark removed'); },
     settings: st => Store.set('room', { type: 'room', ...st }),
     notes: () => Store.all('n_').filter(n => n.bookId === b.id),
+    rooms: () => Store.all('r_').map(r => ({ id: r.id, name: r.name, cfg: r.cfg || {} })),
+    newRoomId: () => 'r_' + rid(),
+    saveRoom: r => Store.set(r.id, { type: 'room-design', name: r.name, cfg: r.cfg, at: Date.now() }),
+    deleteRoom: id => Store.del(id),
     addNote: n => { Store.set('n_' + rid(), { type: 'note', bookId: b.id, ch: n.ch, pi: n.pi, w: n.w, chTitle: n.chTitle, text: n.text, at: Date.now() }); },
     delNote: id => { Store.del(id); toast('Note deleted'); },
     ask: () => openChat({ bookId: b.id }),
@@ -723,6 +728,11 @@ function renderMine() {
   if (mtab === 'history') body.innerHTML = hist.length ? `<div class="list">${hist.map(h => { const p = progressOf(h.bookId); return bookRow(h.bookId, `<div class="muted" style="font-size:13px;margin-top:4px">Opened ${when(h.at)}${p ? ' · ' + Math.round(p.pct * 100) + '% · ' + esc(p.chTitle || '') : ''}</div>${p ? `<div class="prog" style="margin-top:6px"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}`); }).join('')}</div>` : `<div class="empty">Books you open will be listed here.</div>`;
   if (mtab === 'bookmarks') body.innerHTML = marks.length ? `<div class="list">${marks.map(m => { const b = book(m.bookId); return b ? `<div class="item"><div class="tx"><b>${esc(b.title)}</b><p>${esc(m.label)}</p><small>${when(m.at)}</small></div><button class="btn" data-goto="${m.bookId}" data-ch="${m.ch}" data-pi="${m.pi}">Open</button><button class="btn icon ghost" data-del="${esc(m.id)}" aria-label="Delete bookmark">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ❑ button while reading to mark a place.</div>`;
   if (mtab === 'notes') body.innerHTML = notes.length ? `<div class="list">${notes.map(n => { const b = book(n.bookId); return b ? `<div class="item"><div class="tx"><small>${esc(b.title)} · ${esc(n.chTitle)} · ${when(n.at)}</small><p>${esc(n.text)}</p></div><button class="btn" data-goto="${n.bookId}" data-ch="${n.ch}" data-pi="${n.pi}">Open</button><button class="btn icon ghost" data-del="${esc(n.id)}" aria-label="Delete note">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ✎ button while reading to write notes on a passage.</div>`;
+  if (mtab === 'words') {
+    const vs = Store.all('v_').sort((a, b) => b.at - a.at);
+    body.innerHTML = vs.length ? `<div class="list">${vs.map(v => { const b = book(v.bookId); return `<div class="item"><div class="tx"><b style="font:600 18px var(--serif)">${esc(v.word)}</b> ${v.phonetic ? `<span class="muted" style="font-size:13px">${esc(v.phonetic)}</span>` : ''}<p style="margin:2px 0">${esc(v.translation)}${v.alternatives && v.alternatives.length ? ` <span class="muted">· ${v.alternatives.map(esc).join(' · ')}</span>` : ''}</p>${v.ctx ? `<small style="font-style:italic">“${esc(v.ctx.slice(0, 160))}”</small><br>` : ''}<small>${b ? esc(b.title) + ' · ' : ''}${when(v.at)}</small></div><button class="btn ghost" data-del="${esc(v.id)}">Remove</button></div>`; }).join('')}</div>`
+      : `<div class="empty">No saved words yet. While reading, press and hold any word (or double-click it in the text view) and tap “Save word”.</div>`;
+  }
   if (mtab === 'collections') {
     body.innerHTML = `<form id="newColl" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap"><input type="text" id="ncName" placeholder="New collection name, e.g. Summer reading" maxlength="60" style="flex:1 1 220px"><button class="btn pri">Create collection</button></form>` +
       (colls.length ? colls.map(c => `<section class="coll"><header><h3>${esc(c.name)}</h3><div style="display:flex;gap:6px"><button class="btn ghost" data-ren="${esc(c.id)}">Rename</button><button class="btn ghost" data-delc="${esc(c.id)}">Delete</button></div></header>${(c.books || []).length ? `<div class="shelf">${c.books.map(id => book(id) ? `<div style="flex:0 0 130px;position:relative">${card(book(id), true)}<button class="btn icon ghost" style="position:absolute;top:4px;right:4px;background:var(--panel)" data-rm="${esc(c.id)}" data-b2="${id}" aria-label="Remove from collection">✕</button></div>` : '').join('')}</div>` : `<p class="muted">Empty. Add books from any book’s detail card.</p>`}</section>`).join('') : `<div class="empty">Group books into collections — a course, a theme, a reading list.</div>`);
@@ -738,6 +748,21 @@ $('#mbody').addEventListener('click', e => {
   if (t.dataset.rm) { e.stopPropagation(); toggleInColl(t.dataset.rm, t.dataset.b2); }
   if (t.dataset.ren) { const c = Store.get(t.dataset.ren); const h = t.closest('.coll').querySelector('h3'); const inp = document.createElement('input'); inp.type = 'text'; inp.value = c.name; inp.maxLength = 60; h.replaceWith(inp); inp.focus(); const done = () => { const v = inp.value.trim(); if (v && v !== c.name) Store.set(t.dataset.ren, { ...c, name: v }); else renderMine(); }; inp.onblur = done; inp.onkeydown = k => { if (k.key === 'Enter') inp.blur(); }; }
 }, true);
+
+
+// ---------- music & sounds panel ----------
+document.addEventListener('click', e => { const b = e.target.closest('[data-sound-open]'); if (!b || !window.Sound) return; e.preventDefault(); e.stopPropagation(); UI && UI.closeSheets(); Sound.open(); }, true);
+
+// ---------- dictionary: saved words and lookups in the plain-text reader ----------
+const vocabId = w => { let h = 2166136261; for (const c of w.toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return 'v_' + h.toString(36); };
+if (window.Dict) {
+  Dict.isSaved = w => !!Store.get(vocabId(w));
+  Dict.onSave = e => { Store.set(vocabId(e.word), { type: 'vocab', word: e.word, form: e.form, translation: e.translation || '', alternatives: e.alternatives || [], to: e.to, phonetic: e.phonetic || '', ctx: e.ctx || '', bookId: e.bookId || '', at: Date.now() }); toast('Saved to My Library → Words'); };
+  Dict.onRemove = w => { Store.del(vocabId(w)); toast('Removed from your words'); };
+  const txt = $('#text');
+  txt.addEventListener('dblclick', e => { if (e.target.closest('h2,button')) return; Dict.at(e.clientX, e.clientY, { from: (R && R.b && R.b.lang) || 'en', bookId: R && R.id }); });
+  Dict.holdToLookup(txt, (x, y) => Dict.at(x, y, { from: (R && R.b && R.b.lang) || 'en', bookId: R && R.id }));
+}
 
 // ---------- universe ----------
 Universe.init($('#uv'), { select: n => uPanel(n) });
@@ -904,7 +929,7 @@ async function demoAnswer(q) {
 let regMode = false;
 function authUI() { $('#authT').textContent = regMode ? 'Create an account' : 'Sign in'; $('#aGo').textContent = regMode ? 'Create account' : 'Sign in'; $('#aSwitch').textContent = regMode ? 'Already have an account? Sign in' : 'New here? Create an account'; $('#aName').classList.toggle('hidden', !regMode); $('#aPass').autocomplete = regMode ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
 $('#authBtn').onclick = async () => {
-  if (Store.user) { await api('/api/logout', { method: 'POST' }).catch(() => {}); Store.user = null; Store.mode = 'guest'; Store.docs = new Map(); Store.emit(); toast('Signed out'); return; }
+  if (Store.user) { await api('/api/logout', { method: 'POST' }).catch(() => {}); Store.user = null; Store.mode = 'guest'; Store.docs = new Map(); Store.guestKeys = new Set(); Store.chains = new Map(); Store.emit(); toast('Signed out'); return; }
   regMode = false; authUI(); $('#auth').classList.remove('hidden'); $('#aEmail').focus();
 };
 $('#authX').onclick = () => $('#auth').classList.add('hidden');

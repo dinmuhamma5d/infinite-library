@@ -16,7 +16,7 @@
     alpine: {name:'Mountain balcony',weather:'sunny',scenery:'mountains',time:10},
     reef: {name:'Underwater room',weather:'sunny',time:12}
   };
-  const DEFAULTS = { interior:'study', mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
+  const DEFAULTS = { interior:'study', kind:'study', mode: 'sitting', view: 'eye', weather: 'rainy', scenery: 'japanese', windowStyle: 'photo', time: 15, intensity: .8, light: 1, lamp: true, fire: true,
     paper: 'cream', cover: 'oxblood', font: 'literata', size: 21, leading: 1.5, layout: 'auto', sound: { on: false, vol: .7, mix: {} } };
 
   const B = { open: false, s: { ...DEFAULTS }, book: null, data: null, ch: 0, page: 0, pages: {}, turning: false, cb: {}, marks: [], measure: null };
@@ -86,6 +86,9 @@
     foot.textContent = String(idx + 1);
     if (B.marks.some(m => m.ch === ch && findPage(ch, m.pi, m.w || 0) === idx)) { const r = document.createElement('i'); r.className = 'rr-ribbon'; el.appendChild(r); }
   }
+  // a bookmark counts as "here" when it is on any page you can see (both pages of a spread)
+  function onSpread(m) { if (m.ch !== B.ch) return false; const pg = findPage(m.ch, m.pi, m.w || 0); return pg === B.page || (two() && pg === B.page + 1); }
+  const markOnSpread = () => B.marks.find(onSpread);
   function show() {
     const L = $('#rrL'), Rt = $('#rrR');
     if (two()) { renderPage(L, B.ch, B.page, 'L'); renderPage(Rt, B.ch, B.page + 1, 'R'); Rt.style.display = ''; }
@@ -101,7 +104,7 @@
     $('#rrPage').textContent = `${B.data.chapters[B.ch].t} · ${two() ? `pp. ${B.page + 1}–${Math.min(n, B.page + 2)}` : `p. ${B.page + 1}`} of ${n} · ${Math.round(pct * 100)}%`;
     $('#rrPrev').disabled = B.ch === 0 && B.page === 0; $('#rrNext').disabled = B.ch === chs - 1 && B.page + (two() ? 2 : 1) >= n;
     const loc = locOf(B.ch, B.page); B.loc = loc;
-    $('#rrMark').classList.toggle('on', B.marks.some(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page));
+    $('#rrMark').classList.toggle('on', !!markOnSpread());
     B.cb.location && B.cb.location({ ...loc, pct, chTitle: B.data.chapters[B.ch].t });
     updateNoteBadge();
     if (!$('#rrNotes').classList.contains('hidden') && $('#rrNoteWhere')) { const c = B.data.chapters[loc.ch]; $('#rrNoteWhere').textContent = 'On this page: ' + c.t + ' — ' + (c.p[loc.pi] || '').split(/\s+/).slice(loc.w, loc.w + 8).join(' ').replace(/_/g, '') + '…'; renderNoteList(); }
@@ -131,6 +134,7 @@
     leaf.style.display = 'block';
     const sign = dbl ? (dir > 0 ? -1 : 1) : -1;
     const from = !dbl && dir < 0 ? -180 : 0, to = !dbl && dir < 0 ? 0 : 180 * sign;
+    window.Sound && Sound.sfx('page');
     return animateLeaf(leaf, opts.fromAngle ?? from, to, opts.dur || 680).then(() => {
       B.ch = t.ch; B.page = t.page; leaf.style.display = 'none'; B.turning = false; show(); return true;
     });
@@ -208,12 +212,15 @@
       if (B.zoom) { if (e.isPrimary) book.setPointerCapture(e.pointerId); moveLens(e); return; }
       const r = book.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
       d = { x: e.clientX, y: e.clientY, dir: two() ? (right ? 1 : -1) : (right ? 1 : -1), w: two() ? r.width / 2 : r.width, started: false, t: performance.now() };
+      // press and hold a word: dictionary card instead of a page turn
+      const dd0 = d; d.hold = setTimeout(() => { if (d === dd0 && !d.started && window.Dict) { d.lookup = Dict.at(d.x, d.y, lookupOpts()); } }, 450);
       try { book.setPointerCapture(e.pointerId); } catch (_) {}
     });
     book.addEventListener('pointermove', e => {
       if (B.zoom) return e.isPrimary && moveLens(e);
       if (!d) return; const dx = e.clientX - d.x;
       if (!d.started && Math.abs(dx) > 10) {
+        clearTimeout(d.hold); if (d.lookup) return;
         const t = target(d.dir); if (!t) { d = null; return; }
         d.started = true; B.dragging = true; prepDrag(d.dir);
       }
@@ -221,6 +228,7 @@
     });
     const end = e => {
       if (!d) return; const dd = d; d = null; B.dragging = false;
+      clearTimeout(dd.hold); if (dd.lookup) return;
       if (!dd.started) { if (performance.now() - dd.t < 500 && !window.getSelection().toString()) turn(dd.dir); return; }
       const dbl = two(), k = dd.k || 0, leaf = $('#rrLeaf');
       const cur = dbl ? (dd.dir > 0 ? -180 * k : 180 * k) : (dd.dir > 0 ? -180 * k : -180 * (1 - k));
@@ -228,7 +236,9 @@
       else { const back = dbl || dd.dir > 0 ? 0 : -180; animateLeaf(leaf, cur, back, 250).then(() => { leaf.style.display = 'none'; B.turning = false; show(); }); }
     };
     book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
+    book.addEventListener('contextmenu', e => { if (!window.Dict) return; e.preventDefault(); if (d) { clearTimeout(d.hold); d = null; B.dragging = false; } Dict.at(e.clientX, e.clientY, lookupOpts()); });
   }
+  function lookupOpts() { return { from: (B.book && B.book.lang) || 'en', bookId: B.book && B.book.id }; }
   function prepDrag(dir) { // set up the leaf exactly as turn() does, without animating
     const t = target(dir); if (!t) return;
     B.turning = true;
@@ -277,17 +287,19 @@
     const A = window.RoomAudio ? RoomAudio.CHANNELS : [];
     return `
       <div class="rr-sh"><h3>Reading room</h3><button class="btn icon ghost" data-x aria-label="Close settings">✕</button></div>
-      <section><h4>Room</h4>${chips('interior', INTERIORS, s.interior)}</section>
+      <section><h4>Room</h4>${chips('kind', window.Room ? Room.KINDS : { study: { name: 'Reading study' } }, s.kind || 'study')}${(window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].note) ? `<p class="rr-note">${esc(Room.KINDS[s.kind].note)} · tap the cat to pet it.</p>` : ''}
+        ${window.CustomRoom ? `<div class="rr-bld-row"><button class="btn" data-build="new">＋ Create room</button>${window.Room && Room.KINDS[s.kind] && Room.KINDS[s.kind].custom ? `<button class="btn" data-build="edit">✎ Edit “${esc(Room.KINDS[s.kind].name)}”</button>` : ''}</div>` : ''}</section>
+      ${s.kind==='study'?`<section><h4>Study style</h4>${chips('interior', INTERIORS, s.interior)}</section>`:''}
       <section><h4>Position</h4><div class="rr-seg" data-k="mode"><button data-v="sitting" aria-pressed="${s.mode === 'sitting'}">Sitting</button><button data-v="standing" aria-pressed="${s.mode === 'standing'}">Standing</button></div></section>
       <section><h4>View</h4>${chips('view', VIEWS, s.view)}</section>
-      ${s.interior==='reef'?'':`<section><h4>Weather</h4>${chips('weather', W(), s.weather)}
+      ${s.kind==='study' && s.interior==='reef'?'':`<section><h4>Weather</h4>${chips('weather', W(), s.weather)}
         <label class="rr-sl">Intensity <input type="range" min="0" max="1" step=".05" value="${s.intensity}" data-k="intensity"><span>${Math.round(s.intensity * 100)}%</span></label></section>
-      ${['study','tea'].includes(s.interior)?`<section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
+      ${s.kind!=='study'||['study','tea'].includes(s.interior)?`<section><h4>Window</h4><div class="rr-seg" data-k="windowStyle" style="margin-bottom:8px"><button data-v="photo" aria-pressed="${s.windowStyle !== 'painted'}">Photo</button><button data-v="painted" aria-pressed="${s.windowStyle === 'painted'}">Painted 3D</button></div>${chips('scenery', SC(), s.scenery)}${s.windowStyle !== 'painted' ? (env.photo ? `<p class="rr-note">Photo: ${esc(env.photoName)} (Poly Haven, CC0)</p>` : `<p class="rr-note">This view has no photo, so it is drawn in 3D.</p>`) : ''}${env.note ? `<p class="rr-note">${esc(env.note)}</p>` : ''}</section>
       `:''}
       <section><h4>Time of day</h4><label class="rr-sl">Time <input type="range" min="0" max="23.75" step=".25" value="${s.time}" data-k="time" ${env.timeLocked ? 'disabled' : ''}><span>${timeLabel(env.timeLocked ? env.time : s.time)}</span></label>${env.timeLocked ? `<div class="rr-note">Set by the “${esc(W()[s.weather].name)}” weather. Pick another weather to change the time.</div>` : ''}</section>
       `}
       <section><h4>Lighting</h4><label class="rr-sl">Room light <input type="range" min=".3" max="1.8" step=".05" value="${s.light}" data-k="light"><span>${Math.round(s.light * 100)}%</span></label>
-        <div class="rr-tg"><label><input type="checkbox" data-k="lamp" ${s.lamp ? 'checked' : ''}> Desk lamp</label>${['reef','alpine'].includes(s.interior)?'':`<label><input type="checkbox" data-k="fire" ${s.fire ? 'checked' : ''}> Fireplace</label>`}</div></section>
+        <div class="rr-tg"><label><input type="checkbox" data-k="lamp" ${s.lamp ? 'checked' : ''}> Desk lamp</label>${s.kind==='study' && ['reef','alpine'].includes(s.interior)?'':`<label><input type="checkbox" data-k="fire" ${s.fire ? 'checked' : ''}> Fireplace</label>`}</div></section>
       <section><h4>Book</h4>
         <div class="rr-row"><span>Paper</span><div class="rr-seg sm" data-k="paper">${Object.keys(PAPER).map(k => `<button data-v="${k}" aria-pressed="${s.paper === k}"><i style="background:${PAPER[k][0]}"></i>${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
         <div class="rr-row"><span>Cover</span><div class="rr-seg sm" data-k="cover">${Object.keys(COVER).map(k => `<button data-v="${k}" aria-pressed="${s.cover === k}" title="${k}"><i style="background:${COVER[k]}"></i></button>`).join('')}</div></div>
@@ -306,6 +318,7 @@
     const p = $('#rrSet');
     p.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) return toggleDrawer('#rrSet', false);
+      const bb = e.target.closest('[data-build]'); if (bb) return openBuilder(bb.dataset.build === 'edit' ? B.s.kind : null);
       const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k; if (!k) return;
       if (k==='interior') {
         const interior=b.dataset.v;
@@ -336,6 +349,9 @@
     const s = B.s;
     if (window.Room && Room.ready) {
       const view = s.view === 'window' ? 'front' : s.view;
+      if (ch.kind) { clearTimeout(switching); $('#rrFade').classList.remove('on'); }
+      if (ch.kind && ch.kind !== Room.kind && !live) { switchRoom(ch.kind); }
+      else if (!ch.kind) Room.set({ kind: s.kind || 'study' });
       Room.set({ interior:s.interior, photo: s.windowStyle !== 'painted', mode: s.mode, layout: view, weather: s.weather, scenery: s.scenery, time: s.time, intensity: s.intensity, light: s.light, lamp: s.lamp, fire: s.fire });
       Room.setBookLook(PAPER[s.paper][0], COVER[s.cover]);
       ambience();
@@ -347,7 +363,7 @@
     if (ch.font) document.fonts.load(s.size+'px '+FONTS[s.font]).then(()=>{
       if (B.open && B.s.font===ch.font) { B.pages={}; relayout(); }
     }).catch(()=>{});
-    if (ch.weather || ch.scenery || ch.windowStyle) setTimeout(renderSettings, 30);
+    if (ch.weather || ch.scenery || ch.windowStyle || ch.kind) setTimeout(renderSettings, 30);
     save();
   }
   function relayout() { if (!B.data) return; const loc = B.loc || locOf(B.ch, B.page); B.page = norm(findPage(loc.ch, loc.pi, loc.w)); show(); place(); }
@@ -359,7 +375,7 @@
   }
   function ambience() { if (window.RoomAudio && window.Room && Room.ready) RoomAudio.setAuto(Room.ambience()); }
 
-  function toggleDrawer(sel, force) { const d = $(sel); if (!d) return; const on = force ?? d.classList.contains('hidden'); if (on) ['#rrSet', '#rrToc', '#rrNotes'].forEach(x => x !== sel && $(x) && $(x).classList.add('hidden')); d.classList.toggle('hidden', !on); if (on && sel === '#rrNotes') renderNotes(); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
+  function toggleDrawer(sel, force) { const d = $(sel); if (!d) return; const on = force ?? d.classList.contains('hidden'); if (on) ['#rrSet', '#rrToc', '#rrNotes', '#rrBuild'].forEach(x => x !== sel && $(x) && $(x).classList.add('hidden')); d.classList.toggle('hidden', !on); if (on && sel === '#rrNotes') renderNotes(); if (on && B.zoom) zoom(false); if (on && sel === '#rrSet') renderSettings(); if (on && sel === '#rrToc') renderToc(); }
   function renderToc() {
     const d = $('#rrToc');
     d.innerHTML = `<div class="rr-sh"><h3>Contents</h3><button class="btn icon ghost" data-x aria-label="Close contents">✕</button></div>` +
@@ -369,6 +385,84 @@
   function go(ch, pi = 0, w = 0) { B.ch = Math.max(0, Math.min(B.data.chapters.length - 1, ch)); B.page = norm(findPage(B.ch, pi, w)); show(); }
 
 
+
+
+  // ---------- room builder: design your own room, preview it live, save it to your account ----------
+  const BLD = { id: null, cfg: null, name: '', isNew: false, prevKind: null, prevView: null, orig: null };
+  function registerRooms() { if (!window.CustomRoom || !window.Room) return; for (const r of (B.cb.rooms ? B.cb.rooms() : [])) { window.RoomKinds = window.RoomKinds || {}; window.RoomKinds[r.id] = CustomRoom.make(r.cfg, r.name); } }
+  function previewRoom() {
+    Room.defineKind(BLD.id, CustomRoom.make(BLD.cfg, BLD.name || 'My room'));
+    if (Room.kind !== BLD.id) Room.set({ kind: BLD.id });
+    place();
+  }
+  function openBuilder(editId) {
+    if (!window.CustomRoom || !window.Room || !Room.ready) return;
+    const saved = editId && (B.cb.rooms ? B.cb.rooms() : []).find(r => r.id === editId);
+    Object.assign(BLD, { isNew: !saved, id: saved ? saved.id : '__draft', cfg: { ...CustomRoom.DEFAULTS, ...(saved ? saved.cfg : {}) }, name: saved ? saved.name : '',
+      prevKind: B.s.kind || 'study', prevView: B.s.view, orig: saved ? { cfg: { ...saved.cfg }, name: saved.name } : null });
+    if (B.walking) walk(false);
+    if (B.s.view !== 'wide') { B.s.view = 'wide'; Room.set({ layout: 'wide' }); }
+    previewRoom(); renderBuilder(); toggleDrawer('#rrBuild', true);
+  }
+  function closeBuilder(saveIt) {
+    if (saveIt) {
+      const name = (BLD.name || '').trim() || 'My room';
+      let id = BLD.id; if (BLD.isNew) { id = B.cb.newRoomId ? B.cb.newRoomId() : 'r_' + Date.now().toString(36); Room.removeKind('__draft'); }
+      B.cb.saveRoom && B.cb.saveRoom({ id, name, cfg: { ...BLD.cfg } });
+      Room.defineKind(id, CustomRoom.make(BLD.cfg, name)); B.s.kind = id; Room.set({ kind: id });
+      B.cb.toast && B.cb.toast('Room “' + name + '” saved');
+    } else {
+      if (BLD.isNew) Room.removeKind('__draft'); else if (BLD.orig) Room.defineKind(BLD.id, CustomRoom.make(BLD.orig.cfg, BLD.orig.name));
+      B.s.kind = BLD.prevKind; Room.set({ kind: BLD.prevKind });
+    }
+    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; const v = B.s.view === 'window' ? 'front' : B.s.view; Room.set({ layout: v }); }
+    toggleDrawer('#rrBuild', false); BLD.id = null; relayout(); save();
+  }
+  function deleteRoom() {
+    if (BLD.isNew) return closeBuilder(false);
+    const d = $('#rrBuild [data-bd=del]'); if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; return; }
+    B.cb.deleteRoom && B.cb.deleteRoom(BLD.id); Room.removeKind(BLD.id);
+    B.s.kind = 'study'; Room.set({ kind: 'study' }); toggleDrawer('#rrBuild', false); BLD.id = null;
+    if (BLD.prevView && BLD.prevView !== 'wide') { B.s.view = BLD.prevView; Room.set({ layout: B.s.view === 'window' ? 'front' : B.s.view }); }
+    relayout(); save(); B.cb.toast && B.cb.toast('Room deleted');
+  }
+  function renderBuilder() {
+    const O = CustomRoom.OPTIONS, c = BLD.cfg, hex = n => '#' + n.toString(16).padStart(6, '0');
+    const field = (k, o) => {
+      if (o.type === 'color') return `<div class="rr-row"><span>${esc(o.label)}</span><div class="rr-sw" data-bk="${k}">${Object.entries(o.choices).map(([v, col]) => `<button data-bv="${v}" aria-pressed="${c[k] === v}" title="${v}" aria-label="${esc(o.label)}: ${v}" style="background:${hex(col)}"></button>`).join('')}</div></div>`;
+      if (o.type === 'bool') return `<div class="rr-row"><span>${esc(o.label)}</span><input type="checkbox" class="sw" data-bk="${k}" ${c[k] ? 'checked' : ''}></div>`;
+      return `<div class="rr-row col"><span>${esc(o.label)}</span><div class="rr-seg sm" data-bk="${k}">${Object.entries(o.choices).map(([v, l]) => `<button data-bv="${v}" aria-pressed="${c[k] === v}">${esc(l)}</button>`).join('')}</div></div>`;
+    };
+    const group = (title, keys) => `<section><h4>${title}</h4>${keys.map(k => field(k, O[k])).join('')}</section>`;
+    $('#rrBuild').innerHTML = `<div class="rr-sh"><h3>${BLD.isNew ? 'Create a room' : 'Edit room'}</h3><button class="btn icon ghost" data-bd="cancel" aria-label="Close without saving">✕</button></div>
+      <label class="rr-bname">Name<input type="text" id="rrBName" maxlength="40" placeholder="My room" value="${esc(BLD.name)}"></label>
+      ${group('Walls &amp; floor', ['wall', 'panel', 'floor'])}
+      ${group('Fireplace', ['hearth'])}
+      ${group('Furniture', ['seating', 'fabric', 'table', 'shelf', 'globe'])}
+      ${group('Rug &amp; light', ['rug', 'rugColor', 'light', 'art'])}
+      ${group('Pet', ['cat'])}
+      <div class="rr-bld-act"><button class="btn pri" data-bd="save">Save room</button><button class="btn" data-bd="cancel">Cancel</button>${BLD.isNew ? '' : '<button class="btn" data-bd="del">Delete</button>'}</div>
+      <p class="rr-note">Changes show in the room right away. Reading, walking and the window view work the same in every room.</p>`;
+  }
+  function bindBuilder() {
+    const d = $('#rrBuild');
+    d.addEventListener('click', e => {
+      const a = e.target.closest('[data-bd]'); if (a) { const k = a.dataset.bd; if (k === 'save') closeBuilder(true); else if (k === 'cancel') closeBuilder(false); else if (k === 'del') deleteRoom(); return; }
+      const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.parentElement.dataset.bk; if (!k) return;
+      BLD.cfg[k] = b.dataset.bv; b.parentElement.querySelectorAll('[data-bv]').forEach(x => x.setAttribute('aria-pressed', x === b)); previewRoom();
+    });
+    d.addEventListener('change', e => { const k = e.target.dataset.bk; if (k && e.target.type === 'checkbox') { BLD.cfg[k] = e.target.checked; previewRoom(); } });
+    d.addEventListener('input', e => { if (e.target.id === 'rrBName') BLD.name = e.target.value; });
+  }
+
+  // ---------- moving between rooms: fade out, swap the room, fade in ----------
+  let switching = null;
+  function switchRoom(kind) {
+    if (!window.Room || !Room.ready) return;
+    const f = $('#rrFade'); clearTimeout(switching);
+    f.classList.add('on');
+    switching = setTimeout(() => { Room.set({ kind }); place(); ambience(); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }, 360);
+  }
   // ---------- the cover: opening and closing the book ----------
   function renderCover(el) {
     el.textContent = ''; el.className = 'rr-pg cover';
@@ -385,6 +479,7 @@
     fr.classList.add('face', 'front'); bk.classList.add('face', 'back');
     if (dbl) L.style.visibility = 'hidden';
     setLeaf(leaf, 0); leaf.style.display = 'block';
+    window.Sound && Sound.sfx('open');
     await new Promise(r => setTimeout(r, 450)); // let the reader see the closed cover first
     await animateLeaf(leaf, 0, -180, 1150);
     leaf.style.display = 'none'; L.style.visibility = ''; B.turning = false; show();
@@ -393,6 +488,7 @@
     if (calm() || B.walking) return;
     if (B.turning) await new Promise(r => { const t = setInterval(() => { if (!B.turning) { clearInterval(t); r(); } }, 40); });
     B.turning = true; zoom(false); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false);
+    window.Sound && Sound.sfx('close');
     const leaf = $('#rrLeaf'), fr = $('#rrLeafF'), bk = $('#rrLeafB'), L = $('#rrL'), Rt = $('#rrR'), dbl = two();
     if (dbl) {
       leaf.className = 'rr-leaf prevD'; renderPage(fr, B.ch, B.page, 'L'); renderCover(bk);
@@ -461,6 +557,7 @@
     try { await Promise.race([document.fonts.load(B.s.size+'px '+FONTS[B.s.font]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
     if (!B.open || B.book!==opts.book) return;
     if (window.Room) {
+      registerRooms();
       if (!Room.ready) Room.init($('#rrGl'), { scenery:B.s.scenery, photo:B.s.windowStyle !== 'painted', quality: opts.quality || 'high', cb: { frame: place, busy: () => B.turning || B.dragging || B.zoom } });
       apply({}); Room.snap(); Room.resize(); Room.start();
     } else { B.s.view = 'front'; }
@@ -468,6 +565,11 @@
     show(); place();
     $('#rrTypeV').textContent = B.s.size + 'px';
     if (opts.animate !== false) openingAnim();
+    if (window.Sound) {
+      Sound.room = { label: 'Room sounds: rain, fire, wind', get on() { return !!B.s.sound.on; }, set: on => setSound(on) };
+      Sound.onRoomSettings = () => { toggleDrawer('#rrSet', true); setTimeout(() => { const m = $('#rrSet [data-k=vol]'); m && m.scrollIntoView({ block: 'center' }); }, 60); };
+    }
+    try { if (!localStorage.getItem('il_dict_hint')) { localStorage.setItem('il_dict_hint', '1'); setTimeout(() => B.cb.toast && B.cb.toast('Tip: press and hold any word to see its translation'), 2600); } } catch (_) {}
     $('#rrSound').classList.toggle('on', false);
     if (B.s.sound.on) $('#rrHint').classList.remove('hidden'); // browsers need a click before sound can start
   }
@@ -538,9 +640,11 @@
 
   function close() {
     if (B.walking) walk(false);
+    if (BLD.id) { try { closeBuilder(false); } catch (_) {} }
     if (!B.open) return; B.open = false;
     $('#rr').classList.add('hidden'); toggleDrawer('#rrSet', false); toggleDrawer('#rrToc', false); toggleDrawer('#rrNotes', false); $('#rrType').classList.add('hidden');
     window.Room && Room.stop(); window.RoomAudio && RoomAudio.stop();
+    if (window.Sound) { Sound.room = null; Sound.onRoomSettings = null; Sound.close(); }
     zoom(false);
     B.cb.close && B.cb.close();
   }
@@ -563,7 +667,7 @@
     $('#rrMinus').onclick = () => changeFactor(-.5);
     $('#rrPlus').onclick = () => changeFactor(.5);
     $('#rrBack').onclick = closeBook;
-    bindNotes();
+    bindNotes(); bindBuilder();
     $('#rrNoteBtn').onclick = () => toggleDrawer('#rrNotes');
     $('#rrTypeBtn').onclick = e => { e.stopPropagation(); $('#rrType').classList.toggle('hidden'); $('#rrTypeV').textContent = B.s.size + 'px'; };
     $('#rrTypeMinus').onclick = () => typeSize(-1); $('#rrTypePlus').onclick = () => typeSize(1);
@@ -572,11 +676,12 @@
     $('#rrSetBtn').onclick = () => toggleDrawer('#rrSet');
     $('#rrTocBtn').onclick = () => toggleDrawer('#rrToc');
     $('#rrToc').onclick = e => { if (e.target.closest('[data-x]')) return toggleDrawer('#rrToc', false); const b = e.target.closest('[data-ch]'); if (!b) return; go(+b.dataset.ch, +(b.dataset.pi || 0), +(b.dataset.w || 0)); if (innerWidth < 900) toggleDrawer('#rrToc', false); };
-    $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(!(window.RoomAudio && RoomAudio.running && B.s.sound.on)); };
+    // ♪ opens the shared Music & sounds panel; its "Room sounds" switch drives this room's ambience
+    $('#rrSound').onclick = () => { $('#rrHint').classList.add('hidden'); };
     $('#rrHint').onclick = () => { $('#rrHint').classList.add('hidden'); setSound(true); };
     $('#rrMark').onclick = () => {
-      const loc = B.loc; const ex = B.marks.find(m => m.ch === loc.ch && findPage(loc.ch, m.pi, m.w || 0) === B.page);
-      if (ex) { B.cb.unmark && B.cb.unmark(ex); B.marks = B.marks.filter(m => m !== ex); }
+      const loc = B.loc; const on = B.marks.filter(m => onSpread(m));
+      if (on.length) { on.forEach(ex => B.cb.unmark && B.cb.unmark(ex)); B.marks = B.marks.filter(m => !on.includes(m)); }
       else { const c = B.data.chapters[loc.ch]; const label = c.t + ' — ' + c.p[loc.pi].split(/\s+/).slice(loc.w, loc.w + 9).join(' ').replace(/_/g, '') + '…'; const m = { ch: loc.ch, pi: loc.pi, w: loc.w, label }; B.marks.push(m); B.cb.mark && B.cb.mark(m); }
       show();
     };
@@ -586,7 +691,7 @@
       if (!B.open || B.walking || e.target.closest('input,textarea,select') || (e.key === ' ' && e.target.closest('button'))) return;
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); turn(1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); turn(-1); }
-      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else if (!$('#rrNotes').classList.contains('hidden')) toggleDrawer('#rrNotes', false); else closeBook(); }
+      else if (e.key === 'Escape') { if (B.zoom) return zoom(false); const chat = document.getElementById('chat'); if (chat && !chat.classList.contains('hidden')) return; if (!$('#rrSet').classList.contains('hidden')) toggleDrawer('#rrSet', false); else if (!$('#rrToc').classList.contains('hidden')) toggleDrawer('#rrToc', false); else if (!$('#rrNotes').classList.contains('hidden')) toggleDrawer('#rrNotes', false); else if (!$('#rrBuild').classList.contains('hidden')) closeBuilder(false); else closeBook(); }
       else if (e.key === 'b' || e.key === 'B') $('#rrMark').click();
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleDrawer('#rrNotes'); }
       else if (e.key === 'Home') { e.preventDefault(); go(B.ch, 0, 0); }

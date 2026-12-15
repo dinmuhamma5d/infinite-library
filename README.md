@@ -34,3 +34,16 @@ potted_plant_04, mantel_clock_01.
 <!-- auto-deploy check 2026-12-14T14:30:00Z -->
 
 The open reading copy, shelf books, lanterns, bookcase, writing desk and armchair were built in Blender 4.5. The editable scene is in `tools/Bindings.blend`. Run `blender -b -P tools/bindings.py` to regenerate it and the compact runtime geometry in `public/bindings.json`.
+
+## Dictionary
+Press and hold a word while reading (or right-click / double-click it) for its meaning and translation.
+English → Russian comes from the Russian Wiktionary (CC BY-SA, see `data/README.md`); English definitions and
+pronunciation from the Free Dictionary API (dictionaryapi.dev). With `ANTHROPIC_API_KEY` set, Claude adds a
+translation that fits the sentence; other target languages use MyMemory's free API.
+
+## Music & sounds
+The ♪ button (library top bar and reading room) opens one panel for everything you hear: master volume and mute,
+background music (play/pause, next/previous, shuffle, volume, piece list; lock-screen controls via Media Session),
+room ambience, and page-turn / book sounds. Settings are remembered.
+Music: seven Chopin pieces recorded by Musopen, public domain (CC0), from https://archive.org/details/musopen-chopin
+(re-encoded to 80 kbps and loudness-matched).

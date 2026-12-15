@@ -46,6 +46,10 @@ window.makeBindings = function (T, packed) {
     colors3.push(v,v*.91,v*.82);
   }
   distant.setAttribute('color',new T.Float32BufferAttribute(colors3,3));
+  // At long range the shelf hides the page block. Keep the textured spines.
+  const spines = new T.BufferGeometry();
+  for (const [name,a] of Object.entries(distant.attributes)) spines.setAttribute(name,a);
+  spines.setIndex(Array.from(distant.index.array).filter(i=>normals.getZ(i)>.5));
   const visibleFaces = new Map();
   function distantShape(side, height){
     const key = side*3+height;
@@ -88,5 +92,5 @@ window.makeBindings = function (T, packed) {
     mesh.receiveShadow = true; parent.add(mesh);
     return mesh;
   }
-  return { ...shapes, fill, material, farMaterial, distantShape };
+  return { ...shapes, spines, fill, material, farMaterial, distantShape };
 };

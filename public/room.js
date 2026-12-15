@@ -19,12 +19,12 @@
     if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t;
   }
   function grain(g, w, h, n, a) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,240,220'},${rr(0, a)})`; g.fillRect(rnd() * w, rnd() * h, rr(1, 3), rr(1, 3)); } }
-  const GLSL_NOISE = `
+  const GLSL_NOISE = () => `
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
     float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y); }
-    float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }`;
+    float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<${R.q==='low'?3:5};i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }`;
 
   // ---------- weather presets ----------
   // oc = overcast, cloud = coverage, fog = outdoor fog density, precip = particle type, glass = rain on the window
@@ -44,7 +44,7 @@
 
   // ---------- shared state ----------
   const R = {
-    photo: true, on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
+    photo: true, kind: 'study', kinds: {}, kindDef: null, fireBoost: 1, on: false, q: 'high', mode: 'sitting', layout: 'eye', weatherId: 'sunny', sceneryId: 'mountains', time: 14, userTime: 14, intensity: 1, light: 1, lamp: true, fire: true,
     cur: null, tgt: null, sceneries: {}, foliageMats: [], snowMats: [], ridges: [], animated: [], t0: performance.now(), flash: 0, nextBolt: 4, cb: {}, camT: null
   };
 
@@ -54,7 +54,7 @@
       side: T.BackSide, depthWrite: false,
       uniforms: { uTop: { value: C(0x2f6fbf) }, uHor: { value: C(0xa9cfe8) }, uGround: { value: C(0x55604a) }, uSunDir: { value: new T.Vector3(0, .5, -1).normalize() }, uSunCol: { value: C(0xfff2dd) }, uSunAmt: { value: 1 }, uMoonDir: { value: new T.Vector3(.3, .5, -1).normalize() }, uMoonAmt: { value: 0 }, uCloud: { value: .3 }, uCloudCol: { value: C(0xffffff) }, uCloudDark: { value: C(0x8a929c) }, uStars: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uWind: { value: .3 }, uSpace: { value: 0 } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir=normalize(position); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }',
-      fragmentShader: GLSL_NOISE + `
+      fragmentShader: GLSL_NOISE() + `
         uniform vec3 uTop,uHor,uGround,uSunDir,uSunCol,uMoonDir,uCloudCol,uCloudDark; uniform float uSunAmt,uMoonAmt,uCloud,uStars,uTime,uFlash,uWind,uSpace; varying vec3 vDir;
         void main(){ vec3 d=normalize(vDir); float h=d.y;
           vec3 col=mix(uHor,uTop,pow(clamp(h,0.,1.),.55));
@@ -79,11 +79,11 @@
   function waterMaterial(deep, calm) {
     return new T.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uDeep: { value: C(deep) }, uSky: { value: C(0x9fc4dd) }, uSunDir: { value: new T.Vector3(0, .5, -1) }, uSunCol: { value: C(0xffffff) }, uSunAmt: { value: 1 }, uFogCol: { value: C(0xaabbcc) }, uFogDen: { value: .002 }, uCalm: { value: calm }, uWind: { value: .3 } },
-      vertexShader: GLSL_NOISE + `uniform float uTime,uCalm,uWind; varying vec3 vW; varying float vDist;
+      vertexShader: GLSL_NOISE() + `uniform float uTime,uCalm,uWind; varying vec3 vW; varying float vDist;
         void main(){ vec3 p=position; vec4 w=modelMatrix*vec4(p,1.); float a=(1.-uCalm)*(.15+uWind*.25);
           w.y+=sin(w.x*.08+uTime*.9)*a+sin(w.z*.13+uTime*1.3)*a*.6+(noise(w.xz*.05+uTime*.1)-.5)*a;
           vW=w.xyz; vec4 mv=viewMatrix*w; vDist=-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: GLSL_NOISE + `uniform float uTime,uSunAmt,uFogDen,uCalm,uWind; uniform vec3 uDeep,uSky,uSunDir,uSunCol,uFogCol; varying vec3 vW; varying float vDist;
+      fragmentShader: GLSL_NOISE() + `uniform float uTime,uSunAmt,uFogDen,uCalm,uWind; uniform vec3 uDeep,uSky,uSunDir,uSunCol,uFogCol; varying vec3 vW; varying float vDist;
         void main(){ vec2 q=vW.xz*.15; float s=(1.-uCalm*.7)*(.6+uWind*.6);
           float e=.4; float n0=fbm(q+uTime*.05*s), nx=fbm(q+vec2(e,0.)+uTime*.05*s), nz=fbm(q+vec2(0.,e)+uTime*.05*s);
           vec3 nrm=normalize(vec3((n0-nx)*2.2*s,1.,(n0-nz)*2.2*s));
@@ -302,7 +302,7 @@
         const c = new T.Mesh(new T.ConeGeometry(s, s * 2.2, 9), rock); c.rotation.x = Math.PI; c.position.y = -s * 1.1; g.add(c);
         const top = new T.Mesh(new T.CylinderGeometry(s * 1.02, s, s * .25, 9), gm); g.add(top);
         trees(g, scatter(4, () => [rr(-s * .6, s * .6), .1, rr(-s * .6, s * .6), s * .14]), foliageMat(1));
-        if (i < 2) { const wf = new T.Mesh(new T.PlaneGeometry(s * .25, 120), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: GLSL_NOISE + 'uniform float uTime; varying vec2 vUv; void main(){ float n=fbm(vec2(vUv.x*6.,vUv.y*8.+uTime*1.5)); float a=smoothstep(.3,.7,n)*(1.-vUv.x*vUv.x*4.+vUv.x*4.-1.)*smoothstep(0.,.3,vUv.y); gl_FragColor=vec4(vec3(.85,.95,1.),a*.75); }' }));
+        if (i < 2) { const wf = new T.Mesh(new T.PlaneGeometry(s * .25, 120), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: GLSL_NOISE() + 'uniform float uTime; varying vec2 vUv; void main(){ float n=fbm(vec2(vUv.x*6.,vUv.y*8.+uTime*1.5)); float a=smoothstep(.3,.7,n)*(1.-vUv.x*vUv.x*4.+vUv.x*4.-1.)*smoothstep(0.,.3,vUv.y); gl_FragColor=vec4(vec3(.85,.95,1.),a*.75); }' }));
           wf.position.set(s * .7, -60, s * .3); g.add(wf); R.animated.push(t => { wf.material.uniforms.uTime.value = t; }); }
         R.animated.push(t => { g.position.y = y + Math.sin(t * .3 + i) * 1.5; });
       });
@@ -425,13 +425,14 @@
       const g=new T.Group(); parent.add(g); g.position.set(x,y,z); return g;
     }
     const finish=(color,roughness=.76)=>new T.MeshStandardMaterial({color,roughness});
-    const sphere=new T.SphereGeometry(1,24,16);
+    const low=R.q==='low';
+    const sphere=new T.SphereGeometry(1,low?12:24,low?8:16);
     function oval(parent,mat,x,y,z,a,b,c) {
       const m=add(parent,sphere,mat,x,y,z); m.scale.set(a,b,c); return m;
     }
     function curve(parent,mat,r,points) {
       const line=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-      return add(parent,new T.TubeGeometry(line,24,r,8),mat,0,0,0);
+      return add(parent,new T.TubeGeometry(line,low?12:24,r,low?5:8),mat,0,0,0);
     }
     const hearth=group(S,0,0,-3), tea=group(S,0,0,-3);
     const alpine=group(S,0,0,-3), reef=group(S,0,0,-3);
@@ -502,7 +503,7 @@
     const water=R.deepWater=new T.ShaderMaterial({
       uniforms:{clock:{value:0}},
       vertexShader:'varying vec2 v; void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:GLSL_NOISE+`
+      fragmentShader:GLSL_NOISE()+`
         varying vec2 v; uniform float clock;
         void main(){
           float x=v.x+.23*v.y+.015*sin(clock*.5+v.y*7.);
@@ -523,7 +524,7 @@
       curve(reef,coral,.017,[[x,1,-.1],[x-.045,1+h*.6,-.1],[x+.016,1+h,-.1]]);
       curve(reef,coral,.011,[[x-.04,1+h*.51,-.1],[x+.05,1+h*.7,-.1],[x+.04,1+h*.83,-.1]]);
     }
-    R.fish=Array.from({length:18},(_,i)=>{
+    R.fish=Array.from({length:low?9:18},(_,i)=>{
       const fish=group(reef,0,0,-.25+i*.008), scales=finish([0xffa533,0x68cdda,0xff805a][i%3]);
       oval(fish,scales,0,0,0,.085,.041,.018);
       add(fish,new T.ConeGeometry(.046,.06,4),scales,-.091,0,0,0,0,-Math.PI/2);
@@ -534,6 +535,7 @@
 
   function selectInterior(id) {
     R.interior=id;
+    if (R.kind==='study') R.studyInterior=id;
     for(const [key,g] of Object.entries(R.interiors)) g.visible=key===id;
     R.frontWall.visible=id!=='alpine';
     R.frameGroup.visible=id==='study';
@@ -541,7 +543,7 @@
     R.stack.visible=id!=='tea'; R.teapot.visible=id==='tea';
     R.cat.position.z=id==='alpine'?-2.90:-2.79;
     R.sill.visible=id!=='alpine';
-    R.fireplace.visible=id==='study'||id==='tea';
+    R.fireplace.visible=R.kind==='study' && (id==='study'||id==='tea');
     R.fireLight.position.set(...(id==='hearth'?[0,1.42,-2.54]:[3.12,.62,.2]));
     R.reproject=true; invalidateShadows();
   }
@@ -599,7 +601,7 @@
     R.glass = new T.Mesh(new T.PlaneGeometry(WIN.x1 - WIN.x0, WIN.y1 - WIN.y0), new T.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { uTime: { value: 0 }, uRain: { value: 0 }, uFrost: { value: 0 }, uTint: { value: C(0xffffff) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: GLSL_NOISE + `uniform float uTime,uRain,uFrost; uniform vec3 uTint; varying vec2 vUv;
+      fragmentShader: GLSL_NOISE() + `uniform float uTime,uRain,uFrost; uniform vec3 uTint; varying vec2 vUv;
         float drops(vec2 uv, float t, float sc){ vec2 g=vec2(1.,2.)*sc; vec2 id=floor(uv*g); float n=hash(id); vec2 st=fract(uv*g)-.5;
           float y=fract(-t*.06*(.4+n)+n)*1.-.5; float x=(n-.5)*.6; vec2 p=st-vec2(x,y); p.x*=2.; float d=length(p*vec2(1.,.7));
           float drop=1.-smoothstep(.060,.083,d); float trail=smoothstep(.05,.0,abs(st.x-x)*2.)*smoothstep(-.5,.5,st.y-y)*smoothstep(.5,y,st.y)*.35;
@@ -607,7 +609,7 @@
           float glint=1.-smoothstep(.008,.032,length(p-vec2(-.025,.045)));
           return max(drop*.24+glint*.9+drop*smoothstep(.04,.075,d)*.42,max(trail*.45,stat*.33)); }
         void main(){ vec2 uv=vUv*vec2(4.2,3.35);
-          float d=uRain>.001 ? (drops(uv,uTime,4.)+drops(uv*1.7+3.1,uTime*1.2,5.)*.7)*uRain : 0.;
+          float d=uRain>.001 ? (drops(uv,uTime,4.)${R.q==='low'?'':'+drops(uv*1.7+3.1,uTime*1.2,5.)*.7'})*uRain : 0.;
           float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)); float fr=uFrost>.001 ? uFrost*(1.-smoothstep(.0,.22,e+fbm(vUv*14.)*.08)) : 0.;
           vec3 col=mix(vec3(.75,.82,.9),vec3(1.),fr); float a=clamp(d*.54+fr*.85+.012,0.,1.);
           gl_FragColor=vec4(col*uTint,a); }` }));
@@ -624,7 +626,7 @@
       add(curtains,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
     }
     // rug, bookshelf, plant, picture
-    add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
+    R.rug = add(S, new T.PlaneGeometry(3.2, 2.2), new T.MeshStandardMaterial({ map: R.tx.rug, roughness: 1 }), 0, .005, -1.2, -Math.PI / 2, 0, 0, false);
     const shelf = new T.Group(); shelf.position.set(-W + .2, 0, -.6); shelf.rotation.y = Math.PI / 2; S.add(shelf);
     furniture(shelf, 'case');
     const volumes = R.sideBooks = Bindings.fill(shelf,2.3,2.4,5,2,.35,.09,rnd,true);
@@ -648,7 +650,7 @@
     for (let i = 0; i < 3; i++) add(fp, new T.CylinderGeometry(.05, .05, .6, 8), new T.MeshStandardMaterial({ color: 0x3a2416 }), rr(-.15, .15), .16 + i * .04, .3, 0, 0, Math.PI / 2 + rr(-.3, .3));
     R.flames = add(fp, new T.PlaneGeometry(.8, .6), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: GLSL_NOISE + 'uniform float uTime,uOn; varying vec2 vUv; void main(){ vec2 uv=vUv; float n=fbm(vec2(uv.x*4.,uv.y*3.-uTime*2.2)); float shape=(1.-uv.y)*(1.-abs(uv.x-.5)*2.2); float f=smoothstep(.15,.65,n*shape*1.8); vec3 c=mix(vec3(1.,.25,.02),vec3(1.,.85,.4),f); gl_FragColor=vec4(c*f*1.6*uOn,f*uOn); }' }), 0, .42, .3, 0, 0, 0, false);
+      fragmentShader: GLSL_NOISE() + 'uniform float uTime,uOn; varying vec2 vUv; void main(){ vec2 uv=vUv; float n=fbm(vec2(uv.x*4.,uv.y*3.-uTime*2.2)); float shape=(1.-uv.y)*(1.-abs(uv.x-.5)*2.2); float f=smoothstep(.15,.65,n*shape*1.8); vec3 c=mix(vec3(1.,.25,.02),vec3(1.,.85,.4),f); gl_FragColor=vec4(c*f*1.6*uOn,f*uOn); }' }), 0, .42, .3, 0, 0, 0, false);
     // picture above the fireplace
     add(fp, BOXG(1.2, .8, .04), M.brass, 0, 2.2, -.02);
     add(fp, new T.PlaneGeometry(1.08, .68), new T.MeshStandardMaterial({ map: tex(256, 160, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d9c49a'); gr.addColorStop(.6, '#8a7a5a'); gr.addColorStop(1, '#3a3a2a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#2a3a2a'; g.beginPath(); g.moveTo(0, 120); for (let x = 0; x <= w; x += 16) g.lineTo(x, 100 + Math.sin(x * .05) * 14 + rr(-4, 4)); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }), roughness: .8 }), 0, 2.2, .025, 0, 0, 0, false);
@@ -765,6 +767,57 @@
   function photoReady(id) { return R.photoTex && R.photoTex.id === id; }
 
 
+
+  // ---------- room kinds: the study (built above) and extra rooms from /rooms/*.js ----------
+  // A kind adds its own group to the shared shell and may replace the fireplace, rug, tint and cameras.
+  const flameMaterial = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: GLSL_NOISE() + 'uniform float uTime,uOn; varying vec2 vUv; void main(){ vec2 uv=vUv; float n=fbm(vec2(uv.x*4.,uv.y*3.-uTime*2.2)); float shape=(1.-uv.y)*(1.-abs(uv.x-.5)*2.2); float f=smoothstep(.15,.65,n*shape*1.8); vec3 c=mix(vec3(1.,.25,.02),vec3(1.,.85,.4),f); gl_FragColor=vec4(c*f*1.6*uOn,f*uOn); }' });
+  function kindList() { return { study: { name: 'Reading study' }, ...Object.fromEntries(Object.entries(window.RoomKinds || {}).filter(([k]) => !k.startsWith('__')).map(([k, v]) => [k, { name: v.name, note: v.note, custom: !!v.custom }])) }; }
+  // Register (or replace) a room kind and rebuild it if it was built already — used by the room builder.
+  function defineKind(id, def) {
+    window.RoomKinds = window.RoomKinds || {}; window.RoomKinds[id] = def;
+    const old = R.kinds[id];
+    if (old) { R.in.remove(old.group); old.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); delete R.kinds[id]; }
+    if (R.kind === id) { R.kind = null; R.kindDef = null; setKind(id); placeBook(); }
+  }
+  function removeKind(id) { const k = R.kinds[id]; if (k) { R.in.remove(k.group); delete R.kinds[id]; } if (window.RoomKinds) delete window.RoomKinds[id]; if (R.kind === id) { R.kind = null; setKind('study'); placeBook(); } }
+  function setKind(id) {
+    const defs = window.RoomKinds || {};
+    if (id !== 'study' && !defs[id]) id = 'study';
+    if (!R.studyRefs) R.studyRefs = { flames: R.flames, fireplace: R.fireplace, firePos: R.fireLight.position.clone(), fireDist: R.fireLight.distance, wall: M.wall.color.clone(), panel: M.panel.color.clone(), floor: M.floor.color.clone() };
+    if (R.kind && R.kinds[R.kind]) R.kinds[R.kind].group.visible = false;
+    const st = R.studyRefs, lounge = id !== 'study';
+    let k = null;
+    if (lounge) {
+      if (!R.kinds[id]) {
+        seed = 4242;
+        k = defs[id].build({ T, M, R, add, box: BOXG, tex, rr, rnd, flameMaterial, WIN, Bindings: window.Bindings });
+        k.def = defs[id]; R.in.add(k.group); R.kinds[id] = k;
+      }
+      k = R.kinds[id]; k.group.visible = true;
+    }
+    R.kind = id; R.kindDef = k;
+    R.cat.visible = !lounge;
+    selectInterior(lounge ? 'study' : R.studyInterior);
+    R.rug.visible = !lounge;
+    R.flames = lounge && k.flames ? k.flames : st.flames;
+    const f = lounge ? k.def.fire || {} : {};
+    R.fireBoost = f.boost ?? 1;
+    if (lounge && f.pos) R.fireLight.position.set(...f.pos); else if (lounge) R.fireLight.position.copy(st.firePos);
+    R.fireLight.distance = f.distance || st.fireDist;
+    const tint = lounge ? k.def.tint || {} : {};
+    M.wall.color.set(tint.wall != null ? tint.wall : st.wall); M.panel.color.set(tint.panel != null ? tint.panel : st.panel); M.floor.color.set(tint.floor != null ? tint.floor : st.floor);
+    invalidateShadows(); R.dirty = true; R.reproject = true;
+  }
+  function pickAt(clientX, clientY) {
+    const k = R.kindDef; if (!k || !k.pick || !k.pick.length) return false;
+    const r = R.renderer.domElement.getBoundingClientRect(), v = new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1);
+    const ray = new T.Raycaster(); ray.setFromCamera(v, R.camera);
+    const hit = ray.intersectObjects(k.pick, false)[0]; if (!hit) return false;
+    k.onPick && k.onPick(hit.object, R.camera.position.clone()); R.dirty = true; return true;
+  }
+
   // ---------- photographic materials (CC0 Poly Haven textures) and models, loaded after the room is visible ----------
   function upgradeRoom() {
     const lo = R.q === 'low', A = window.THREE_ADDONS || {}, rd = R.renderer;
@@ -815,6 +868,11 @@
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;
     rd.shadowMap.enabled = !lo; rd.shadowMap.type = T.PCFSoftShadowMap; rd.autoClear = false;
     container.appendChild(rd.domElement); rd.domElement.style.display = 'block';
+    { // taps on things in the room (the cat): a short press without dragging
+      let down = null;
+      rd.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, performance.now()]; });
+      rd.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && performance.now() - down[2] < 500) pickAt(e.clientX, e.clientY); down = null; });
+    }
     R.renderer = rd;
     R.camera = new T.PerspectiveCamera(50, container.clientWidth / container.clientHeight, .02, 3000);
     // outside
@@ -823,10 +881,10 @@
     R.dome = photoDome(); O.add(R.dome);
     R.oSun = new T.DirectionalLight(0xffffff, 1.2); O.add(R.oSun); R.oHemi = new T.HemisphereLight(0xbcd4e8, 0x4a5a3a, .6); O.add(R.oHemi);
     R.water = []; R.townWins = []; R.fireflies = {};
-    R.rain = makeRain(lo ? 1500 : hi ? 6000 : 3500); O.add(R.rain);
-    R.snow = makeFlakes(lo ? 900 : hi ? 3500 : 2000, 'snow'); O.add(R.snow);
-    R.petals = makeFlakes(lo ? 250 : 700, 'petals'); O.add(R.petals);
-    R.leaves = makeFlakes(lo ? 250 : 700, 'leaves'); O.add(R.leaves);
+    R.rain = makeRain(lo ? 550 : hi ? 6000 : 3500); O.add(R.rain);
+    R.snow = makeFlakes(lo ? 420 : hi ? 3500 : 2000, 'snow'); O.add(R.snow);
+    R.petals = makeFlakes(lo ? 120 : 700, 'petals'); O.add(R.petals);
+    R.leaves = makeFlakes(lo ? 120 : 700, 'leaves'); O.add(R.leaves);
     R.ff = makeFlakes(lo ? 80 : 220, 'fireflies'); O.add(R.ff);
     [R.snow, R.petals, R.leaves, R.ff].forEach(p => p.material.uniforms.uPx.value = rd.getPixelRatio());
     R.birds = makeBirds(); O.add(R.birds);
@@ -912,12 +970,15 @@
       if (Math.abs(x)>3.74 || z< -2.5 || z>4.74) return false;
       if (x< -3.3 && z> -2 && z<.8 || Math.abs(x)<2.85 && z>4.28) return false;
       if (R.fireplace.visible && x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
+      if (R.kindDef && R.kindDef.block && R.kindDef.block(x,z)) return false;
       if (R.mode==='standing') return Math.hypot(x-1.85,z+1.95)>.63;
       return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
     }
     const nx = p.x + (right*c + forward*s)*step, nz = p.z + (right*s - forward*c)*step;
-    if (clear(nx,p.z)) p.x=nx;
-    if (clear(p.x,nz)) p.z=nz;
+    // Never trap the reader: if the current spot is blocked (e.g. after switching rooms), any step is allowed.
+    const free = !clear(p.x,p.z);
+    if (free || clear(nx,p.z)) p.x=nx;
+    if (free || clear(p.x,nz)) p.z=nz;
     R.look.set(p.x+s*Math.cos(pitch),p.y+Math.sin(pitch),p.z-c*Math.cos(pitch));
   }
 
@@ -928,15 +989,15 @@
     const busy = R.cb.busy?.();
     const moving = R.walk && (R.walk.changed || R.walk.keys.size || R.walk.x || R.walk.z);
     const active = moving || R.camT;
-    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : 40)) return;
+    if (!active && !R.reproject && !R.dirty && now-lastT < (busy ? 300 : R.kindDef ? 33 : 40)) return;
     if (moving && R.q !== 'ultra') {
       const elapsed=now-lastT;
       if (elapsed>0 && elapsed<250) {
         R.motionTime+=elapsed;
         if (++R.motionFrames===18) {
           const ratio=R.renderer.getPixelRatio();
-          if (R.motionTime>510 && ratio>.68) {
-            setRoomRatio(Math.max(.66,ratio*.8));
+          if (R.motionTime>480 && ratio>(R.q==='low' ? .53 : .68)) {
+            setRoomRatio(Math.max(R.q==='low' ? .52 : .66,ratio*.8));
             R.reproject=true;
           }
           R.motionTime=R.motionFrames=0;
@@ -996,7 +1057,8 @@
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
     R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
     const lampOn = R.lamp ? 1 : 0; R.lampLight.intensity = lampOn * (.63 + .45 * (1 - outB)) * R.light; R.bulb.material.color.setScalar(lampOn ? 1.4 : .25); R.shade.material.emissiveIntensity = lampOn * .9;
-    const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
+    if (R.kindDef && R.kindDef.tick && R.kindDef.tick(t, dt)) R.dirty = true;
+    const fireOn = R.fire ? 1 : 0; R.fireLight.intensity = fireOn * (1.1 + Math.sin(t * 9) * .2 + Math.sin(t * 13.7) * .15) * R.light * R.fireBoost; R.flames.material.uniforms.uTime.value = t; R.flames.material.uniforms.uOn.value = fireOn;
     R.glass.visible = (R.interior==='study'||R.interior==='tea') && (E.glass > .001 || E.frost > .001);
     if (R.interior==='reef') {
       R.sun.intensity=0; R.winLight.color.set(0x47eaff); R.winLight.intensity=2.5*R.light;
@@ -1024,10 +1086,10 @@
       R.camera.lookAt(R.look);
       R.camera.updateMatrixWorld();
       R.reproject = false;
-      const nearSide = R.camera.position.x < -1.25;
+      const nearSide = R.camera.position.x < (R.q==='low' ? -2.5 : -1.25);
       R.sideBooks.geometry = nearSide ? Bindings.folio : Bindings.distant;
       R.sideBooks.material = nearSide ? Bindings.material : Bindings.farMaterial;
-      const close = R.camera.position.z > 2.6;
+      const close = R.camera.position.z > (R.q==='low' ? 3.5 : 2.6);
       for (const books of R.rearBooks) {
         books.geometry = close ? Bindings.folio : Bindings.distant;
         books.material = close ? Bindings.material : Bindings.farMaterial;
@@ -1078,9 +1140,11 @@
     rest.add(R.book); R.book.position.set(0, .02, -.02); R.book.rotation.set(0, 0, 0);
     R.sitGroup.visible = R.mode === 'sitting'; R.standGroup.visible = R.mode === 'standing';
     R.book.visible = R.layout !== 'front'; R.restSit.visible = R.restStand.visible = R.layout !== 'front';
+    if (R.chair) R.chair.visible = R.layout !== 'front'; // the camera sits in the reader's chair in the front and window views
   }
   function setCamera(animate) {
-    const [p, l, fov] = CAMS[R.mode][R.layout] || CAMS[R.mode].eye;
+    const ko = R.kindDef && R.kindDef.def.cams && R.kindDef.def.cams[R.mode] && R.kindDef.def.cams[R.mode][R.layout];
+    const [p, l, fov] = ko || CAMS[R.mode][R.layout] || CAMS[R.mode].eye;
     let p1 = new T.Vector3(...p), l1 = new T.Vector3(...l);
     if (R.layout === 'eye') { // sit or stand squarely in front of the open book, with the window above it
       R.book.updateMatrixWorld(true); const c = new T.Vector3(0, .03, 0).applyMatrix4(R.book.matrixWorld);
@@ -1121,7 +1185,7 @@
 
   // ---------- public API ----------
   window.Room = {
-    WEATHER, SCENERY, CAMS, PHOTO,
+    WEATHER, SCENERY, CAMS, PHOTO, get KINDS() { return kindList(); }, defineKind, removeKind, get kind() { return R.kind; }, pick: pickAt, get cat() { return R.kindDef && R.kindDef.cat; },
     init(container, opts = {}) {
       if (R.renderer) return;
       build(container, opts.quality || 'high'); if (opts.photo != null) R.photo = !!opts.photo;
@@ -1163,7 +1227,8 @@
         });
         R.paperColor=M.page.color.clone(); M.page.color.set(0xffffff);
         M.page.map=print;
-        R.camera.position.set(1.5,1.58,1.18);
+        const ws = (R.kindDef && R.kindDef.def.walkStart) || { pos: [1.5, 1.58, 1.18] }; // each room has its own clear starting spot
+        R.camera.position.set(...ws.pos); if (ws.yaw != null) input.yaw = ws.yaw;
         R.camera.fov=68; R.camera.updateProjectionMatrix();
         R.book.visible=R.restSit.visible=R.restStand.visible=true;
         invalidateShadows();
@@ -1187,10 +1252,15 @@
       if (s.time != null) { R.userTime = s.time; env = true; }
       if (s.intensity != null) { R.intensity = s.intensity; env = true; }
       if (s.photo != null && !!s.photo !== R.photo) { R.photo = !!s.photo; showScenery(R.sceneryId); }
+      if (s.kind && s.kind !== R.kind) { setKind(s.kind); cam = true; }
       if (s.light != null) R.light = s.light;
       if (s.lamp != null) R.lamp = s.lamp;
-      if (s.interior && s.interior!==R.interior) selectInterior(s.interior);
-      if (s.fire != null) R.fire = s.fire && R.interior!=='reef' && R.interior!=='alpine';
+      if (s.interior) {
+        R.studyInterior=s.interior;
+        if (R.kind==='study' && s.interior!==R.interior) selectInterior(s.interior);
+      }
+      if (s.fire != null) R.fireSetting=s.fire;
+      R.fire = R.fireSetting && R.interior!=='reef' && R.interior!=='alpine';
       if (cam) { placeBook(); setCamera(true); }
       if (env) { R.tgt = params(R.weatherId); R.transitionUntil=performance.now()+2700; }
       return this.env();
@@ -1231,7 +1301,7 @@
       if (E.night > .6 && !w.precip && !sc.space && R.sceneryId !== 'city' && R.sceneryId !== 'snowpeaks') s.insects = Math.max(s.insects || 0, .4);
       if (R.sceneryId === 'snowpeaks') s.storm = Math.max(s.storm || 0, w.precip ? .4 : .12);
       if (R.interior==='reef') return {waves:.3};
-      if (R.fire) s.fire = .55;
+      if (R.fire) s.fire = R.kind === 'study' ? .55 : .85;
       return s;
     },
     _R: R

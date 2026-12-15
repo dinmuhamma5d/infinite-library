@@ -13,7 +13,7 @@
   const EYE = 1.7;
 
   const QUALITY = {
-    low:    { dpr: 0.8, shadows: false, dust: 500,  lights: false, env: false, aa: false, post: false, tex: 1, bump: false },
+    low:    { dpr: 0.8, shadows: false, dust: 220,  lights: false, env: false, aa: false, post: false, tex: 1, bump: false },
     medium: { dpr: 1.0, shadows: false,  dust: 1400, lights: true,  env: true,  aa: true,  post: true,  tex: 1, bump: true, samples: 0, bloom: .35 },
     high:   { dpr: 1.5, shadows: true,   dust: 3000, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 0, bloom: .45, shadowMap: 2048 },
     ultra:  { dpr: 2.0, shadows: true,   dust: 4500, lights: true,  env: true,  aa: true,  post: true,  tex: 2, bump: true, samples: 4, bloom: .5, shadowMap: 4096 }
@@ -955,7 +955,7 @@
     updateWings(reg);
     if (W.lastShelfPos.distanceToSquared(W.pos) > .04) {
       W.lastShelfPos.copy(W.pos);
-      const radius = { low: 2.4, medium: 3.8, high: 5, ultra: 7 }[W.q];
+      const radius = { low: 1.55, medium: 3.8, high: 5, ultra: 7 }[W.q];
       for (const mesh of W.shelves) {
         // Project the far end of each wall section onto the doorway.
         const wall = mesh.userData.wall;
@@ -970,16 +970,19 @@
         }
         localEye.copy(W.pos).applyMatrix4(mesh.userData.local);
         const box = mesh.boundingBox;
-        const near = box.distanceToPoint(localEye) < radius;
+        const distance = box.distanceToPoint(localEye), near = distance < radius;
         const side = localEye.x > box.max.x+1 ? 1 : localEye.x < box.min.x-1 ? -1 : 0;
         const height = localEye.y > box.max.y+1 ? 1 : localEye.y < box.min.y-1 ? -1 : 0;
         mesh.visible = localEye.z > -.05;
-        mesh.geometry = near ? Bindings.folio : Bindings.distantShape(side,height);
+        mesh.geometry = near ? Bindings.folio : W.q==='low' && distance>9 && localEye.z>distance*.6 ? Bindings.spines : Bindings.distantShape(side,height);
         mesh.material = near ? Bindings.material : Bindings.farMaterial;
       }
     }
     if (rid !== W.room) { W.room = rid; updateTargets(); W.cb.room && W.cb.room(rid); }
-    W.cb.map && W.cb.map(W.pos, W.yaw, W.room);
+    if (W.q!=='low' || !W.lastMapTime || now-W.lastMapTime>=80) {
+      W.cb.map?.(W.pos, W.yaw, W.room);
+      W.lastMapTime=now;
+    }
     const fogT = W.room === 'forbidden' ? .05 : .011; W.scene.fog.density += (fogT - W.scene.fog.density) * Math.min(1, dt * 2);
     // floaters & animations
     for (const f of W.floaters) {
@@ -1021,8 +1024,9 @@
     if (W.q !== 'ultra' && elapsed > 0 && elapsed < .25) {
       W.sampleTime += elapsed;
       if (++W.sampleFrames === 20) {
-        if (W.sampleTime > .52 && W.renderer.getPixelRatio() > .7) {
-          const ratio = Math.max(.66, W.renderer.getPixelRatio()*.82);
+        const floor = W.q==='low' ? .52 : .66;
+        if (W.sampleTime > .52 && W.renderer.getPixelRatio() > floor+.01) {
+          const ratio = Math.max(floor, W.renderer.getPixelRatio()*.82);
           W.renderer.setPixelRatio(ratio);
           W.composer?.setPixelRatio(ratio);
         }
@@ -1126,7 +1130,7 @@
       try { await Promise.race([document.fonts && document.fonts.load('600 24px "Cinzel"'), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
       // Prefiltered 128px hall cubemap in Three's packed CubeUV layout.
       try {
-        const env=await new T.TextureLoader().loadAsync('/assets/tex/hall-env.png');
+        const env=await new T.TextureLoader().loadAsync('/assets/tex/hall-env.jpg');
         env.mapping=T.CubeUVReflectionMapping;
         env.flipY=false; env.colorSpace=T.SRGBColorSpace;
         env.generateMipmaps=false; env.minFilter=T.LinearFilter;

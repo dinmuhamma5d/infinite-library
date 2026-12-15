@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 const catalog = require('./lib/catalog');
 const { split } = require('./lib/text');
+const dict = require('./lib/dict');
 
 const PORT = process.env.PORT || 3000;
 const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -51,6 +52,7 @@ const DB = {
 };
 
 // ---------- helpers ----------
+const DUMMY_SALT = crypto.randomBytes(16).toString('hex');
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384 }, (e, k) => e ? rej(e) : res(k.toString('hex'))));
 async function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + await scrypt(pw, salt); }
 async function checkPw(pw, stored) { const [salt, h] = stored.split(':'); const k = await scrypt(pw, salt); return crypto.timingSafeEqual(Buffer.from(k, 'hex'), Buffer.from(h, 'hex')); }
@@ -89,7 +91,11 @@ function remember(id, v) { textMem.set(id, v); while (textMem.size > 30) textMem
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); next(); });
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
 app.use(express.json({ limit: '200kb' }));
 app.use(async (req, res, next) => { try { req.user = await DB.session(cookies(req).il_s); } catch (e) { req.user = null; } next(); });
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
@@ -99,9 +105,10 @@ app.get('/api/config', (req, res) => res.json({ ai: !!AI_KEY, catalog: catalog.s
 
 app.post('/api/register', wrap(async (req, res) => {
   if (limited('reg:' + req.ip, 10, 3600e3)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
-  const email = String(req.body.email || '').trim().toLowerCase(), name = String(req.body.name || '').trim().slice(0, 60), pw = String(req.body.password || '');
+  const email = String(req.body.email || '').trim().toLowerCase(), name = String(req.body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60), pw = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Enter a valid email address.' });
   if (pw.length < 8) return res.status(400).json({ error: 'Use a password of at least 8 characters.' });
+  if (pw.length > 200) return res.status(400).json({ error: 'That password is too long (200 characters at most).' });
   const u = await DB.createUser(email, name || email.split('@')[0], await hashPw(pw));
   if (!u) return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
   setSession(res, req, await DB.newSession(u.id), 60 * 86400); res.json({ user: { name: u.name, email: u.email } });
@@ -109,8 +116,10 @@ app.post('/api/register', wrap(async (req, res) => {
 app.post('/api/login', wrap(async (req, res) => {
   if (limited('login:' + req.ip, 20, 900e3)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
   const email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || '');
-  const u = await DB.userByEmail(email);
-  if (!u || !(await checkPw(pw, u.pass))) return res.status(401).json({ error: 'Email or password is incorrect.' });
+  const u = pw.length <= 200 ? await DB.userByEmail(email) : null;
+  // an unknown email takes as long as a wrong password, so answers don't reveal who has an account
+  const ok = u ? await checkPw(pw, u.pass).catch(() => false) : (await scrypt(pw.slice(0, 200), DUMMY_SALT), false);
+  if (!ok) return res.status(401).json({ error: 'Email or password is incorrect.' });
   setSession(res, req, await DB.newSession(u.id), 60 * 86400); res.json({ user: { name: u.name, email: u.email } });
 }));
 app.post('/api/logout', wrap(async (req, res) => { const t = cookies(req).il_s; if (t) await DB.endSession(t); setSession(res, req, '', 0); res.json({ ok: true }); }));
@@ -159,6 +168,14 @@ async function runTool(name, input, actions) {
   if (name === 'open_book') { actions.push({ type: 'open', bookId: String(input.bookId), index: input.index ?? null }); return 'opened'; }
   return { error: 'unknown tool' };
 }
+// Word lookup for the reader: definitions + translation (Claude if a key is set, else a free public service).
+app.get('/api/dict', wrap(async (req, res) => {
+  if (limited('dict:' + req.ip, 240, 3600e3)) return res.status(429).json({ error: 'Too many lookups this hour. Try again a little later.' });
+  const out = await dict.lookup({ word: req.query.w, ctx: String(req.query.ctx || '').slice(0, 600), from: String(req.query.from || 'en').slice(0, 5), to: String(req.query.to || 'ru').slice(0, 5),
+    key: AI_KEY && process.env.DICT_AI !== 'off' ? AI_KEY : '', model: process.env.DICT_MODEL || 'claude-haiku-5-5' });
+  if (out.error) return res.status(400).json(out);
+  res.set('cache-control', 'private, max-age=86400').json({ ...out, languages: dict.LANGS });
+}));
 app.post('/api/librarian', auth, wrap(async (req, res) => {
   if (!AI_KEY) return res.status(503).json({ demo: true, error: 'AI is not configured on this server.' });
   if (limited('ai:' + req.user.id, 40, 3600e3)) return res.status(429).json({ error: 'The librarian has answered many questions this hour. Please wait a little.' });
@@ -185,11 +202,21 @@ app.post('/api/librarian', auth, wrap(async (req, res) => {
 // ---------- static ----------
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three'), { maxAge: '30d', immutable: true }));
 app.use('/books', express.static(path.join(PUB, 'books'), { maxAge: '7d' }));
-app.use(express.static(PUB, { maxAge: '5m' }));
+app.use(express.static(PUB, {
+  maxAge: '5m',
+  setHeaders(res, file) {
+    const q = res.req && res.req.query;
+    if (/index\.html$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); // new versions show up right after a deploy
+    else if (q && q.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // versioned scripts: the ?v= changes with each edit
+    else if (/[\\/]assets[\\/]music[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=2592000');
+    else if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=259200');
+  }
+}));
 app.get('/healthz', (req, res) => res.send('ok'));
 
 initDb().then(() => {
   app.listen(PORT, () => console.log('Infinite Library on :' + PORT));
   catalog.load();
+  setTimeout(() => dict.warm(), 4000);
   setInterval(() => catalog.load(true), 7 * 864e5).unref();
 }).catch(e => { console.error('startup failed', e); process.exit(1); });
