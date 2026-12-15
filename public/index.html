@@ -10,9 +10,9 @@
 <meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. A local reading guide and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
 <link rel="stylesheet" href="/assets/fonts/library.css?v=1">
 <link rel="stylesheet" href="/privacy.css?v=selected1">
-<link rel="preload" href="/app.js?v=transfer1" as="script">
-<link rel="preload" href="/room.js?v=rel3" as="script">
-<link rel="preload" href="/world.js?v=rel3" as="script">
+<link rel="preload" href="/app.js?v=ask7" as="script">
+<link rel="preload" href="/room.js?v=ask5" as="script">
+<link rel="preload" href="/world.js?v=ask5" as="script">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4eee3,#0f0c09);--panel:light-dark(#fffaf2,#17120d);--panel2:light-dark(#efe6d6,#1f1812);--ink:light-dark(#221b13,#efe6d4);--muted:light-dark(#6c5d48,#a8987e);--gold:light-dark(#8f611a,#d4a857);--goldInk:light-dark(#fffaf2,#1a1208);--line:light-dark(rgba(120,90,40,.22),rgba(212,168,87,.2));--shadow:light-dark(0 8px 30px rgba(60,40,10,.12),0 10px 40px rgba(0,0,0,.45));--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sans:Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -693,6 +693,105 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 
 /* room builder */
 #rrBuild{right:0}
+/* ---------- Ask the Librarian ---------- */
+.ask-prompt{position:fixed;left:0;top:0;z-index:64;display:flex;align-items:center;gap:7px;min-height:48px;padding:0 16px 0 14px;border-radius:999px;border:1px solid rgba(236,212,155,.55);
+  background:linear-gradient(180deg,rgba(58,36,18,.94),rgba(28,18,10,.94));color:#f4e4bc;font:600 15px var(--sans,system-ui);letter-spacing:.02em;cursor:pointer;
+  box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 4px rgba(212,168,87,.12),inset 0 1px 0 rgba(255,236,190,.18);opacity:0;pointer-events:none;
+  transition:opacity .22s ease,scale .22s cubic-bezier(.2,.9,.3,1.3);scale:.86;will-change:transform}
+.ask-prompt.on{opacity:1;pointer-events:auto;scale:1}
+.ask-prompt::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;background:rgba(28,18,10,.94);border-right:1px solid rgba(236,212,155,.55);border-bottom:1px solid rgba(236,212,155,.55);transform:translateX(-50%) rotate(45deg)}
+.ask-prompt svg{color:#e8c47e}
+.ask-prompt kbd{font:600 10px var(--sans,system-ui);padding:2px 6px;border-radius:5px;border:1px solid rgba(236,212,155,.35);color:#c9b48a;margin-left:2px}
+.coarse .ask-prompt kbd{display:none}
+.ask-prompt.edge-l::before,.ask-prompt.edge-r::before{content:"";width:0;height:0;border:6px solid transparent;order:-1}
+.ask-prompt.edge-l::before{border-right-color:#e8c47e;margin-left:-6px}
+.ask-prompt.edge-r::before{border-left-color:#e8c47e;order:9;margin-right:-6px}
+.ask-prompt.edge-l::after,.ask-prompt.edge-r::after{display:none}
+.ask-prompt:hover{border-color:#ecd49b}.ask-prompt:focus-visible{outline:2px solid #ecd49b;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.ask-prompt,.ask-win,.ask-panel{transition:none!important}}
+.ask-win{position:fixed;inset:0;z-index:75;display:grid;place-items:center;padding:24px}
+.ask-win[hidden]{display:none}
+.ask-scrim{position:absolute;inset:0;background:rgba(8,5,3,.55);backdrop-filter:blur(7px) saturate(.9);-webkit-backdrop-filter:blur(7px) saturate(.9);opacity:0;transition:opacity .22s ease}
+.ask-win.on .ask-scrim{opacity:1}
+.ask-panel{position:relative;width:min(760px,100%);max-height:min(860px,calc(100dvh - 48px));overflow:auto;overscroll-behavior:contain;border-radius:20px;color:#efe6d4;
+  background:radial-gradient(120% 70% at 50% -10%,rgba(212,168,87,.14),transparent 60%),linear-gradient(180deg,#2a1b10,#170f09 40%,#120c07);
+  border:1px solid rgba(212,168,87,.35);box-shadow:0 30px 90px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,230,180,.05),inset 0 0 0 7px rgba(18,12,7,.6),inset 0 0 0 8px rgba(212,168,87,.18);
+  opacity:0;transform:translateY(14px) scale(.975);transition:opacity .24s ease,transform .3s cubic-bezier(.2,.9,.25,1);font-family:var(--sans,system-ui)}
+.ask-win.on .ask-panel{opacity:1;transform:none}
+.ask-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;padding:26px 28px 6px}
+.ask-where{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#c9a25a}
+.ask-head h2{margin:0;font:600 clamp(24px,4vw,32px) Cinzel,Georgia,serif;color:#f4e2b4;letter-spacing:.03em}
+.ask-sub{margin:6px 0 0;font:italic 18px 'EB Garamond',Georgia,serif;color:#cdbb98}
+.ask-close{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(212,168,87,.3);background:rgba(255,255,255,.04);color:#d8c69e;font-size:16px;cursor:pointer}
+.ask-close:hover{border-color:#d4a857;color:#fff}
+.ask-tabs{display:flex;gap:6px;margin:16px 28px 0;border-bottom:1px solid rgba(212,168,87,.18)}
+.ask-tabs button{border:0;background:none;color:#a8987e;font:600 14px var(--sans,system-ui);padding:10px 4px 12px;margin-right:14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ask-tabs button[aria-selected=true]{color:#f4e2b4;border-bottom-color:#d4a857}
+.ask-pane{padding:18px 28px 26px}
+.ask-search{display:flex;align-items:center;gap:10px;height:58px;padding:0 10px 0 18px;border-radius:14px;background:rgba(10,7,4,.55);border:1px solid rgba(212,168,87,.4);box-shadow:inset 0 2px 8px rgba(0,0,0,.4)}
+.ask-search:focus-within{border-color:#e8c47e;box-shadow:inset 0 2px 8px rgba(0,0,0,.4),0 0 0 3px rgba(212,168,87,.18)}
+.ask-search svg{color:#c9a25a;flex:none}
+.ask-search input{flex:1;height:100%;border:0;background:none;color:#f5ecd8;font:20px 'EB Garamond',Georgia,serif;outline:none}
+.ask-search input::placeholder{color:#8f8068}
+.ask-search input::-webkit-search-cancel-button{display:none}
+.ask-clear{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.06);color:#d8c69e;cursor:pointer;flex:none}
+.ask-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.ask-seg{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(212,168,87,.18)}
+.ask-seg button{border:0;background:none;color:#b8a888;font:600 13px var(--sans,system-ui);padding:8px 13px;border-radius:999px;cursor:pointer;min-height:36px}
+.ask-seg button[aria-checked=true]{background:#d4a857;color:#1a1208}
+.ask-filters select{height:38px;border-radius:999px;background:#21170f;color:#e9dcc0;border:1px solid rgba(212,168,87,.3);padding:0 12px;font:13px var(--sans,system-ui)}
+.ask-chips,.ask-prompts{display:flex;gap:8px;overflow-x:auto;margin:14px -28px 0;padding:2px 28px;scrollbar-width:none}
+.ask-chips::-webkit-scrollbar,.ask-prompts::-webkit-scrollbar{display:none}
+.ask-chip{flex:none;border:1px solid rgba(212,168,87,.3);background:rgba(212,168,87,.07);color:#e6d3a6;border-radius:999px;padding:8px 14px;font:14px 'EB Garamond',Georgia,serif;cursor:pointer;min-height:36px}
+.ask-chip:hover{background:rgba(212,168,87,.16);border-color:#d4a857}
+.ask-status{min-height:20px;margin:16px 2px 4px;font-size:13px;color:#b8a888}
+.ask-dim{font:italic 16px 'EB Garamond',Georgia,serif;color:#cdbb98}
+.ask-results{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ask-item{display:grid;grid-template-columns:74px 1fr;gap:16px;padding:12px;border-radius:14px;background:linear-gradient(180deg,rgba(255,240,210,.045),rgba(255,240,210,.02));border:1px solid rgba(212,168,87,.14);animation:askIn .28s ease both}
+@keyframes askIn{from{opacity:0;transform:translateY(6px)}}
+.ask-cov{width:74px;aspect-ratio:2/3;border-radius:5px;overflow:hidden;background:#2a1d12;box-shadow:0 4px 12px rgba(0,0,0,.45),inset 0 0 0 1px rgba(212,168,87,.2)}
+.ask-cov img,.ask-cov svg{width:100%;height:100%;object-fit:cover;display:block}
+.ask-cov{position:relative}.ask-age{position:absolute;right:4px;bottom:4px;font:700 10.5px var(--sans,system-ui);padding:2px 5px;border-radius:5px;background:rgba(18,12,7,.85);color:#ecd49b;border:1px solid rgba(212,168,87,.5)}.ask-age.adult{color:#ffb4a0;border-color:rgba(255,140,110,.6)}
+.ask-meta h3{margin:0;font:600 19px/1.2 'EB Garamond',Georgia,serif;color:#f5e8c8}
+.ask-au{margin:4px 0 0;font-size:14px;color:#d6c39c}.ask-au span{color:#9d8f75}
+.ask-sj{margin:4px 0 0;font-size:12.5px;color:#9d8f75;line-height:1.4}
+.ask-lang{color:#c9a25a;font-weight:600}
+.ask-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ask-btn{border:0;border-radius:999px;padding:9px 16px;min-height:40px;background:#d4a857;color:#1a1208;font:600 13.5px var(--sans,system-ui);cursor:pointer}
+.ask-btn:hover{background:#e8c47e}
+.ask-btn.ghost{background:transparent;color:#e6d3a6;border:1px solid rgba(212,168,87,.35)}
+.ask-btn.ghost:hover{border-color:#d4a857;background:rgba(212,168,87,.08)}
+.ask-btn.wide{width:100%;margin-top:8px}
+.ask-btn:disabled{opacity:.5}
+.ask-foot{margin-top:10px;min-height:1px}
+.ask-end{text-align:center;color:#8f8068;font:italic 15px 'EB Garamond',Georgia,serif}
+.ask-loading{display:grid;gap:10px}
+.ask-skel{height:120px;border-radius:14px;background:linear-gradient(90deg,rgba(255,240,210,.03),rgba(255,240,210,.08),rgba(255,240,210,.03));background-size:200% 100%;animation:askSk 1.2s linear infinite}
+@keyframes askSk{to{background-position:-200% 0}}
+.ask-empty,.ask-note{display:grid;gap:8px;justify-items:start;padding:18px;border-radius:14px;border:1px dashed rgba(212,168,87,.3);color:#cdbb98;font-size:14px;line-height:1.5}
+.ask-empty b,.ask-note b{color:#f0dfb6;font:600 17px 'EB Garamond',Georgia,serif}
+.ask-empty.err{border-color:rgba(220,120,90,.5)}
+.ask-chat{display:grid;gap:12px}
+.ask-log{display:grid;gap:10px;max-height:46vh;overflow:auto;padding-right:4px}
+.ask-msg{padding:12px 14px;border-radius:14px;line-height:1.55;font:17px/1.5 'EB Garamond',Georgia,serif;white-space:pre-wrap}
+.ask-msg.a{background:rgba(255,240,210,.05);border:1px solid rgba(212,168,87,.16);color:#efe2c4}
+.ask-msg.u{justify-self:end;max-width:85%;background:rgba(212,168,87,.2);color:#fbefd2}
+.ask-bref{border:0;background:none;color:#ecd49b;text-decoration:underline;text-underline-offset:3px;font:inherit;padding:0;cursor:pointer}
+.ask-prompts{margin-top:0}
+.ask-aiform{display:flex;gap:8px;align-items:flex-end}
+.ask-aiform textarea{flex:1;min-height:48px;max-height:140px;resize:vertical;border-radius:14px;padding:12px 14px;background:rgba(10,7,4,.55);border:1px solid rgba(212,168,87,.4);color:#f5ecd8;font:17px 'EB Garamond',Georgia,serif}
+.ask-aiform .ask-btn{min-height:48px}
+html.ask-open #ctl,html.ask-open #joy{visibility:hidden}
+@media (max-width:640px){
+  .ask-win{padding:0;place-items:end stretch}
+  .ask-panel{width:100%;max-height:94dvh;border-radius:20px 20px 0 0;transform:translateY(40px)}
+  .ask-head{padding:20px 18px 4px}.ask-pane{padding:14px 18px calc(22px + var(--sab,0px))}.ask-tabs{margin:12px 18px 0}
+  .ask-chips,.ask-prompts{margin-left:-18px;margin-right:-18px;padding:2px 18px}
+  .ask-item{grid-template-columns:60px 1fr;gap:12px}.ask-cov{width:60px}
+  .ask-search{height:54px}.ask-search input{font-size:18px}
+  .ask-seg button{padding:8px 10px}
+}
+
 @media(max-width:600px) and (orientation:portrait){#rrBuild{top:auto;left:0;width:100%;height:52dvh;bottom:58px;border-radius:18px 18px 0 0;border-left:0;border-top:1px solid rgba(212,168,87,.25)}}
 .rr-bld-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rr-bld-row .btn{min-height:40px;font-size:13px}
 .rr-bld-act{display:flex;gap:8px;margin:14px 0 6px}.rr-bld-act .btn{flex:1;justify-content:center;min-height:44px}
@@ -834,13 +933,15 @@ try {
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
-  await Promise.all([load('world.js?v=rel3'), load('room.js?v=rel3')]);
-  await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=curios1')]);
+  await load('askobjects.js?v=ask3');
+  await Promise.all([load('world.js?v=ask5'), load('room.js?v=ask5')]);
+  await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=ask3'), load('rooms/custom.js?v=ask3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);
 await load('sound.js?v=privacy1');
-await load('roombook.js?v=privacy1');
-await load('app.js?v=transfer1');
+await load('roombook.js?v=ask5');
+await load('ask.js?v=ask6');
+await load('app.js?v=ask7');
 </script>
 </body>
 </html>

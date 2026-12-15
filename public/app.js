@@ -51,7 +51,7 @@ const Store = {
   async init() {
     try { const c = await api('/api/config'); this.policy = c.provider === 'Neon' ? '2026-12-15.neon' : '2026-12-15.3';
       ILPrivacy.setStorage(c); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === this.policy;
-      this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
+      this.ai = c.ai; this.user = c.user; this.catalog = c.catalog || 0; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();
   },
@@ -137,6 +137,7 @@ function startWorld() {
         quality, map: drawMini,
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
         openBook: id => { window.Sound && Sound.sfx('open'); openReader(id, { origin: '3d' }); }, toast,
+        ask: id => window.Ask && Ask.open(id),
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -1022,4 +1023,22 @@ Store.on(() => {
 $('#authBtn').disabled = true;
 Store.init().then(() => { if (Store.user) ILPrivacy.registrationNotice(); });
 show(location.hash.slice(1) || 'library', false);
+// ---------- bridge for Ask the Librarian (ask.js): the app's own services, nothing duplicated ----------
+window.AppBridge = {
+  api, book, coverHTML,
+  registerBook: m => (m && book(String(m.id))) || null, // every published edition is already in BOOKS (shelf.js)
+  openGuide: () => openChat(),
+  openReader: id => { const b = book(id); if (!b) return; openReader(id, { origin: R ? R.origin || view : view }); },
+  ai: () => !!Store.ai, user: () => Store.user, catalogSize: () => Store.catalog || 0,
+  signIn: () => { if (!Store.user) $('#authBtn').click(); },
+  curated: () => BOOKS.slice(),
+  shelf: () => Store.all('s_').sort((a, b) => (b.at || 0) - (a.at || 0)).map(d => book(d.bookId)).filter(Boolean),
+  current: () => R && R.b ? { id: R.b.id, title: R.b.title, author: R.b.author, subjects: (R.b.subjects && R.b.subjects.length ? R.b.subjects : R.b.concepts || []) } : null
+};
+// the 3D hall rests while the Ask window covers it, and wakes up when it closes
+{ let paused = false;
+  addEventListener('ask:open', () => { if (worldReady && view === 'library' && $('#reader').classList.contains('hidden')) { World.pause(); paused = true; } });
+  addEventListener('ask:close', () => { if (!paused) return; paused = false; if (worldReady && view === 'library' && $('#reader').classList.contains('hidden')) World.resume(); }); }
+// the Personal Library desk shows the signed-in reader's name
+{ let last = null; Store.on(() => { const n = Store.user && Store.user.name ? (Store.user.name.split(' ')[0] + '’s desk').toUpperCase() : 'YOUR DESK'; if (n !== last && window.World && World.setDeskName) { last = n; World.setDeskName(n); } }); }
 }

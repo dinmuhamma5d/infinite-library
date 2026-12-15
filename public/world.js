@@ -448,6 +448,8 @@
     { const a = k0 * .38, y = k0 * 16 / steps + .1; const post = new T.Mesh(new T.CylinderGeometry(.045, .055, .95, 10), M.brass); post.position.set(Math.sin(a) * 2.75, y + .475, Math.cos(a) * 2.75); S.add(post);
       const knob = new T.Mesh(new T.SphereGeometry(.07, 12, 8), M.brass); knob.position.set(post.position.x, y + 1.0, post.position.z); S.add(knob); }
     S.add(new T.Mesh(new T.TubeGeometry(helix, 400, .045, 6, false), M.brass));
+    // Ask the Librarian: the service set on the front of the round desk, facing the hall entrance
+    placeAsk('hall', S, 0, 1.012, 4.2, 0, 'hall', { hit: [1.1, .55, .7], solid: 0 });
     // round librarian desk around the stair
     const desk = new T.Mesh(new T.CylinderGeometry(4.4, 4.4, 1, 96), M.darkWood); desk.position.y = .5; S.add(desk);
     const top = new T.Mesh(new T.RingGeometry(3.8, 4.6, 96), M.wood); top.rotation.x = -Math.PI / 2; top.position.y = 1.01; S.add(top);
@@ -492,6 +494,30 @@
     });
   }
 
+  // ---------- Ask the Librarian objects (askobjects.js): one per room, clickable, and offered by proximity ----------
+  function placeAsk(id, parent, x, y, z, ry, room, opt = {}) {
+    if (!window.AskObjects) return null;
+    const o = AskObjects.build(id, T, opt.build); if (!o) return null;
+    o.group.position.set(x, y, z); o.group.rotation.y = ry; parent.add(o.group);
+    const [hw, hh, hd] = opt.hit || [1.3, 2.0, 1.0];
+    const hit = new T.Mesh(new T.BoxGeometry(hw, hh, hd), new T.MeshBasicMaterial({ visible: false })); hit.position.y = hh / 2; o.group.add(hit);
+    hit.userData = { kind: 'ask', ask: id, room, label: 'Ask the Librarian · ' + o.label };
+    W.clickables.push(hit);
+    W.askList.push({ id, room, o, radius: o.radius, title: o.label, pos: null });
+    if (o.animate) W.animated.push(t => o.animate(t));
+    if (opt.solid) W.askSolids.push({ o: o.group, r: opt.solid, p: null });
+    if (id === 'personal') W.askDesk = o;
+    return o;
+  }
+  const askEntries = room => { const out = []; for (const e of W.askList) { if (e.room !== room) continue; if (!e.pos) { e.o.group.updateWorldMatrix(true, false); e.pos = e.o.group.localToWorld(e.o.anchor.clone()); } out.push(e); } return out; };
+  // you cannot walk into an object, but you can always step away from it
+  function askBlocked(x, z) {
+    for (const s of W.askSolids) {
+      if (!s.p) { s.o.updateWorldMatrix(true, false); s.p = s.o.getWorldPosition(new T.Vector3()); }
+      const d = Math.hypot(x - s.p.x, z - s.p.z); if (d < s.r && d < Math.hypot(W.pos.x - s.p.x, W.pos.z - s.p.z)) return true;
+    }
+    return false;
+  }
   function buildWing(i, M) {
     const room = WINGS[i], wa = wingAngle(i);
     const corridor = new T.Group(); corridor.rotation.y = wa; W.scene.add(corridor);
@@ -622,6 +648,8 @@
       }
     };
     const spin = (obj, sp, axis) => W.animated.push(t => { obj.rotation[axis || 'y'] = t * sp; });
+    // this wing's Ask object: beside the display stand, in view from the doorway and turned toward it
+    placeAsk(id, G, 4.25, 0, W0 + 7.2, -2.42, id, { solid: .95, build: id === 'personal' ? { name: W.deskName } : null });
     if (id === 'science') {
       const orr = new T.Group(); orr.position.set(0, 0, cz); G.add(orr);
       const base = new T.Mesh(new T.CylinderGeometry(1.2, 1.5, 1, 24), M.darkWood); base.position.y = .5; orr.add(base);
@@ -745,7 +773,7 @@
     if (Math.hypot(x, z) < 4.9) return true; // stair + desk
     return false;
   }
-  function canStand(x, z, y) { const r = regionAt(x, z); if (!r || y > r.maxY) return false; if (obstacle(x, z) && y < 17 && Math.hypot(x, z) <= Math.hypot(W.pos.x, W.pos.z)) return false; return true; }
+  function canStand(x, z, y) { const r = regionAt(x, z); if (!r || y > r.maxY) return false; if (y < 3 && askBlocked(x, z)) return false; if (obstacle(x, z) && y < 17 && Math.hypot(x, z) <= Math.hypot(W.pos.x, W.pos.z)) return false; return true; }
 
   // ---------- camera travel ----------
   function travelPath(pts, finalYaw, onDone, dur) {
@@ -882,6 +910,7 @@
     else if (d.kind === 'door') travelTo(d.room);
     else if (d.kind === 'gate') { W.gateOpen = true; animateGate(); W.cb.toast && W.cb.toast('The gate rises. The Forbidden Archives are open.'); }
     else if (d.kind === 'shelf') W.cb.shelf && W.cb.shelf(d.room);
+    else if (d.kind === 'ask') W.cb.ask && W.cb.ask(d.ask);
   }
 
   // ---------- loop ----------
@@ -953,6 +982,7 @@
     }
     // room tracking
     const reg = regionAt(W.pos.x, W.pos.z); const rid = reg ? reg.id : W.room;
+    if (window.Ask) Ask.update('world', W.camera, W.renderer.domElement, W.travel || W.openBook ? null : askEntries(rid));
     updateWings(reg);
     if (W.lastShelfPos.distanceToSquared(W.pos) > .04) {
       W.lastShelfPos.copy(W.pos);
@@ -1051,7 +1081,7 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q]; W.fastSamples=0;
     if (W.renderer) { W.bloom?.dispose(); W.finalPass?.dispose(); W.composer?.dispose(); W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = [];
+    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.askSolids = []; W.askDesk = null;
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
@@ -1160,7 +1190,9 @@
       if (W.pendingQuality) { this.setQuality(W.pendingQuality); W.pendingQuality = null; }
       this.resize(); W.lastT = performance.now(); W.frameId = requestAnimationFrame(frame);
     },
-    pause() { W.running = false; cancelAnimationFrame(W.frameId); W.keys = {}; },
+    pause() { W.running = false; cancelAnimationFrame(W.frameId); W.keys = {}; window.Ask && Ask.clear('world'); },
+    // the Personal Library desk carries the reader's name
+    setDeskName(name) { W.deskName = name; if (W.askDesk && W.askDesk.setName) W.askDesk.setName(name); },
     travelTo, closeBook,
     openBookById(id) {
       const b = BOOKS.find(x => x.id === id); if (!b || W.travel) return;

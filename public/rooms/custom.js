@@ -40,11 +40,11 @@
       fire: fireOn ? { boost: 1.6, distance: 10, pos: [3.18, .72, .2] } : { boost: 0, pos: [3.18, .72, .2] },
       walkStart: { pos: [-.6, 1.58, 2.2], yaw: 1.06 },
       cams: { sitting: { wide: [[-2.3, 1.85, 2.75], [2.3, .75, -.35], 56] }, standing: { wide: [[-2.3, 1.85, 2.75], [2.3, .75, -.35], 56] } },
-      build(ctx) { return build(ctx, cfg); }
+      build(ctx) { return build(ctx, cfg, name); }
     };
   }
 
-  function build(ctx, cfg) {
+  function build(ctx, cfg, name) {
     const { T, M, add, box, tex, rr, flameMaterial } = ctx;
     const G = new T.Group(); G.name = 'custom-room';
     const fabric = new T.MeshStandardMaterial({ color: val('fabric', cfg.fabric), roughness: .95, normalMap: M.velvet.normalMap || null });
@@ -164,7 +164,13 @@
       if (cat) cat.tick(t,Math.min(.08,dt));
       return !!(cat || candles.length || flames);
     }
-    return { group: G, flames, fireplace: hearthGroup, tick, block: (x, z) => blocks.some(b => b(x, z)), cat, pick: cat ? [cat.hit] : [], onPick: (o, camPos) => cat && cat.poke(camPos) };
+    // ASK THE LIBRARIAN: a librarian desk in this room's own panelling wood, with the room's name on its plate
+    const ask = window.AskObjects && AskObjects.build('custom', T, { color: val('panel', cfg.panel), name: name || 'My room' });
+    if (ask) {
+      ask.group.position.set(-2.5, 0, .9); ask.group.rotation.y = 1.4; G.add(ask.group); ask.block = .6;
+      const hit = new T.Mesh(new T.BoxGeometry(1.05, 1.4, .7), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .7; ask.group.add(hit); ask.hit = hit;
+    }
+    return { group: G, flames, fireplace: hearthGroup, tick, block: (x, z) => blocks.some(b => b(x, z)), cat, ask, pick: cat ? [cat.hit] : [], onPick: (o, camPos) => cat && cat.poke(camPos) };
   }
 
   window.CustomRoom = { make, OPTIONS, DEFAULTS };

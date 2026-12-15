@@ -169,7 +169,13 @@
         if (x > 2.9 && Math.abs(z - .2) < 1.5) return true;                                           // hearth slab
         return false;
       }
-      return { group: G, flames, fireplace: hearth, tick, block, cat, pick: cat ? [cat.hit] : [], onPick: (o, camPos) => cat && cat.poke(camPos) };
+      // ASK THE LIBRARIAN: an antique bookstand beside the hearth, turned toward the armchairs
+      const ask = window.AskObjects && AskObjects.build('fireplace', T);
+      if (ask) {
+        ask.group.position.set(2.75, 0, -2.4); ask.group.rotation.y = -.75; G.add(ask.group); ask.block = .5;
+        const hit = new T.Mesh(new T.BoxGeometry(.8, 1.4, .6), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .7; ask.group.add(hit); ask.hit = hit;
+      }
+      return { group: G, flames, fireplace: hearth, tick, block, cat, ask, pick: cat ? [cat.hit] : [], onPick: (o, camPos) => cat && cat.poke(camPos) };
     }
   };
 })();

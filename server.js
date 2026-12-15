@@ -229,7 +229,8 @@ app.put('/api/docs/:id', auth, wrap(async (req, res) => {
 app.delete('/api/docs/:id', auth, wrap(async (req, res) => { await DB.del(req.user.id, req.params.id); res.json({ ok: true, changedAt: new Date().toISOString() }); }));
 
 app.get('/api/search', wrap(async (req, res) => {
-  res.json(catalog.search(String(req.query.q || '').slice(0, 200), { lang: String(req.query.lang || 'en'), offset: Math.max(0, +req.query.offset || 0), limit: Math.min(60, +req.query.limit || 40) }));
+  const field = ['all', 'title', 'author', 'subject'].includes(req.query.field) ? req.query.field : 'all';
+  res.json(catalog.search(String(req.query.q || '').slice(0, 200), { lang: String(req.query.lang || 'en'), field, offset: Math.max(0, +req.query.offset || 0), limit: Math.min(60, +req.query.limit || 40) }));
 }));
 app.get('/shelf.js', (req, res) => {
   res.set('Cache-Control', 'no-store').type('js').send('window.IL_BOOKS=' + JSON.stringify(catalog.books) + ';');

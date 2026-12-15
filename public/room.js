@@ -437,6 +437,7 @@
     const hearth=group(S,0,0,-3), tea=group(S,0,0,-3);
     const alpine=group(S,0,0,-3), reef=group(S,0,0,-3);
     R.interiors={hearth,tea,alpine,reef};
+    buildAsk(S);
 
     // A curled ginger tabby on the reading ledge.
     const cat=R.cat=group(S,.57,.99,-2.79);
@@ -622,6 +623,7 @@
     R.curtains.visible=id==='study'||id==='hearth';
     R.stack.visible=id!=='tea'; R.teapot.visible=id==='tea';
     R.cat.position.z=id==='alpine'?-2.90:-2.79;
+    updateAsk();
     R.sill.visible=id!=='alpine';
     R.fireplace.visible=R.kind==='study' && (id==='study'||id==='tea');
     R.fireLight.position.set(...(id==='hearth'?[0,1.42,-2.54]:[3.12,.62,.2]));
@@ -898,14 +900,37 @@
     R.fireLight.distance = f.distance || st.fireDist;
     const tint = lounge ? k.def.tint || {} : {};
     M.wall.color.set(tint.wall != null ? tint.wall : st.wall); M.panel.color.set(tint.panel != null ? tint.panel : st.panel); M.floor.color.set(tint.floor != null ? tint.floor : st.floor);
+    updateAsk();
     invalidateShadows(); R.dirty = true; R.reproject = true;
+  }
+  // ---------- Ask the Librarian: one object per study interior; the fireplace and custom rooms bring their own (k.ask) ----------
+  function buildAsk(S) {
+    R.ask = {};
+    if (!window.AskObjects) return;
+    for (const id of ['study', 'hearth', 'tea', 'alpine', 'reef']) {
+      const o = AskObjects.build(id, T); if (!o) continue;
+      // by the left wall just past the bookcase, in view from the reading chair's wide camera, turned toward the room
+      o.group.position.set(-2.5, 0, .95); o.group.rotation.y = 1.25; o.group.visible = false; S.add(o.group);
+      const hit = new T.Mesh(new T.BoxGeometry(.95, 1.5, .85), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .75; o.group.add(hit); o.hit = hit;
+      R.ask[id] = o;
+    }
+  }
+  const activeAsk = () => R.kind === 'study' || !R.kind ? (R.ask || {})[R.interior] || null : R.kindDef && R.kindDef.ask || null;
+  function updateAsk() { for (const id in R.ask || {}) R.ask[id].group.visible = (R.kind === 'study' || !R.kind) && R.interior === id; R.askEntry = null; window.Ask && Ask.clear('room'); }
+  function askPrompt() {
+    if (!window.Ask) return; const o = activeAsk();
+    if (!o) return Ask.clear('room');
+    if (!R.askEntry || R.askEntry.o !== o) { o.group.updateWorldMatrix(true, false); R.askEntry = { id: o.id, o, radius: o.radius, title: o.label, pos: o.group.localToWorld(o.anchor.clone()) }; }
+    Ask.update('room', R.camera, R.renderer.domElement, [R.askEntry]);
   }
   function pickAt(clientX, clientY) {
     const k = R.kindDef || R.ledgePick;
     const r = R.renderer.domElement.getBoundingClientRect(), v = new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1);
     const ray = new T.Raycaster(); ray.setFromCamera(v, R.camera);
-    const targets=R.curios?.root.visible ? [...(k?.pick||[]),R.curios.hit] : k?.pick||[];
+    const ask = activeAsk();
+    const targets=[...(R.curios?.root.visible ? [...(k?.pick||[]),R.curios.hit] : k?.pick||[]), ...(ask && ask.hit ? [ask.hit] : [])];
     const hit = ray.intersectObjects(targets,false)[0]; if(!hit)return false;
+    if (ask && hit.object === ask.hit) { window.Ask && Ask.open(ask.id); return true; }
     if(hit.object===R.curios?.hit){R.curios.activate();return true;}
     k.onPick && k.onPick(hit.object, R.camera.position.clone()); R.dirty = true; return true;
   }
@@ -1063,6 +1088,7 @@
       if (x< -3.3 && z> -2 && z<.8 || Math.abs(x)<2.85 && z>4.28) return false;
       if (R.fireplace.visible && x>3.15 && Math.abs(z-.2)<1.36 || Math.hypot(x+2.4,z+2.55)<.52) return false;
       if (R.kindDef && R.kindDef.block && R.kindDef.block(x,z)) return false;
+      { const a = activeAsk(); if (a && a.group.visible !== false && Math.hypot(x - a.group.position.x, z - a.group.position.z) < (a.block || .55)) return false; }
       if (R.mode==='standing') return Math.hypot(x-1.85,z+1.95)>.63;
       return !(Math.abs(x)<1.1 && z< -1.57 || Math.abs(x)<.73 && Math.abs(z+.95)<.68);
     }
@@ -1203,6 +1229,7 @@
     if (moved) {
       R.camera.lookAt(R.look);
       R.camera.updateMatrixWorld();
+      askPrompt();
       R.reproject = false;
       const nearSide = R.camera.position.x < (R.q==='low' ? -2.5 : -1.25);
       R.sideBooks.geometry = nearSide ? Bindings.folio : Bindings.distant;
@@ -1362,7 +1389,7 @@
     },
     get ready() { return !!R.renderer; },
     start() { if (R.on || !R.renderer) return; R.on = true; R.reproject = true; lastT = performance.now(); R.frameId = requestAnimationFrame(frame); },
-    stop() { R.on = false; cancelAnimationFrame(R.frameId); },
+    stop() { R.on = false; cancelAnimationFrame(R.frameId); window.Ask && Ask.clear('room'); },
     resize() { const c = R.renderer && R.renderer.domElement.parentElement; if (!c || !c.clientWidth || !c.clientHeight) return; R.reproject = true; R.renderer.setSize(c.clientWidth, c.clientHeight); R.camera.aspect = c.clientWidth / c.clientHeight; R.camera.updateProjectionMatrix(); if (!R.walk && !R.camT) setCamera(false); },
     set(s) {
       R.dirty=true;

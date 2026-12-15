@@ -703,7 +703,8 @@
     addEventListener('blur',resetWalk);
     addEventListener('keyup',e=>walkInput.keys.delete(e.code));
     addEventListener('keydown',e=>{
-      if (!B.walking) return;
+      // keys typed into a text field or the Ask window are not walking keys
+      if (!B.walking || (e.target.closest && e.target.closest('input,textarea,select,#askWin'))) return;
       if (e.key==='Escape') walk(false);
       else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) walkInput.keys.add(e.code);
       else return;
