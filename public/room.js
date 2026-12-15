@@ -850,7 +850,7 @@
   function build(container, q) {
     R.motionTime=R.motionFrames=0;
     R.q = q; const hi = q === 'high' || q === 'ultra', lo = q === 'low';
-    const rd = new T.WebGLRenderer({ antialias: q === 'ultra', preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    const rd = new T.WebGLRenderer({ antialias: hi, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     R.maxDpr = Math.min(devicePixelRatio || 1, lo ? .85 : q === 'medium' ? 1 : q === 'ultra' ? 2 : 1.25);
     rd.setPixelRatio(R.maxDpr);
     rd.setSize(container.clientWidth, container.clientHeight); rd.outputColorSpace = T.SRGBColorSpace; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1;

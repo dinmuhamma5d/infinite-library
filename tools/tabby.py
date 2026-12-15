@@ -35,40 +35,69 @@ def stroke(mat,pts,r):
         u=t.orthogonal().normalized();v=t.cross(u)
         rows.append([Vector(p)+(u*cos(i*pi/3)+v*sin(i*pi/3))*r*(1-.64*j/(len(pts)-1)) for i in range(6)])
     rings(rows,mat)
+def shade(data,name):
+    # Blend markings on the continuous surface instead of attaching raised strips.
+    colors=data.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
+    for v in data.vertices:
+        x,negz,y=v.co
+        z=-negz
+        if name=='Tail':
+            gain=1-.43*math.exp(-(((-z/.0175+1)%5-2)/1.24)**2) if z>-.34 else 1
+        elif name=='Torso':
+            h=math.atan2(y-.021,abs(x))
+            depth=max(0,min(1,(1.57-h)/1.85))
+            band=5.45*(z+.09)/.428+.19*sin(4*depth+z*17)+.24*depth
+            width=.175*(1-depth**2)+.018
+            ink=math.exp(-((band-round(band))/width)**2)*(1-depth**5)
+            gain=.94+.12*sin(h)-.39*ink
+        else:
+            # Three tapered forehead markings and shorter cheek stripes.
+            ink=0
+            if z>0 and y>.026:
+                for k in [-1,0,1]:
+                    ink+=math.exp(-((x-k*(.011+.24*y))/.006)**2)*min(1,(y-.026-.012*abs(k))*48)
+            if abs(x)>.057 and z>.012:
+                for a in [-.023,-.005]:
+                    ink+=math.exp(-((y-a-.27*(abs(x)-.057))/.005)**2)*min(1,(abs(x)-.057)*42)
+            gain=1-.53*max(0,ink)
+        colors.data[v.index].color=(gain,gain**1.6,gain**1.85,1)
+
 def finish(name,offset):
     data=bpy.data.meshes.new(name);data.from_pydata(verts,[],faces)
     slots=list(dict.fromkeys(paint))
     for c in slots:data.materials.append(mats[c])
     for f,c in zip(data.polygons,paint): f.material_index=slots.index(c);f.use_smooth=True
+    if name in ('Torso','Face','Tail'):shade(data,name)
     obj=bpy.data.objects.new(name,data);bpy.context.collection.objects.link(obj)
+    if name in ('Foreleg','Hindleg','EarL','EarR'):
+        bpy.context.view_layer.objects.active=obj
+        sub=obj.modifiers.new('Soft contours','SUBSURF')
+        sub.levels=1
+        bpy.ops.object.modifier_apply(modifier=sub.name)
     obj['rest']=offset
     verts.clear();faces.clear();paint.clear()
 # Tapered haunches, waist and shoulders with staggered tabby markings.
-profile=[(-.094,.001,.001,.006),(-.081,.058,.062,.012),(-.046,.094,.093,.014),(0,.105,.103,.014),(.065,.099,.099,.01),(.13,.089,.088,.01),(.21,.097,.099,.016),(.261,.094,.101,.021),(.303,.069,.08,.032),(.334,.001,.001,.044)]
-def coat(j,i):
-    a=(i+.5)*pi/16
-    if sin(a)<-.55 or j>=31:return 'Bib'
-    return 'Stripe' if (j+int(abs(cos(a))*2))%5==1 and sin(a)>.04 else 'Fur'
+profile=[(-.094,.001,.001,.006),(-.081,.058,.062,.012),(-.046,.094,.093,.014),(0,.105,.103,.014),(.065,.102,.106,.006),(.13,.092,.099,.005),(.21,.097,.099,.016),(.261,.094,.101,.021),(.303,.069,.08,.032),(.334,.001,.001,.044)]
+# Uniform cubic B-spline through the profile keeps both ends rounded.
 rows=[]
-for j,(a,b) in enumerate(zip(profile,profile[1:])):
-    for k in range(4):
-        z,w,h,y=[x+(v-x)*k/4 for x,v in zip(a,b)]
-        rows.append([(w*cos(i*pi/16),y+h*sin(i*pi/16),z) for i in range(32)])
-rings(rows,coat)
+controls=[profile[0]]*2+profile+[profile[-1]]*2
+for j in range(len(controls)-3):
+    for k in range(7):
+        t=k/7
+        weights=[(1-t)**3,4-6*t*t+3*t**3,1+3*t+3*t*t-3*t**3,t**3]
+        z,w,h,y=[sum(a*b for a,b in zip(col,weights))/6 for col in zip(*controls[j:j+4])]
+        rows.append([(w*cos(i*pi/20),y+h*sin(i*pi/20),z) for i in range(40)])
+rings(rows,lambda j,i:'Bib' if sin((i+.5)*pi/20)<-.74 else 'Fur')
 finish('Torso',(0,.17,-.12))
-oval('Fur',0,0,0,.101,.084,.087,32,20)
+oval('Fur',0,0,0,.101,.087,.087,64,36)
 for s in [-1,1]:
     oval('Bib',s*.023,-.028,.074,.033,.024,.023)
     for j in range(3):
         stroke('Whisker',[(s*.033,-.025+j*.005,.095),(s*.082,-.03+j*.012,.1),(s*(.145-.008*j),-.054+.021*j,.09)],.00125)
-    for j in range(2):
-        stroke('Stripe',[(s*.094,-.018+j*.018,.024),(s*.081,-.018+j*.018,.051),(s*.056,-.019+j*.018,.07)],.004)
     stroke('Ink',[(0,-.029,.098),(s*.012,-.036,.097),(s*.022,-.033,.096)],.0018)
 oval('Bib',0,-.048,.063,.032,.018,.021)
 oval('Rose',0,-.015,.098,.013,.008,.006)
 stroke('Ink',[(0,-.02,.099),(0,-.03,.098)],.0016)
-for i in [-1,0,1]:
-    stroke('Stripe',[(i*.026,.081,.008),(i*.024,.068,.048),(i*.017,.043,.074)],.007)
 finish('Face',(0,.31,.194))
 for s,key in [(-1,'L'),(1,'R')]:
     for mat,w,h,d,z in [('Fur',.043,.086,.026,0),('Rose',.029,.066,.009,.019)]:
@@ -95,11 +124,11 @@ for front in [True,False]:
     finish('Foreleg' if front else 'Hindleg',(.055,.17,.124 if front else -.12))
 rows=[]
 for j in range(25):
-    r=(.026-.009*j/24)*min(1,(24-j)*.66)
+    r=(.029-.007*j/24)*sqrt(1-max(0,(j-22)/2)**2)
     rows.append([(r*cos(i*pi/6),r*sin(i*pi/6),-j*.0175) for i in range(12)])
-rings(rows,lambda j,i:'Bib' if j>=20 else 'Stripe' if j%5<2 else 'Fur',True)
+rings(rows,lambda j,i:'Bib' if j>=20 else 'Fur',True)
 finish('Tail',(0,.205,-.19))
-bpy.ops.export_scene.gltf(filepath=str(root/'public/assets/models/tabby.glb'),export_format='GLB',export_yup=True,export_extras=False)
+bpy.ops.export_scene.gltf(filepath=str(root/'public/assets/models/tabby.glb'),export_format='GLB',export_yup=True,export_extras=False,export_vertex_color='ACTIVE')
 for o in list(bpy.context.scene.objects):
     x,y,z=o['rest'];o.location=(x,-z,y)
     if o.name.endswith('leg'):

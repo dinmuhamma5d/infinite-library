@@ -3,7 +3,7 @@
   'use strict';
   let model;
   window.makeCat = function (T, opts = {}) {
-    const coat = new T.MeshStandardMaterial({ color: opts.coat || 0xc4762f, roughness: .85 });
+    const coat = new T.MeshStandardMaterial({ color: opts.coat || 0xd98947, roughness: .85 });
     const light = new T.MeshStandardMaterial({ color: opts.chest || 0xf0dcc0, roughness: .9 });
     const dark = new T.MeshStandardMaterial({ color: 0x1b1410, roughness: .4 });
     const pink = new T.MeshStandardMaterial({ color: 0xd98b8b, roughness: .7 });
@@ -57,15 +57,15 @@
     const tube=new T.CylinderGeometry(.015,.025,.42,8,24);
     tube.rotateX(-Math.PI/2); tube.translate(0,0,-.21); mesh(tube,coat,tail);rigTail();
     if(window.THREE_ADDONS?.GLTFLoader){
-      model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=1');
+      model ||= new window.THREE_ADDONS.GLTFLoader().loadAsync('/assets/models/tabby.glb?v=soft2');
       model.then(({scene})=>{
         for(const node of [body,face,tail,...ears,...eyes,...legs.map(l=>l.node)]){
           const part=scene.getObjectByName(node.name).clone();
           part.traverse(o=>{
             if(!o.isMesh)return;
-            if(o.material.name==='Fur')o.material=coat;
+            if(o.material.name==='Fur')o.material=o.geometry.attributes.color ? marked : coat;
             if(o.material.name==='Bib')o.material=light;
-            if(o.material.name==='Stripe' && opts.coat)o.material=stripes;
+
             o.castShadow=true;
           });
           node.clear();node.add(part);
@@ -73,7 +73,8 @@
         rigTail();root.userData.blender=true;
       }).catch(e=>console.warn('Using lightweight cat',e));
     }
-    const stripes=coat.clone();stripes.color.multiplyScalar(.38);
+    const marked=coat.clone(); marked.vertexColors=true;
+
     function bendTail(t,sleep,sit,walk,pet) {
       tail.position.set(0,hips.position.y+.03,-.187);
       point.set(0,0,0);
@@ -81,7 +82,7 @@
         const u=i/24;
         const bend=(1-walk)*Math.min(3.05,u*6.2)+.2*Math.sin(t*1.7-u*4)*(1-sleep);
         const lift=walk*(1.22-.68*u**3) + pet*.18*Math.sin(t*4-u*3);
-        const pitch=lift-(1-walk)*(.52+.34*sit)*Math.max(0,1-u*2.3);
+        const pitch=lift-(1-walk)*(.83+.21*sit)*Math.max(0,1-u*2.3);
         const m=rings[i].makeRotationFromEuler(rotation.set(pitch,-bend,0,'YXZ')).setPosition(point);
         const a=m.elements;
         point.x-=a[8]*.0175;point.y-=a[9]*.0175;point.z-=a[10]*.0175;
@@ -164,9 +165,9 @@
       const breath=Math.sin(t*(sleep>.5?2.2:3.1));
       const phase=S.stride||0;
       const bounce=walk*.007*Math.sin(phase*2);
-      hips.position.set(0,.17-.06*sit-.078*sleep+bounce,-.12);
+      hips.position.set(0,.17-.06*sit-.083*sleep+bounce,-.12);
       hips.rotation.x=-.54*sit-.28*leap*Math.cos(Math.PI*S.segT);
-      body.scale.y=1-.11*sleep+breath*(.018+.032*sleep);
+      body.scale.y=1-.06*sleep+breath*(.018+.032*sleep);
       const grooming=S.mode==='rest' && sit>.9 && !petting && t%19>16;
       for(const {node,front,phase:offset} of legs){
         const a=phase+offset;
@@ -176,20 +177,21 @@
         const y=hips.position.y+(front ? .13*sit:0);
         node.position.y=y;
         node.position.z=(front ? .126:-.12)-(front ? .061:0)*sit;
-        node.position.x=Math.sign(node.position.x)*(.055+.022*sleep);
-        const reach=.075*step+(front ? .078:.025)*sleep+(wash ? .084:0);
+        node.position.x=Math.sign(node.position.x)*(.055+(front ? .004:-.022)*sleep);
+        const reach=.075*step+(front ? .035:.025)*sleep+(wash ? .084:0);
         node.rotation.x=-Math.atan2(reach,y-lift);
         node.scale.y=Math.hypot(reach,y-lift)/.17;
+        node.scale.x=1+.18*sleep;
       }
       const tilt=grooming ? .52+.1*Math.sin(t*9):0;
-      head.position.set(.101*sleep+.035*sit,.302-.173*sleep+.071*sit+.004*breath+bounce-.069*tilt,.223-.113*sit-.033*sleep);
+      head.position.set(.096*sleep+.035*sit,.302-.165*sleep+.071*sit+.004*breath+bounce-.069*tilt,.223-.113*sit-.06*sleep);
       neck.position.set(.056*sleep,head.position.y-.061+.04*sleep,head.position.z-.038);
       neck.scale.set(.068,.096-.037*sleep,.072);
       const yaw=petting?S.look:opts.ledge?1.66:.36*Math.sin(t*.84)+sleep*.98;
       head.rotation.order='YXZ';
       head.rotation.y=blend(head.rotation.y,yaw+(grooming ? .28:0),7);
       head.rotation.x=blend(head.rotation.x,tilt+.21*sleep-.26*pet+.05*Math.sin(t*1.6),8);
-      head.rotation.z=.18*sleep+pet*.16*Math.sin(t*3)+.028*Math.sin(phase)*walk;
+      head.rotation.z=.12*sleep+pet*.16*Math.sin(t*3)+.028*Math.sin(phase)*walk;
       const blink=Math.max(0,1-Math.abs(t%4.7-2.1)/.13);
       const closed=Math.max(blink,Math.max(0,(sleep-.7)/.3),pet*Math.max(0,Math.sin(t*2.9)));
       eyes.forEach((eye,i)=>{
