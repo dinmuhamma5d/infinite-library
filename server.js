@@ -1,24 +1,19 @@
-// Infinite Library — server: static app, Gutenberg catalog search & texts, accounts, saved data, AI librarian.
+// Infinite Library — server: static app, reviewed editions, accounts, saved data, AI librarian.
 'use strict';
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const catalog = require('./lib/catalog');
-const { split } = require('./lib/text');
 const dict = require('./lib/dict');
 
 const PORT = process.env.PORT || 3000;
-const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
-const AI_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const PUB = path.join(__dirname, 'public');
-const TEXT_DIR = path.join(os.tmpdir(), 'il-texts'); fs.mkdirSync(TEXT_DIR, { recursive: true });
 
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
 let storage = 'memory', provider = null, deployment = null;
-const POLICY = '2026-12-15.2';
+const POLICY = '2026-12-15.3';
 let registration = false;
 const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
 async function initDb() {
@@ -113,31 +108,6 @@ const buckets = new Map();
 function limited(key, max, windowMs) { const now = Date.now(); const b = buckets.get(key) || []; const recent = b.filter(t => now - t < windowMs); recent.push(now); buckets.set(key, recent); return recent.length > max; }
 setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v.some(t => now - t < 3600e3)) buckets.delete(k); }, 600e3).unref();
 
-// ---------- book texts ----------
-const curated = new Set(fs.existsSync(path.join(PUB, 'books')) ? fs.readdirSync(path.join(PUB, 'books')).map(f => f.replace('.json', '')) : []);
-const textMem = new Map(); const inflight = new Map();
-async function bookText(id) {
-  if (curated.has(id)) return JSON.parse(fs.readFileSync(path.join(PUB, 'books', id + '.json'), 'utf8'));
-  if (textMem.has(id)) { const v = textMem.get(id); textMem.delete(id); textMem.set(id, v); return v; }
-  const f = path.join(TEXT_DIR, id + '.json');
-  if (fs.existsSync(f)) { const v = JSON.parse(fs.readFileSync(f, 'utf8')); remember(id, v); return v; }
-  if (inflight.has(id)) return inflight.get(id);
-  const p = (async () => {
-    const urls = [`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, `https://www.gutenberg.org/files/${id}/${id}-0.txt`, `https://www.gutenberg.org/ebooks/${id}.txt.utf-8`];
-    let raw = null;
-    for (const u of urls) {
-      try { const r = await fetch(u, { headers: { 'User-Agent': 'InfiniteLibrary/1.0 (reading app)' }, redirect: 'follow' }); if (r.ok) { const t = await r.text(); if (t.length > 2000 && !/<html/i.test(t.slice(0, 500))) { raw = t; break; } } } catch (_) {}
-    }
-    if (!raw) { const e = new Error('This book has no plain-text edition on Project Gutenberg.'); e.status = 404; throw e; }
-    if (raw.length > 20e6) raw = raw.slice(0, 20e6);
-    const v = { id, ...split(raw), online: true };
-    try { fs.writeFileSync(f, JSON.stringify(v)); } catch (_) {}
-    remember(id, v); return v;
-  })();
-  inflight.set(id, p); try { return await p; } finally { inflight.delete(id); }
-}
-function remember(id, v) { textMem.set(id, v); while (textMem.size > 30) textMem.delete(textMem.keys().next().value); }
-
 // ---------- app ----------
 const app = express();
 app.set('trust proxy', 1);
@@ -175,11 +145,11 @@ app.use(['/api/config', '/api/docs', '/api/account', '/api/librarian', '/api/log
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error('Request failed', e.code || e.name); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
 
-app.get('/api/config', (req, res) => res.json({ registration, storage, provider, deployment, policy: POLICY, tag: req.tag, ai: !!AI_KEY, catalog: catalog.size(), user: req.user ? { name: req.user.name, email: req.user.email } : null }));
+app.get('/api/config', (req, res) => res.json({ release: process.env.RENDER_GIT_COMMIT?.slice(0, 8), registration, storage, provider, deployment, policy: POLICY, tag: req.tag, ai: false, catalog: catalog.books.length, user: req.user ? { name: req.user.name, email: req.user.email } : null }));
 
 app.post('/api/register', wrap(async (req, res) => {
   if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
-  if (req.body.policy !== POLICY || req.body.adult !== true || req.body.transfer !== true) return res.status(400).json({ error: 'Review the privacy notice and confirm your consent.' });
+  if (req.body.policy !== POLICY || req.body.adult !== true || req.body.transfer !== true || req.body.terms !== true) return res.status(400).json({ error: 'Review the privacy notice and confirm your consent.' });
   if (limited('reg:' + req.ip, 10, 3600e3)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
   const email = String(req.body.email || '').trim().toLowerCase(), name = String(req.body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60), pw = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -212,7 +182,7 @@ app.delete('/api/account', auth, wrap(async (req, res) => {
     return res.status(403).json({ error: 'Incorrect password.' });
   await DB.remove(u.id);
   setSession(res, req, '', 0);
-  res.json({ ok: true });
+  res.json({ ok: true, deletedAt: new Date().toISOString() });
 }));
 
 app.get('/api/docs', auth, wrap(async (req, res) => res.json({ docs: await DB.docs(req.user.id) })));
@@ -222,77 +192,40 @@ app.put('/api/docs/:id', auth, wrap(async (req, res) => {
   if (Buffer.byteLength(JSON.stringify(req.body)) > 64000) return res.status(413).json({ error: 'Too large' });
   if (limited('w:' + req.user.id, 240, 60e3)) return res.status(429).json({ error: 'Saving too fast.' });
   if ((await DB.countDocs(req.user.id)) > 5000) return res.status(507).json({ error: 'Your library storage is full.' });
-  await DB.put(req.user.id, id, req.body); res.json({ ok: true });
+  await DB.put(req.user.id, id, req.body); res.json({ ok: true, changedAt: new Date().toISOString() });
 }));
-app.delete('/api/docs/:id', auth, wrap(async (req, res) => { await DB.del(req.user.id, req.params.id); res.json({ ok: true }); }));
+app.delete('/api/docs/:id', auth, wrap(async (req, res) => { await DB.del(req.user.id, req.params.id); res.json({ ok: true, changedAt: new Date().toISOString() }); }));
 
 app.get('/api/search', wrap(async (req, res) => {
-  if (!catalog.size()) await catalog.load();
   res.json(catalog.search(String(req.query.q || '').slice(0, 200), { lang: String(req.query.lang || 'en'), offset: Math.max(0, +req.query.offset || 0), limit: Math.min(60, +req.query.limit || 40) }));
 }));
-app.get('/api/book/:id', wrap(async (req, res) => { if (!/^\d{1,6}$/.test(req.params.id)) return res.status(400).json({ error: 'Bad id' }); if (!catalog.size()) await catalog.load(); const b = catalog.get(req.params.id); if (!b) return res.status(404).json({ error: 'Not in the catalog' }); res.json(b); }));
-app.get('/api/text/:id', wrap(async (req, res) => {
-  const id = req.params.id; if (!/^\d{1,6}$/.test(id)) return res.status(400).json({ error: 'Bad id' });
-  if (limited('t:' + req.ip, 60, 600e3)) return res.status(429).json({ error: 'Too many books opened at once. Wait a minute.' });
-  const v = await bookText(id); res.setHeader('Cache-Control', 'public, max-age=86400'); res.json(v);
-}));
-
-// ---------- AI librarian ----------
-let CURATED_META = [];
-try { const src = fs.readFileSync(path.join(PUB, 'data.js'), 'utf8'); const ctx = { window: {} }; new Function('window', src)(ctx.window); CURATED_META = ctx.window.IL_BOOKS || []; } catch (e) { console.warn('curated meta', e.message); }
-const TOOLS = [
-  { name: 'search_library', description: 'Search the curated shelves AND the full Project Gutenberg catalog (about 75,000 public-domain books). Returns book ids, titles, authors.', input_schema: { type: 'object', properties: { query: { type: 'string' }, lang: { type: 'string', description: 'ISO language code such as en or ru; default en' } }, required: ['query'] } },
-  { name: 'list_sections', description: 'List the section titles of a book by its Gutenberg id.', input_schema: { type: 'object', properties: { bookId: { type: 'string' } }, required: ['bookId'] } },
-  { name: 'read_section', description: 'Read 2500 words of one section of a book. part=0 is the start of the section.', input_schema: { type: 'object', properties: { bookId: { type: 'string' }, index: { type: 'integer' }, part: { type: 'integer' } }, required: ['bookId', 'index'] } },
-  { name: 'open_book', description: 'Open a book in the reader for the person, optionally at a section index.', input_schema: { type: 'object', properties: { bookId: { type: 'string' }, index: { type: 'integer' } }, required: ['bookId'] } }
-];
-async function runTool(name, input, actions) {
-  if (name === 'search_library') {
-    const ql = String(input.query || '').toLowerCase(); const ws = ql.split(/\s+/).filter(Boolean);
-    const cur = CURATED_META.filter(b => ws.every(w => (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ')).toLowerCase().includes(w))).slice(0, 6).map(b => ({ id: b.id, title: b.title, author: b.author, shelf: 'curated' }));
-    if (!catalog.size()) await catalog.load();
-    const all = catalog.search(input.query, { lang: input.lang || 'en', limit: 10 }).results.map(b => ({ id: b.id, title: b.title, author: b.author, subjects: b.subjects.slice(0, 3) }));
-    return { curated: cur, catalog: all };
+app.get('/shelf.js', (req, res) => {
+  res.set('Cache-Control', 'no-store').type('js').send('window.IL_BOOKS=' + JSON.stringify(catalog.books) + ';');
+});
+app.get('/api/book/:id', (req, res) => {
+  const b = catalog.get(req.params.id);
+  if (!b) return res.status(404).json({ error: 'Edition unavailable.' });
+  res.json(b);
+});
+app.get(['/api/text/:id','/books/:id.json'], wrap(async (req, res) => {
+  res.set('Cache-Control','private, no-store');
+  const b = catalog.get(req.params.id);
+  if (!b) return res.status(404).json({ error: 'Edition unavailable.' });
+  if (b.age === 18) {
+    const user = await DB.session(sessionToken(req));
+    if (!user?.consent_version) return res.status(403).json({ error: '18+ · Sign in with an adult account to read this edition.' });
   }
-  if (name === 'list_sections') { const d = await bookText(String(input.bookId)); return { sections: d.chapters.map((c, i) => ({ index: i, title: c.t })).slice(0, 300) }; }
-  if (name === 'read_section') { const d = await bookText(String(input.bookId)); const c = d.chapters[input.index]; if (!c) return { error: 'No such section' }; const w = c.p.join('\n\n').split(/ +/); const k = (input.part || 0) * 2500; return { title: c.t, more: w.length > k + 2500, text: w.slice(k, k + 2500).join(' ') }; }
-  if (name === 'open_book') { actions.push({ type: 'open', bookId: String(input.bookId), index: input.index ?? null }); return 'opened'; }
-  return { error: 'unknown tool' };
-}
-// Word lookup for the reader: definitions + translation (Claude if a key is set, else a free public service).
-app.get('/api/dict', wrap(async (req, res) => {
-  if (limited('dict:' + req.ip, 240, 3600e3)) return res.status(429).json({ error: 'Too many lookups this hour. Try again a little later.' });
-  const out = await dict.lookup({ word: req.query.w, ctx: String(req.query.ctx || '').slice(0, 600), from: String(req.query.from || 'en').slice(0, 5), to: String(req.query.to || 'ru').slice(0, 5),
-    key: AI_KEY && process.env.DICT_AI !== 'off' ? AI_KEY : '', model: process.env.DICT_MODEL || 'claude-haiku-5-5' });
-  if (out.error) return res.status(400).json(out);
-  res.set('cache-control', 'private, max-age=86400').json({ ...out, languages: dict.LANGS });
+  res.type('json').send(catalog.text(b.id));
 }));
-app.post('/api/librarian', auth, wrap(async (req, res) => {
-  if (!AI_KEY) return res.status(503).json({ demo: true, error: 'AI is not configured on this server.' });
-  if (limited('ai:' + req.user.id, 40, 3600e3)) return res.status(429).json({ error: 'The librarian has answered many questions this hour. Please wait a little.' });
-  const msgs = (Array.isArray(req.body.messages) ? req.body.messages : []).slice(-12).filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-  if (!msgs.length) return res.status(400).json({ error: 'Empty question' });
-  const ctx = String(req.body.context || '').slice(0, 5000);
-  const system = `You are the Librarian of the Infinite Library, a calm, erudite guide. Reply in the language the person writes in. Plain prose, no markdown headings or bullet symbols, under 220 words unless asked. When you mention a book that has a Gutenberg id, write only the token [[ID]] in place of its title (for example [[2600]]); the page renders it as the linked title. Use search_library to find books (the whole Project Gutenberg catalog is available), and read_section before summarising or quoting; never invent quotations. Curated shelves: ${CURATED_META.map(b => `[[${b.id}]] ${b.title} (${b.author})`).join('; ')}.\n\nCONTEXT: ${ctx || 'The person is not reading a book right now.'}`;
-  const actions = []; let convo = msgs.slice();
-  for (let round = 0; round < 6; round++) {
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: AI_MODEL, max_tokens: 1200, system, tools: TOOLS, messages: convo }) });
-    const j = await r.json();
-    if (!r.ok) { console.error('anthropic', r.status, j && j.error); return res.status(502).json({ error: 'The AI service returned an error (' + (j?.error?.type || r.status) + ').' }); }
-    const uses = j.content.filter(c => c.type === 'tool_use');
-    if (j.stop_reason !== 'tool_use' || !uses.length) return res.json({ text: j.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim(), actions });
-    convo.push({ role: 'assistant', content: j.content });
-    const results = [];
-    for (const u of uses) { let out; try { out = await runTool(u.name, u.input || {}, actions); } catch (e) { out = { error: e.message }; } results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out).slice(0, 20000) }); }
-    convo.push({ role: 'user', content: results });
-  }
-  res.json({ text: 'I looked through the stacks but ran out of time. Please ask again, a little more specifically.', actions });
-}));
+app.get('/api/dict', (req, res) => {
+  if (limited('dict:' + req.ip, 240, 3600e3)) return res.status(429).json({ error: 'Too many lookups.' });
+  const result = dict.lookup(req.query.w);
+  res.status(result.error ? 400 : 200).json(result);
+});
+app.post('/api/librarian', (req, res) => res.status(503).json({ demo:true, error:'Use the local reading guide.' }));
 
 // ---------- static ----------
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three'), { maxAge: '30d', immutable: true }));
-app.use('/books', express.static(path.join(PUB, 'books'), { maxAge: '7d' }));
 // 3D models are binary files that the CDN does not compress; brotli makes them 3-4x smaller with no change to the file.
 const zlib = require('zlib');
 const zcache = new Map();
@@ -322,7 +255,7 @@ app.use(express.static(PUB, {
   maxAge: '5m',
   setHeaders(res, file) {
     const q = res.req && res.req.query;
-    if (/index\.html$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); // new versions show up right after a deploy
+    if (/\.html$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); // new versions show up right after a deploy
     else if (q && q.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // versioned scripts: the ?v= changes with each edit
     else if (/[\\/]assets[\\/]music[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=2592000');
     else if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=259200');
@@ -333,7 +266,5 @@ app.get('/healthz', (req, res) => res.send('ok'));
 initDb().then(() => {
   app.listen(PORT, process.env.IL_TEST_OFFLINE === '1' ? '127.0.0.1' : undefined, () => console.log('Infinite Library on :' + PORT));
   if (process.env.IL_TEST_OFFLINE === '1') return;
-  catalog.load();
   setTimeout(() => dict.warm(), 4000);
-  setInterval(() => catalog.load(true), 7 * 864e5).unref();
-}).catch(e => { console.error('startup failed', e); process.exit(1); });
+}).catch(e => { console.error('startup failed', e.code || e.name); process.exit(1); });

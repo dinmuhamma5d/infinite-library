@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Infinite Library · Stails</title>
+<link rel="stylesheet" href="/assets/fonts/library.css?v=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f3ea;color:#2e241b;font:16px/1.6 Inter,system-ui,sans-serif}main{max-width:790px;margin:auto;padding:22px clamp(16px,5vw,48px) 70px}header,nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between}header a{font:600 17px Cinzel,Georgia,serif;text-decoration:none}nav{gap:18px}a{color:#80500f;text-underline-offset:3px;overflow-wrap:anywhere}small{color:#695743}h1,h2{font:600 30px/1.12 'EB Garamond',Georgia,serif;margin:32px 0 10px}h1{font-size:clamp(33px,6vw,46px)}p{margin:8px 0 14px}section{border-top:1px solid #d8c9b3;margin-top:25px;scroll-margin:20px}select,input,textarea,button,.send{display:block;font:inherit;color:inherit;border:1px solid #bdae95;border-radius:10px;background:#fffaf2;max-width:100%;padding:10px 14px}button,.send{cursor:pointer}textarea,input,form select{width:100%}label{display:block;margin:16px 0 5px;font-weight:600;font-size:14px}.actions{margin:14px 0}.send{background:#573719;color:white;text-decoration:none}#receipt{padding:16px;background:#e6efdf;border:1px solid #b6c9a8;border-radius:14px}#receipt h2{margin-top:0}#status{font-size:14px}footer{margin-top:35px} [hidden]{display:none!important}@media print{header,nav,form,.actions,button,footer{display:none}body{background:white}body:has(#receipt:not([hidden])) main>:not(#receipt){display:none}}
+</style>
+</head>
+<body><main>
+<header><a href="/#catalog">← Infinite Library</a><select id="lang" aria-label="Language"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select></header>
+<section id="receipt" hidden><h2 id="receiptTitle"></h2><p id="deleted"></p><small id="timestamp"></small><div class="actions"><button id="saveReceipt"></button></div></section>
+<h1 id="heading"></h1>
+<p>Stails · <span id="country"></span> · <a href="mailto:formafreelanceuz@gmail.com">formafreelanceuz@gmail.com</a></p>
+<small>2026-12-15.3</small>
+<nav><a href="#report" id="jump"></a><a href="#credits" id="creditJump"></a><a href="/#mine" id="privacy"></a></nav>
+<div id="terms"></div>
+<section id="report"><h2 id="reportTitle"></h2><p id="explain"></p>
+<form id="request">
+<label for="kind" id="kindLabel"></label><select id="kind"></select>
+<label for="subject" id="subjectLabel"></label><input id="subject" maxlength="150">
+<label for="detail" id="detailLabel"></label><textarea id="detail" rows="5" maxlength="1000"></textarea>
+<div class="actions"><a id="send" class="send" href="mailto:formafreelanceuz@gmail.com"></a><button type="button" id="copy"></button></div>
+<p id="status" role="status"></p></form>
+<a href="mailto:formafreelanceuz@gmail.com">formafreelanceuz@gmail.com</a></section>
+<section id="credits"><h2 id="creditTitle"></h2><p id="sources"></p>
+<ul><li><a href="https://polyhaven.com/license">Poly Haven · CC0</a></li>
+<li><a href="https://archive.org/details/musopen-chopin">Chopin · Musopen · CC0</a></li>
+<li><a href="https://kaikki.org/dictionary/rawdata.html">Wiktextract / kaikki.org</a> · <a href="https://ru.wiktionary.org/">Викисловарь</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+<li><a href="/assets/fonts/cinzel-LICENSE.txt">Cinzel</a> · <a href="/assets/fonts/eb-garamond-LICENSE.txt">EB Garamond</a> · <a href="/assets/fonts/inter-LICENSE.txt">Inter</a> · <a href="/assets/fonts/literata-LICENSE.txt">Literata</a> · <a href="/assets/fonts/crimson-pro-LICENSE.txt">Crimson Pro</a> · <a href="/assets/fonts/libre-baskerville-LICENSE.txt">Libre Baskerville</a></li>
+<li><a href="/vendor/three/LICENSE">Three.js · MIT</a></li></ul></section>
+<footer><a href="https://lex.uz/docs/4396428">LexUZ · O‘RQ-547</a> · <a href="https://lex.uz/docs/1023494">O‘RQ-42</a></footer>
+</main><script src="/legal.js?v=1"></script></body></html>

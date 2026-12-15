@@ -7,10 +7,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23120c07%22/%3E%3Cpath d=%22M9 7h3v18H9zm5 0h3v18h-3zm5 2l3-1 4 16-3 1z%22 fill=%22%23d4a857%22/%3E%3C/svg%3E">
 <meta name="theme-color" content="#0d0a07"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:image" content="/thumb.jpg"><meta property="og:title" content="Infinite Library">
-<meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. An AI librarian and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
+<meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. A local reading guide and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
 <link rel="stylesheet" href="/assets/fonts/library.css?v=1">
-<link rel="stylesheet" href="/privacy.css?v=1">
-<link rel="preload" href="/app.js?v=consent2" as="script">
+<link rel="stylesheet" href="/privacy.css?v=selected1">
+<link rel="preload" href="/app.js?v=selected1" as="script">
 <link rel="preload" href="/room.js?v=rel3" as="script">
 <link rel="preload" href="/world.js?v=rel3" as="script">
 <style>
@@ -163,6 +163,7 @@ body[data-view=library] .top{background:linear-gradient(to bottom,rgba(10,7,4,.8
   <div class="sep"></div>
   <div class="who" id="menuWho"></div>
   <button class="mi" id="menuAuth">Sign in</button>
+  <a class="mi" href="/legal.html" target="_blank" rel="noopener">Terms &amp; reports</a>
   <button class="mi" data-privacy>Privacy &amp; cookies</button>
   <button class="mi" id="menuQs"><svg class="ico"><use href="#i-gear"/></svg>Quick settings</button>
 </div>
@@ -349,17 +350,16 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .count{font-size:13px;color:var(--muted)}
 </style>
 <section class="view hidden" id="v-catalog"><div class="wrap">
-  <div class="head"><div><h1>The Catalog</h1><p>150 curated works on our shelves, and every one of Project Gutenberg’s <span id="catSize">78,000+</span> public-domain books one search away.</p></div><span class="count" id="count"></span></div>
+  <div class="head"><div><h1>The Catalog</h1><p><span id="catSize"></span> selected English originals · Editorial age guidance on each title. <a href="/legal.html" target="_blank" rel="noopener">Terms &amp; reports</a></p></div><span class="count" id="count"></span></div>
   <div id="contRow"></div>
   <div class="filters">
     <input type="search" id="q" placeholder="Search titles, authors, ideas…" aria-label="Search the catalog">
-    <select id="lang" aria-label="Online catalog language"><option value="en">English</option><option value="all">All languages</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="ru">Русский</option><option value="fi">Suomi</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="pt">Português</option><option value="zh">中文</option></select>
     <select id="author" aria-label="Filter by author"><option value="">All authors</option></select>
     <select id="sort" aria-label="Sort"><option value="room">By wing</option><option value="title">Title A–Z</option><option value="year">Oldest first</option></select>
   </div>
   <div class="chips" id="cats"></div>
   <div class="grid" id="grid" style="margin-top:18px"></div>
-  <div id="online"></div>
+
 </div></section>
 
 <style>
@@ -440,6 +440,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 <section class="view hidden" id="v-mine"><div class="wrap">
   <div class="head"><div><h1>My Library</h1><p id="mineSub">Your shelf, your notes, your reading life.</p></div><button class="btn" data-privacy>Privacy &amp; cookies</button></div>
   <div id="storeNote"></div>
+  <small id="changeNotice" role="status" hidden></small>
   <div class="stats" id="stats"></div>
   <div class="tabs" role="tablist" id="mtabs">
     <button role="tab" data-t="saved">Saved</button><button role="tab" data-t="collections">Collections</button><button role="tab" data-t="history">Recently opened</button><button role="tab" data-t="bookmarks">Bookmarks</button><button role="tab" data-t="notes">Notes</button><button role="tab" data-t="words">Words</button>
@@ -465,7 +466,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
   <button class="btn icon ghost x" id="authX" aria-label="Close">✕</button>
   <h2 id="authT">Sign in</h2>
   <p class="muted" style="font:16px var(--sans);margin:0" id="authSub">Your shelf, progress, bookmarks and notes are saved to your account.</p>
-  <form id="authForm">
+  <form id="authForm" method="post">
     <input type="text" id="aName" placeholder="Nickname (optional)" autocomplete="nickname" maxlength="60" class="hidden">
     <input type="email" maxlength="200" id="aEmail" placeholder="Email" autocomplete="email" required>
     <input type="password" id="aPass" placeholder="Password (8+ characters)" autocomplete="current-password" required minlength="8" maxlength="200">
@@ -473,6 +474,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <label class="checkLine hidden" id="transferLine"><input type="checkbox" id="transfer"><span id="transferText"></span></label>
     <label class="checkLine hidden" id="importLine"><input type="checkbox" id="importGuest">Copy this tab’s guest library to my account</label>
     <button type="button" class="privacyLink" data-privacy>Privacy &amp; cookies · Maxfiylik · Конфиденциальность</button>
+    <label class="checkLine hidden" id="termsLine"><input type="checkbox" id="termsAgree"><span><span id="termsLabel"></span> <a href="/legal.html" id="termsLink" target="_blank" rel="noopener">Terms</a></span></label>
     <div id="pauseNotice" hidden></div>
     <div class="err" id="aErr" role="alert"></div>
     <button class="btn pri" id="aGo">Sign in</button>
@@ -545,7 +547,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .cf{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--panel)}
 .cf textarea{flex:1;min-height:44px;max-height:140px;resize:none}
 </style>
-<aside id="chat" class="hidden" aria-label="AI Librarian">
+<aside id="chat" class="hidden" aria-label="Local reading guide">
   <div class="ch"><h3>The Librarian</h3><span class="mode" id="mode">Checking…</span><button class="btn icon ghost" id="chatX" aria-label="Close librarian">✕</button></div>
   <div id="ctx"></div>
   <div id="msgs"></div>
@@ -797,20 +799,22 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
     <p id="accountNotice" role="status" style="color:var(--gold);font-weight:600" hidden></p>
     <p id="cookieState"></p>
     <div class="cookieOptions"><button class="btn" data-choice="essential"></button><button class="btn" data-choice="device"></button></div>
+    <p><a href="/legal.html" target="_blank" rel="noopener" id="legalLink">Terms &amp; reports</a></p>
     <div id="policyText"></div>
     <p><b>Stails</b> · <span id="country"></span> · <a href="mailto:formafreelanceuz@gmail.com">formafreelanceuz@gmail.com</a></p>
     <section id="accountTools" hidden>
       <button class="btn" id="exportAccount"></button>
       <details><summary id="deleteTitle"></summary>
-        <form id="removeAccount"><p id="deleteWarning"></p><input type="password" autocomplete="current-password" required id="confirmPassword"><button class="btn" id="deleteAccount"></button></form>
+        <form id="removeAccount" method="post"><p id="deleteWarning"></p><input type="password" autocomplete="current-password" required id="confirmPassword"><button class="btn" id="deleteAccount"></button></form>
       </details>
       <p id="accountError" role="alert"></p>
     </section>
-    <small>Infinite Library · 2026-12-15.2 · <a href="https://lex.uz/docs/4396428" target="_blank" rel="noreferrer">LexUZ ↗</a></small>
+    <small>Infinite Library · 2026-12-15.3 · <a href="https://lex.uz/docs/4396428" target="_blank" rel="noreferrer">LexUZ ↗</a></small>
   </div>
 </dialog>
-<script src="privacy.js?v=consent2"></script>
-<script src="data.js"></script>
+<script src="privacy.js?v=selected1"></script>
+<script src="data.js?v=selected1"></script>
+<script src="/shelf.js"></script>
 <script src="universe.js"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
 <script type="module">
@@ -828,10 +832,10 @@ try {
   await Promise.all([load('world.js?v=rel3'), load('room.js?v=rel3')]);
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=curios1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
-await Promise.all([load('roomaudio.js'), load('dict.js?v=privacy1')]);
+await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);
 await load('sound.js?v=privacy1');
 await load('roombook.js?v=privacy1');
-await load('app.js?v=consent2');
+await load('app.js?v=selected1');
 </script>
 </body>
 </html>

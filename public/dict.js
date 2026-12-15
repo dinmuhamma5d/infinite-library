@@ -6,8 +6,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const LANGS = { ru: 'Русский', uz: 'Oʻzbek', kk: 'Қазақ', uk: 'Українська', en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', tr: 'Türkçe', zh: '中文', ar: 'العربية' };
-  let to = ILPrivacy.device.getItem('il_dict_to') || ((navigator.language || 'ru').slice(0, 2) in LANGS && navigator.language.slice(0, 2) !== 'en' ? navigator.language.slice(0, 2) : 'ru');
+  const LANGS = { ru: 'Русский' }, to = 'ru';
   const cache = new Map();
   let card = null, cur = null, audio = null;
 
@@ -44,7 +43,6 @@
       else if (a === 'say') say();
       else if (a === 'save' && cur && cur.data) { if (Dict.isSaved && Dict.isSaved(cur.data.lemma || cur.word)) { Dict.onRemove && Dict.onRemove(cur.data.lemma || cur.word); } else Dict.onSave && Dict.onSave({ word: cur.data.lemma || cur.word, form: cur.word, translation: cur.data.translation, alternatives: cur.data.alternatives, to, ctx: cur.ctx, bookId: cur.bookId, phonetic: cur.data.phonetic }); render(); }
     });
-    card.addEventListener('change', e => { if (e.target.id === 'dictTo') { to = e.target.value; ILPrivacy.device.setItem('il_dict_to', to); if (cur) load(); } });
     addEventListener('keydown', e => { if (e.key === 'Escape' && card && !card.classList.contains('hidden')) { e.stopImmediatePropagation(); close(); } }, true);
     addEventListener('pointerdown', e => { if (card && !card.classList.contains('hidden') && !e.target.closest('#dictCard')) close(); }, true);
     return card;
@@ -60,7 +58,7 @@
   }
   function render() {
     const d = cur.data, saved = d && Dict.isSaved && Dict.isSaved(d.lemma || cur.word);
-    const langSel = `<select id="dictTo" aria-label="Translate into">${Object.entries(LANGS).filter(([k]) => k !== cur.from).map(([k, n]) => `<option value="${k}" ${k === to ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const langSel = '<span>EN → RU</span>';
     let body;
     if (!d) body = `<p class="dict-wait">Looking up…</p>`;
     else if (d.error) body = `<p class="dict-wait">${esc(d.error)}</p>`;
@@ -76,7 +74,7 @@
       <div class="dict-hb"><button data-a="say" aria-label="Pronounce" title="Pronounce">🔊</button><button data-a="x" aria-label="Close">✕</button></div></div>
       ${body}
       <div class="dict-f">${langSel}<button data-a="save" class="${saved ? 'on' : ''}" ${!d || d.error ? 'disabled' : ''}>${saved ? '★ In my words' : '☆ Save word'}</button></div>
-      ${d && d.source ? `<small class="dict-src">${{ claude: 'Translated by Claude, using the sentence', wiktionary: 'Перевод: Викисловарь (CC BY-SA)', mymemory: 'Translation: MyMemory' }[d.source] || ''} · English: Free Dictionary API</small>` : ''}`;
+      ${d && d.source ? `<small class="dict-src"><a href="https://ru.wiktionary.org/wiki/${encodeURIComponent(d.lemma)}" rel="noreferrer" target="_blank">Викисловарь</a> · <a href="/legal.html#credits" target="_blank" rel="noopener">CC BY-SA 4.0</a></small>` : ''}`;
     place();
   }
   async function load() {
@@ -85,7 +83,7 @@
     try {
       let d = cache.get(key);
       if (!d) {
-        const r = await fetch(`/api/dict?w=${encodeURIComponent(cur.word)}&from=${cur.from}&to=${to}&ctx=${encodeURIComponent(cur.ctx || '')}`, { credentials: 'same-origin' });
+        const r = await fetch('/api/dict?w=' + encodeURIComponent(cur.word), { credentials:'omit' });
         d = await r.json(); if (!r.ok) d = { error: d.error || 'Lookup failed.' }; else cache.set(key, d);
       }
       if (mine !== cur) return; cur.data = d;
@@ -93,10 +91,12 @@
     render();
   }
   function say() {
-    const d = cur && cur.data; if (!cur) return;
-    try { if (audio) audio.pause(); } catch (_) {}
-    if (d && d.audio) { audio = new Audio(d.audio); audio.play().catch(() => speak()); } else speak();
-    function speak() { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(cur.word); u.lang = cur.from === 'en' ? 'en-GB' : cur.from; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+    if (!cur || !window.speechSynthesis) return;
+    const voice = speechSynthesis.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
+    if (!voice) { card.querySelector('[data-a="say"]')?.setAttribute('disabled',''); return; }
+    const u = new SpeechSynthesisUtterance(cur.word);
+    u.voice = voice; u.lang = voice.lang;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
   function open(o) {
     ensure(); cur = { word: o.word, ctx: o.ctx || '', from: (o.from || 'en').slice(0, 2), rect: o.rect, bookId: o.bookId };

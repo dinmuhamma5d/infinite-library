@@ -1,0 +1,166 @@
+[
+  {
+    "id": "1228",
+    "room": "science",
+    "title": "On the Origin of Species",
+    "author": "Charles Darwin",
+    "year": 1859,
+    "desc": "Darwin’s case that species change over generations through natural selection, built from pigeons, barnacles and island finches.",
+    "concepts": [
+      "evolution",
+      "natural selection",
+      "heredity",
+      "observation",
+      "scientific method"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1882,
+    "review": "Natural history and scientific research",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/1228",
+    "sha256": "6cd09a32e67e6bf89eaed21c2d100f0e384f34d3bc0408b9eadfbad164a6deb3"
+  },
+  {
+    "id": "4763",
+    "room": "cs",
+    "title": "The Game of Logic",
+    "author": "Lewis Carroll",
+    "year": 1886,
+    "desc": "Carroll teaches syllogisms with a board, counters and absurd examples — formal logic as play.",
+    "concepts": [
+      "logic",
+      "syllogism",
+      "reasoning",
+      "diagrams"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1898,
+    "review": "Logic exercises",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/4763",
+    "sha256": "5b84d8d1abc9702eb4d8e7bb70595161dba06734cac3611ba042a175977008cf"
+  },
+  {
+    "id": "11",
+    "room": "literature",
+    "title": "Alice’s Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "year": 1865,
+    "desc": "Alice falls down a rabbit hole into a world of nonsense logic, shifting size and mad tea parties.",
+    "concepts": [
+      "logic",
+      "imagination",
+      "childhood",
+      "language"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1898,
+    "review": "Literary fantasy, imaginary threats",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/11",
+    "sha256": "9bbf4ccc42dd7cbf0d75fe419837b159dd3c1f7f5e63c0ba67f306faf349cbb1"
+  },
+  {
+    "id": "29042",
+    "room": "math",
+    "title": "A Tangled Tale",
+    "author": "Lewis Carroll",
+    "year": 1885,
+    "desc": "Ten short stories, each hiding a mathematical problem, with Carroll’s comments on readers’ answers.",
+    "concepts": [
+      "puzzles",
+      "arithmetic",
+      "logic"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1898,
+    "review": "Mathematical fiction, publisher advertising omitted, text only",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/29042",
+    "sha256": "ede68c999df8fe4f2e37df1e3a2fd9ece409f19cb0a74ccb5f0c3c7bf2dbf626"
+  },
+  {
+    "id": "161",
+    "room": "literature",
+    "title": "Sense and Sensibility",
+    "author": "Jane Austen",
+    "year": 1811,
+    "desc": "Two sisters find very different ways to weather heartbreak and a sudden loss of income.",
+    "concepts": [
+      "love",
+      "family",
+      "class"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1817,
+    "review": "Novel of manners",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/161",
+    "sha256": "ea261071e19b9cc509c82ca533416a696fb47e206469369a888b340620a9d2bf"
+  },
+  {
+    "id": "158",
+    "room": "literature",
+    "title": "Emma",
+    "author": "Jane Austen",
+    "year": 1815,
+    "desc": "A talented matchmaker in a small town misreads almost every heart, including her own.",
+    "concepts": [
+      "love",
+      "class",
+      "self"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1817,
+    "review": "Novel of manners",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/158",
+    "sha256": "80a09d8cf9e2d654c8bd8f2efcef1c87b23f51f6775b01382f892cba928769bf"
+  },
+  {
+    "id": "105",
+    "room": "literature",
+    "title": "Persuasion",
+    "author": "Jane Austen",
+    "year": 1817,
+    "desc": "A naval officer returns eight years after Anne Elliot was persuaded to refuse his proposal.",
+    "concepts": [
+      "love",
+      "memory",
+      "family"
+    ],
+    "lang": "en",
+    "age": 12,
+    "death": 1817,
+    "review": "Novel, first published posthumously in 1817",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/105",
+    "sha256": "11d919f1fd7d45113a720f8f1d6a5002315be69eb34b35985b8232247e8a422a"
+  },
+  {
+    "id": "35",
+    "room": "literature",
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "year": 1895,
+    "desc": "A traveller finds that humanity has split into two species in the far future.",
+    "concepts": [
+      "space and time",
+      "evolution",
+      "class"
+    ],
+    "lang": "en",
+    "age": 18,
+    "death": 1946,
+    "review": "Science fiction, violence and references to suicide",
+    "checked": "2026-12-15",
+    "source": "https://www.gutenberg.org/ebooks/35",
+    "sha256": "c807edc1b132f299f54550b6efddffd755447d685d1a6a7d133dd61dee1a5744"
+  }
+]

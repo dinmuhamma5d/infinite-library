@@ -45,8 +45,8 @@ window.ILPrivacy = (() => {
     dialog.lang = $('cookieBar').lang = lang.value;
     $('cookieDetails').textContent = $('privacyHeading').textContent = t('Privacy & cookies','Данные и cookie','Maxfiylik va cookie');
     $('cookieIntro').textContent = t(
-      'Sign-in uses a necessary cookie. May we also remember sound, controls and dictionary preferences on this device? No advertising or analytics.',
-      'Для входа нужен cookie. Запоминать звук, управление и настройки словаря на этом устройстве? Рекламы и аналитики нет.',
+      'Sign-in uses a necessary cookie. May we also remember sound, controls and dictionary hints on this device? No advertising or analytics.',
+      'Для входа нужен cookie. Запоминать звук, управление и подсказки словаря на этом устройстве? Рекламы и аналитики нет.',
       'Kirish uchun cookie kerak. Ovoz, boshqaruv va lug‘at sozlamalari shu qurilmada saqlansinmi? Reklama va tahlil yo‘q.');
     const labels = {essential:t('Necessary only','Только необходимые','Faqat zarur'),device:t('Remember settings','Запоминать настройки','Sozlamalarni saqlash')};
     for (const b of document.querySelectorAll('[data-choice]')) {
@@ -66,6 +66,10 @@ window.ILPrivacy = (() => {
       'Account created. Stails uses Render to store and synchronise your library. Below are your rights and how to exercise them.',
       'Аккаунт создан. Stails использует Render для хранения и синхронизации библиотеки. Ниже указаны ваши права и способы ими воспользоваться.',
       'Hisob yaratildi. Stails kutubxonani saqlash va sinxronlash uchun Render xizmatidan foydalanadi. Huquqlaringiz quyida keltirilgan.');
+    $('termsLabel').textContent = t('I accept the', 'Я принимаю', 'Quyidagilarga roziman');
+    $('termsLink').textContent = t('Terms of Use', 'условия использования', 'Foydalanish shartlari');
+    $('legalLink').textContent = t('Terms, rights and reports', 'Условия, права и жалобы', 'Shartlar, huquqlar va murojaatlar');
+    for (const id of ['termsLink','legalLink']) $(id).href = '/legal.html?lang=' + lang.value;
     $('pauseNotice').textContent = t('New accounts are paused while we verify hosting. Guest reading is available.','Регистрация на паузе до проверки размещения данных. Можно читать без входа.','Ma’lumotlar saqlanadigan joy tekshirilmoqda. Ro‘yxatdan o‘tish vaqtincha yopiq. Mehmon sifatida o‘qish mumkin.');
     $('policyText').replaceChildren();
     function section(title, text) {
@@ -94,9 +98,9 @@ window.ILPrivacy = (() => {
           : t('PostgreSQL is connected. Region pending verification.', 'PostgreSQL подключена. Регион уточняется.', 'PostgreSQL ulangan. Hudud tekshirilmoqda.')));
     }
     section(t('Hosting and other services','Хостинг и внешние службы','Hosting va tashqi xizmatlar'),t(
-      'Render processes network requests. Hosting logs and backups may persist under provider policies. Book requests may send a book number to Project Gutenberg. Dictionary lookups may send the word to DictionaryAPI and MyMemory. Pronunciation can connect to an audio provider. If AI is enabled, Anthropic receives chat messages or dictionary excerpts and reading context.',
-      'Render обрабатывает сетевые запросы. Сроки хранения журналов и резервных копий зависят от хостинга. При открытии книги её номер может передаваться Project Gutenberg, при переводе слово — DictionaryAPI и MyMemory. Озвучивание может подключаться к звуковому сервису. При включённом ИИ Anthropic получает сообщения или отрывки для перевода и контекст чтения.',
-      'Render tarmoq so‘rovlarini qayta ishlaydi. Jurnallar va zaxira nusxalari hosting qoidalariga ko‘ra saqlanishi mumkin. Kitob raqami Project Gutenberg’ga, lug‘atdagi so‘z DictionaryAPI va MyMemory’ga yuborilishi mumkin. Talaffuz uchun audio xizmat ulanadi. AI yoqilganida Anthropic xabarlar yoki tarjima parchalarini va o‘qish kontekstini oladi.'));
+      'Render hosts the site and database. Cloudflare delivers network traffic. Hosting logs and backup retention depend on the provider. The dictionary uses a local copy. The reading guide works in this browser. No passages are sent to a translation or AI service.',
+      'Сайт и базу обслуживает Render. Трафик проходит через Cloudflare. Срок хранения журналов и резервных копий зависит от провайдера. Словарь работает с локальной копией, помощник работает в браузере. Фрагменты книг не отправляются сервисам перевода или ИИ.',
+      'Sayt va bazani Render joylashtiradi. Trafik Cloudflare orqali o‘tadi. Jurnal va zaxira nusxalarining saqlanish muddati provayderga bog‘liq. Lug‘at mahalliy nusxadan foydalanadi, yordamchi brauzerda ishlaydi. Matn tashqi tarjima yoki AI xizmatiga yuborilmaydi.'));
     section(t('Your rights','Ваши права','Huquqlaringiz'), t(
       'Open My Library → Privacy & cookies to change your choice, download your data or withdraw consent and delete your account. For access, correction, restriction or withdrawal, contact the operator below. Never email your password.',
       'В разделе My Library → Privacy & cookies можно изменить выбор, скачать данные, отозвать согласие и удалить аккаунт. По вопросам доступа, исправления, ограничения обработки или отзыва согласия напишите оператору. Не отправляйте пароль.',
@@ -125,5 +129,12 @@ window.ILPrivacy = (() => {
   };
   addEventListener('storage', event => { if (event.key === key) update(); });
   update();
-  return { device, authLabels, registrationNotice, setStorage(value) { storage = value; draw(); } };
+  function changeNotice(method, timestamp) {
+    const label = method === 'DELETE'
+      ? t('Yozuv o‘chirildi','Запись удалена','Record deleted')
+      : t('Kutubxona ma’lumotlari saqlandi','Изменения в библиотеке сохранены','Library changes saved');
+    $('changeNotice').textContent = label + ' · ' + new Date(timestamp).toLocaleString();
+    $('changeNotice').hidden = false;
+  }
+  return { device, changeNotice, authLabels, registrationNotice, setStorage(value) { storage = value; draw(); } };
 })();

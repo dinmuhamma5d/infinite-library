@@ -3,11 +3,11 @@
 An immersive 3D gothic library (Three.js) joined to a working reading app.
 
 - **3D library**: a glass-domed rotunda with three galleries and nine wings (Science, Computing, History, Philosophy, Literature, Mathematics, Art, Personal, Forbidden Archives). WASD + mouse, touch joystick, bloom, MSAA, shadows, Low/Medium/High/Ultra presets.
-- **Catalog**: 150 curated public-domain books, plus search across the full Project Gutenberg catalog (~78,000 texts). Any plain-text book is fetched, split into chapters and cached on demand.
+- **Catalog**: eight reviewed English editions, served from a hash-checked local allowlist. [Release and review guide in Russian](UPDATE-RU.md).
 - **Immersive Reading Room** (default reader): sit at a desk or stand at a lectern; the open book is real HTML text laid onto a 3D book with exact perspective, with animated and draggable page turns, page numbers, bookmarks (ribbon), adjustable typeface, size, line spacing, paper and cover. The window stays in view while you read: 10 sceneries (mountains, ocean, Japanese garden, forest cabin, city, European town, snowy peaks, lake, space, fantasy) × 10 weathers (sunny, rainy, snowy, thunderstorm, foggy, sunset, starry night, spring, autumn, ocean breeze), with time of day, intensity, smooth transitions, rain on the glass, lightning, and synthesised ambient sound (rain, wind, waves, fire, snowstorm, forest, insects, thunder) with per-channel volume. Settings and position are saved per account.
 - **Text view**: contents, progress, bookmarks, notes, in-book search, collections, recently opened.
 - **Accounts**: email + password (scrypt), sessions, per-user data in PostgreSQL.
-- **AI Librarian**: Claude via the Anthropic API when `ANTHROPIC_API_KEY` is set; otherwise a clearly labelled demo librarian.
+- **Librarian**: local recommendations and text summaries in the browser.
 - **Knowledge Universe**: subjects, books, authors and ideas as a zoomable graph.
 
 ## Run locally
@@ -21,15 +21,13 @@ DATABASE_URL=postgres://user:pass@localhost/il npm start   # without DATABASE_UR
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `IL_REGISTRATION` | Set to `disabled` to pause new accounts. Existing users can still sign in. On the production hostname, leaving it unset or setting `enabled` also requires the Frankfurt checks below. |
-| `ANTHROPIC_API_KEY` | optional, turns on the AI librarian |
-| `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
 
-All book texts are public domain in the United States and come from [Project Gutenberg](https://www.gutenberg.org).
+See [edition records](data/reviewed.json) for bibliographic sources, contributors, checks and hashes. All age labels are editorial judgements. A source-country public-domain label alone does not settle local rights.
 
 ## Privacy and release checks
 Use **My Library → Privacy & cookies** to manage optional preferences, download the account JSON or withdraw consent and delete the account. The browser keeps the choice for 180 days. Deletion removes active records including all sessions. Confirm backup and log retention separately with the provider.
 
-New accounts require both an adult declaration with consent and a separate transfer agreement. Each accepted notice version and timestamp are recorded. Production checks the app hostname, private database connection and matching database/user names from the original Frankfurt blueprint. It compares the service’s outbound country against Germany using a single request from the server to its own Cloudflare trace endpoint. A missing country pauses signup and triggers a retry after 60 seconds. A conflicting region prevents signup. This is a technical inference, not a Render dashboard attestation. See [Render private database connections](https://render.com/docs/postgresql-creating-connecting).
+New accounts require an adult declaration with consent, a separate transfer agreement and acceptance of the terms. Each accepted notice version and timestamp are recorded. Production checks the app hostname, private database connection and matching database/user names from the original Frankfurt blueprint. It compares the service’s outbound country against Germany using a single request from the server to its own Cloudflare trace endpoint. A missing country pauses signup and triggers a retry after 60 seconds. A conflicting region prevents signup. This is a technical inference, not a Render dashboard attestation. See [Render private database connections](https://render.com/docs/postgresql-creating-connecting).
 
 Verify the actual service, PostgreSQL, backup and log regions in Render, the processing basis and recipients, the operator address, and local rights to the books when reviewing compliance. Check [Uzbekistan law on personal data](https://lex.uz/docs/4396428) and [Resolution 415](https://lex.uz/uz/docs/-8369688). Update the notice in all three languages, its policy version on the server and client, and asset versions in index.html when terms change.
 
@@ -48,9 +46,7 @@ The open reading copy, shelf books, lanterns, bookcase, writing desk and armchai
 
 ## Dictionary
 Press and hold a word while reading (or right-click / double-click it) for its meaning and translation.
-English → Russian comes from the Russian Wiktionary (CC BY-SA, see `data/README.md`); English definitions and
-pronunciation from the Free Dictionary API (dictionaryapi.dev). With `ANTHROPIC_API_KEY` set, Claude adds a
-translation that fits the sentence; other target languages use MyMemory's free API.
+English → Russian uses a local adaptation of the Russian Wiktionary (CC BY-SA 4.0, see data/README.md). Lookup only sends the selected word to this service. The app does not send the surrounding passage or messages to an external AI service.
 
 ## Music & sounds
 The ♪ button (library top bar and reading room) opens one panel for everything you hear: master volume and mute,

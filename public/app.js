@@ -5,17 +5,6 @@ const ROOMS = window.IL_ROOMS, BOOKS = window.IL_BOOKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const book = id => BOOKS.find(b => b.id === id);
-const ROOM_HINTS = [['forbidden', /horror|ghost|vampire|gothic|supernatural|occult/], ['science', /science|biology|physics|chemistry|astronomy|geology|natural history|evolution|zoology|botany|medicine/], ['cs', /computer|logic|machin|invent|technology|engineering|telegraph/], ['math', /mathemat|arithmetic|geometry|algebra|calculus|puzzle/], ['history', /history|war|biography|travel|exploration|ancient/], ['philosophy', /philosoph|ethic|religio|politic|psycholog|stoic/], ['art', /\bart\b|painting|architecture|music|sculpture|drawing|design/]];
-function guessRoom(text) { const t = (text || '').toLowerCase(); for (const [r, rx] of ROOM_HINTS) if (rx.test(t)) return r; return 'literature'; }
-// Make an online catalog book known to the whole app (catalog cards, reader, 3D personal shelf).
-function registerBook(m) {
-  if (!m || !m.id) return null; let b = book(m.id); if (b) return b;
-  const subj = (m.subjects || []).concat(m.shelves || []);
-  b = { id: String(m.id), room: m.room || guessRoom(subj.join(' ')), title: m.title || 'Book #' + m.id, author: m.author || 'Unknown', year: m.year ?? null,
-    desc: m.desc || (subj.length ? 'Subjects: ' + subj.slice(0, 4).join('; ') + '.' : 'A public-domain book from Project Gutenberg.'), concepts: [], online: true, lang: m.lang || '' };
-  BOOKS.push(b); return b;
-}
-const metaOf = id => { const b = book(id); return b && b.online ? { title: b.title, author: b.author, room: b.room, desc: b.desc, lang: b.lang } : {}; };
 let sessionTag = '';
 const accounts = 'BroadcastChannel' in window ? new BroadcastChannel('il_account') : null;
 function resetAccount(notify = false) {
@@ -60,7 +49,7 @@ const Store = {
   mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
-    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.2';
+    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.3';
       this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();
@@ -73,18 +62,17 @@ const Store = {
       this.guestKeys = new Set();
       this.docs = new Map(docs.map(d => [d.id, d.data])); this.name = this.user.name; this.mode = 'db';
       for (const [k, v] of guest) if (!this.docs.has(k)) this.set(k, v); // keep what was done before signing in
-      for (const [, v] of this.docs) if (v && v.bookId && !book(v.bookId)) registerBook({ id: v.bookId, ...(v.meta || {}) });
       this.emit();
     } catch (e) { this.mode = 'offline'; this.emit(); toast('Could not load your saved library.'); }
   },
   set(id, data) {
-    if (data && data.bookId && !data.meta && book(data.bookId)?.online) data = { ...data, meta: metaOf(data.bookId) };
     this.docs.set(id, data); if (this.mode === 'guest') this.guestKeys.add(id); this.emit(); if (this.mode === 'db') this.push('PUT', id, data);
   },
   del(id) { this.docs.delete(id); this.guestKeys.delete(id); this.emit(); if (this.mode === 'db') this.push('DELETE', id); },
   push(method, id, data) {
     const prev = this.chains.get(id) || Promise.resolve();
     const next = prev.then(() => api('/api/docs/' + encodeURIComponent(id), { method, keepalive: document.hidden, body: method === 'PUT' ? JSON.stringify(data) : '{}' }))
+      .then(result => ILPrivacy.changeNotice(method, result.changedAt))
       .catch(e => { if (e.status === 401) { if (this.mode === 'db') { this.mode = 'guest'; this.user = null; this.docs = new Map(); this.guestKeys = new Set(); this.emit(); toast('Your session ended. Sign in again to keep saving.'); } } else toast(e.message === 'Your library storage is full.' ? e.message : 'A change could not be saved.'); });
     this.chains.set(id, next);
     next.finally(() => { if (this.chains.get(id) === next) this.chains.delete(id); });
@@ -397,29 +385,8 @@ let activeRoom = '', authorF = '';
 const authors = [...new Set(BOOKS.filter(b => !b.online).map(b => b.author))].sort((a, b) => a.split(' ').pop().localeCompare(b.split(' ').pop()));
 $('#author').innerHTML += authors.map(a => `<option>${esc(a)}</option>`).join('');
 $('#author').onchange = e => { authorF = e.target.value; renderCatalog(); };
-$('#q').oninput = () => renderCatalog(); $('#sort').onchange = () => renderCatalog(); $('#lang').onchange = () => { lastQ = null; renderCatalog(); };
-const RU = { 'толстой': 'tolstoy', 'достоевский': 'dostoyevsky', 'чехов': 'chekhov', 'пушкин': 'pushkin', 'гоголь': 'gogol', 'тургенев': 'turgenev', 'лермонтов': 'lermontov', 'шекспир': 'shakespeare', 'диккенс': 'dickens', 'дюма': 'dumas', 'гюго': 'hugo', 'жюль верн': 'jules verne', 'верн': 'verne', 'дарвин': 'darwin', 'платон': 'plato', 'аристотель': 'aristotle', 'гомер': 'homer', 'данте': 'dante', 'гёте': 'goethe', 'гете': 'goethe', 'кафка': 'kafka', 'уайльд': 'wilde', 'по': 'poe', 'конан дойл': 'conan doyle', 'марк твен': 'mark twain', 'ницше': 'nietzsche', 'кант': 'kant', 'война и мир': 'war and peace', 'преступление и наказание': 'crime and punishment', 'анна каренина': 'anna karenina' };
-const TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
-function latin(q) { const l = q.toLowerCase().trim(); if (!/[а-яё]/.test(l)) return null; if (RU[l]) return RU[l]; return l.split(/\s+/).map(w => RU[w] || w.replace(/ий$/, 'y').replace(/[а-яё]/g, c => TR[c] ?? c)).join(' '); }
-let lastQ = null, onT = null, onCtl = null;
-function onlineSearch(q) {
-  const box = $('#online'), lang = $('#lang').value, key = q + '|' + lang;
-  if (key === lastQ) return; lastQ = key; clearTimeout(onT); if (onCtl) onCtl.abort();
-  if (q.length < 2) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="sec"><h2>Project Gutenberg</h2><span class="count">Searching…</span></div>`;
-  onT = setTimeout(async () => {
-    onCtl = new AbortController(); const alt = latin(q);
-    try {
-      const go = query => api('/api/search?' + new URLSearchParams({ q: query, lang, limit: 40 }), { signal: onCtl.signal });
-      let r = await go(q); if (!r.results.length && alt) r = await go(alt);
-      if (!r.results.length && lang !== 'all') { const r2 = await go(alt || q).catch(() => null); if (r2) r = r2; }
-      const res = r.results.filter(m => !BOOKS.some(b => b.id === m.id && !b.online));
-      res.forEach(registerBook);
-      box.innerHTML = `<div class="sec"><h2>Project Gutenberg</h2><span class="count">${r.total.toLocaleString()} match${r.total === 1 ? '' : 'es'}${r.total > 40 ? ' · showing the best 40' : ''}${alt && r.results.length ? ' · searched for “' + esc(alt) + '”' : ''}</span></div>` +
-        (res.length ? `<div class="grid">${res.map(m => card(book(m.id))).join('')}</div>` : `<div class="empty">No public-domain books found for “${esc(q)}”. Books still under copyright (most published after 1930) are not on Project Gutenberg.</div>`);
-    } catch (e) { if (e.name !== 'AbortError') box.innerHTML = `<div class="empty">The online catalog could not be reached (${esc(e.message)}).</div>`; }
-  }, 350);
-}
+$('#q').oninput = () => renderCatalog(); $('#sort').onchange = () => renderCatalog();
+const aliases = { 'алиса':'alice','остин':'austen','эмма':'emma','дарвин':'darwin','кэрролл':'carroll','уэллс':'wells','машина времени':'time machine','логика':'logic' };
 function renderCats() {
   const counts = {}; BOOKS.forEach(b => { if (!b.online) counts[b.room] = (counts[b.room] || 0) + 1; });
   $('#cats').innerHTML = `<button class="chip" data-r="" aria-pressed="${!activeRoom}">All subjects</button>` + ROOMS.filter(r => counts[r.id]).map(r => `<button class="chip" data-r="${r.id}" aria-pressed="${activeRoom === r.id}"><i style="background:${r.color}"></i>${esc(r.short)} <span class="muted">${counts[r.id]}</span></button>`).join('');
@@ -427,7 +394,7 @@ function renderCats() {
 $('#cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; activeRoom = b.dataset.r; renderCatalog(); };
 function card(b, small) {
   const p = progressOf(b.id);
-  return `<button class="bk" data-b="${b.id}"><div class="cov">${coverHTML(b)}</div>${p ? `<div class="prog"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}<b>${esc(b.title)}</b><span>${esc(b.author)}${small || b.year == null ? '' : ' · ' + yearStr(b.year)}</span></button>`;
+  return `<button class="bk" data-b="${b.id}"><div class="cov">${coverHTML(b)}</div>${p ? `<div class="prog"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}<b>${esc(b.title)}</b><span>${b.age}+ · ${esc(b.author)}${small || b.year == null ? '' : ' · ' + yearStr(b.year)}</span></button>`;
 }
 function matches(b, q) {
   if (!q) return true; const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name).toLowerCase();
@@ -435,13 +402,13 @@ function matches(b, q) {
 }
 function renderCatalog() {
   renderCats();
-  const q = $('#q').value.trim(), sort = $('#sort').value;
+  const raw = $('#q').value.trim().toLowerCase(), q = aliases[raw] || raw, sort = $('#sort').value;
   let list = BOOKS.filter(b => !b.online && (!activeRoom || b.room === activeRoom) && (!authorF || b.author === authorF) && matches(b, q));
   const order = ROOMS.map(r => r.id);
   list.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => a.year - b.year : (a, b) => order.indexOf(a.room) - order.indexOf(b.room));
-  $('#grid').innerHTML = list.length ? list.map(b => card(b)).join('') : `<div class="empty">Nothing on our curated shelves matches${q ? ' — see the online catalog below' : ''}.</div>`;
+  $('#grid').innerHTML = list.length ? list.map(b => card(b)).join('') : '<div class="empty">No matching titles in this collection.</div>';
   $('#count').textContent = `${list.length} of ${BOOKS.filter(b => !b.online).length} on our shelves`;
-  onlineSearch(q);
+  $('#catSize').textContent = BOOKS.length;
   const rec = recent().slice(0, 10).map(h => book(h.bookId)).filter(Boolean);
   $('#contRow').innerHTML = rec.length ? `<div class="sec"><h2>Continue reading</h2></div><div class="shelf">${rec.map(b => card(b, true)).join('')}</div>` : '';
 }
@@ -454,7 +421,7 @@ function openDetail(id) {
     <div class="cov">${coverHTML(b)}</div>
     <div><h2>${esc(b.title)}</h2><div class="by">${esc(b.author)}${b.year != null ? ' · ' + yearStr(b.year) : ''}</div>
     <p>${esc(b.desc)}</p>
-    <div class="tags">${b.online ? `<span class="tag">Online · Project Gutenberg</span>${b.lang ? `<span class="tag">${esc(b.lang)}</span>` : ''}` : `<span class="tag" style="border-color:${r.color}">${esc(r.name)}</span>`}${b.concepts.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</div>
+    <div class="tags"><span class="tag">${b.age}+</span><span class="tag" style="border-color:${r.color}">${esc(r.name)}</span>${b.concepts.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</div>
     ${p ? `<div class="prog" style="margin-bottom:6px"><i style="width:${Math.round(p.pct * 100)}%"></i></div><div class="muted" style="font-size:13px;margin-bottom:12px">${Math.round(p.pct * 100)}% read · ${esc(p.chTitle || '')}</div>` : ''}
     <div class="acts">
       <button class="btn pri" data-a="read">${p ? 'Continue reading' : 'Start reading'}</button>
@@ -467,7 +434,7 @@ function openDetail(id) {
       <select id="dColl" aria-label="Add to collection"><option value="">Add to a collection…</option>${colls.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${(c.books || []).includes(id) ? ' ✓' : ''}</option>`).join('')}<option value="__new">New collection…</option></select>
       <input type="text" id="dNew" class="hidden" placeholder="Collection name" maxlength="60"><button class="btn hidden" id="dNewOk">Create</button>
     </div>
-    <p class="muted" style="font:13px var(--sans);margin-top:14px">Public domain · text from <a href="https://www.gutenberg.org/ebooks/${b.id}" style="color:var(--gold)">Project Gutenberg #${b.id}</a></p></div>`;
+    <p class="muted" style="font:13px var(--sans);margin-top:14px">English · ${b.age}+ · <a href="/legal.html?book=${b.id}#report" target="_blank" rel="noopener">Report this edition</a></p></div>`;
   $('#detail').classList.remove('hidden');
   $('#dColl').onchange = e => { const v = e.target.value; if (v === '__new') { $('#dNew').classList.remove('hidden'); $('#dNewOk').classList.remove('hidden'); $('#dNew').focus(); } else if (v) { toggleInColl(v, id); openDetail(id); } };
   $('#dNewOk').onclick = () => { const n = $('#dNew').value.trim(); if (!n) return; const cid = 'c_' + rid(); Store.set(cid, { type: 'collection', name: n, books: [id], at: Date.now() }); toast('Created “' + n + '”'); openDetail(id); };
@@ -493,7 +460,8 @@ const cache = new Map();
 let R = null, rsize = 20, saveT = null;
 async function loadBook(id, onProg) {
   if (cache.has(id)) return cache.get(id);
-  const b = book(id); const res = await fetch(b && !b.online ? 'books/' + id + '.json' : '/api/text/' + id);
+  if (!book(id)) throw new Error('Edition unavailable.');
+  const res = await fetch('/api/text/' + id, { cache: 'no-store' });
   if (!res.ok) { let m = 'HTTP ' + res.status; try { m = (await res.json()).error || m; } catch (_) {} throw new Error(m); }
   let text;
   if (res.body && res.body.getReader) {
@@ -564,7 +532,14 @@ function beginFlight(b, alreadyOpen) {
   }};
 }
 async function openReader(id, opts = {}) {
-  let b = book(id); if (!b) { try { b = registerBook(await api('/api/book/' + id)); } catch (_) { return toast('Book not found.'); } }
+  const b = book(id);
+  if (!b) return toast('This edition is no longer available.');
+  if (b.age === 18 && !Store.user) {
+    closeDetail();
+    $('#authBtn').click();
+    $('#authSub').textContent = '18+ · Please sign in with an adult account to read this edition.';
+    return;
+  }
   if (worldReady) World.pause();
   flight?.stop();
   const immersive=window.RoomBook && opts.mode !== 'text' && (opts.mode === 'room' || Store.get('prefs')?.reader !== 'text') && opts.hit == null;
@@ -651,7 +626,7 @@ function goChapter(i, pi, hit) {
   if (i === d.chapters.length - 1) {
     const end = document.createElement('div'); end.className = 'end';
     const more = d.total_chapters > d.chapters.length;
-    end.innerHTML = more ? `This edition includes the first ${d.chapters.length} of ${d.total_chapters} sections (${d.words.toLocaleString()} of ${d.all_words.toLocaleString()} words). The full public-domain text is at <a href="https://www.gutenberg.org/ebooks/${R.id}" style="color:var(--gold)">Project Gutenberg</a>.` : `The end. Source: <a href="https://www.gutenberg.org/ebooks/${R.id}" style="color:var(--gold)">Project Gutenberg #${R.id}</a>, public domain.`;
+    end.textContent = more ? 'End of this selection.' : 'The end.';
     art.appendChild(end);
   }
   $$('#toc button[data-ch]:not(.bmk)').forEach(b => b.setAttribute('aria-current', +b.dataset.ch === i));
@@ -740,11 +715,11 @@ function renderMine() {
   $('#stats').innerHTML = [[saved.length, 'books on your shelf'], [hist.length, 'books opened'], [finished, 'finished'], [marks.length, 'bookmarks'], [notes.length, 'notes']].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
   $('#storeNote').innerHTML = Store.mode === 'db' ? '' : Store.mode === 'pending' ? `<div class="notice">Connecting to your account…</div>` : `<div class="notice">You are browsing as a guest, so nothing is saved yet. <button class="btn pri" style="margin-left:8px" onclick="document.getElementById('authBtn').click()">Sign in</button></div>`;
   $('#mineSub').textContent = Store.mode === 'db' ? `Saved to ${Store.name ? Store.name + '’s' : 'your'} account. Only you can see it.` : 'Your shelf, your notes, your reading life.';
-  const body = $('#mbody'); const bookRow = (id, extra, act) => { const b = book(id); if (!b) return ''; return `<div class="item"><div style="width:52px;flex:none" class="cov">${coverHTML(b)}</div><div class="tx"><b>${esc(b.title)}</b> <span class="muted">· ${esc(b.author)}</span>${extra || ''}</div>${act || ''}<button class="btn" data-open="${b.id}">Read</button></div>`; };
-  if (mtab === 'saved') body.innerHTML = saved.length ? `<div class="grid">${saved.map(s => book(s.bookId) && card(book(s.bookId))).join('')}</div>` : `<div class="empty">Your shelf is empty. Open any book and choose “Save to my shelf” — it will also appear in the Personal Library in 3D.</div>`;
+  const body = $('#mbody'); const bookRow = (id, extra, act) => { const b = book(id); if (!b) return '<div class="item">Edition withdrawn</div>'; return `<div class="item"><div style="width:52px;flex:none" class="cov">${coverHTML(b)}</div><div class="tx"><b>${esc(b.title)}</b> <span class="muted">· ${esc(b.author)}</span>${extra || ''}</div>${act || ''}<button class="btn" data-open="${b.id}">Read</button></div>`; };
+  if (mtab === 'saved') body.innerHTML = saved.length ? `<div class="grid">${saved.map(s => book(s.bookId) ? card(book(s.bookId)) : `<div class="item">Edition withdrawn <button class="btn" data-del="${esc(s.id)}">Remove</button></div>`).join('')}</div>` : `<div class="empty">Your shelf is empty. Open any book and choose “Save to my shelf” — it will also appear in the Personal Library in 3D.</div>`;
   if (mtab === 'history') body.innerHTML = hist.length ? `<div class="list">${hist.map(h => { const p = progressOf(h.bookId); return bookRow(h.bookId, `<div class="muted" style="font-size:13px;margin-top:4px">Opened ${when(h.at)}${p ? ' · ' + Math.round(p.pct * 100) + '% · ' + esc(p.chTitle || '') : ''}</div>${p ? `<div class="prog" style="margin-top:6px"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}`); }).join('')}</div>` : `<div class="empty">Books you open will be listed here.</div>`;
   if (mtab === 'bookmarks') body.innerHTML = marks.length ? `<div class="list">${marks.map(m => { const b = book(m.bookId); return b ? `<div class="item"><div class="tx"><b>${esc(b.title)}</b><p>${esc(m.label)}</p><small>${when(m.at)}</small></div><button class="btn" data-goto="${m.bookId}" data-ch="${m.ch}" data-pi="${m.pi}">Open</button><button class="btn icon ghost" data-del="${esc(m.id)}" aria-label="Delete bookmark">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ❑ button while reading to mark a place.</div>`;
-  if (mtab === 'notes') body.innerHTML = notes.length ? `<div class="list">${notes.map(n => { const b = book(n.bookId); return b ? `<div class="item"><div class="tx"><small>${esc(b.title)} · ${esc(n.chTitle)} · ${when(n.at)}</small><p>${esc(n.text)}</p></div><button class="btn" data-goto="${n.bookId}" data-ch="${n.ch}" data-pi="${n.pi}">Open</button><button class="btn icon ghost" data-del="${esc(n.id)}" aria-label="Delete note">✕</button></div>` : ''; }).join('')}</div>` : `<div class="empty">Use the ✎ button while reading to write notes on a passage.</div>`;
+  if (mtab === 'notes') body.innerHTML = notes.length ? `<div class="list">${notes.map(n => { const b = book(n.bookId); return b ? `<div class="item"><div class="tx"><small>${esc(b.title)} · ${esc(n.chTitle)} · ${when(n.at)}</small><p>${esc(n.text)}</p></div><button class="btn" data-goto="${n.bookId}" data-ch="${n.ch}" data-pi="${n.pi}">Open</button><button class="btn icon ghost" data-del="${esc(n.id)}" aria-label="Delete note">✕</button></div>` : `<div class="item"><div class="tx"><small>Edition withdrawn · ${when(n.at)}</small><p>${esc(n.text)}</p></div><button class="btn" data-del="${esc(n.id)}">Delete note</button></div>`; }).join('')}</div>` : `<div class="empty">Use the ✎ button while reading to write notes on a passage.</div>`;
   if (mtab === 'words') {
     const vs = Store.all('v_').sort((a, b) => b.at - a.at);
     body.innerHTML = vs.length ? `<div class="list">${vs.map(v => { const b = book(v.bookId); return `<div class="item"><div class="tx"><b style="font:600 18px var(--serif)">${esc(v.word)}</b> ${v.phonetic ? `<span class="muted" style="font-size:13px">${esc(v.phonetic)}</span>` : ''}<p style="margin:2px 0">${esc(v.translation)}${v.alternatives && v.alternatives.length ? ` <span class="muted">· ${v.alternatives.map(esc).join(' · ')}</span>` : ''}</p>${v.ctx ? `<small style="font-style:italic">“${esc(v.ctx.slice(0, 160))}”</small><br>` : ''}<small>${b ? esc(b.title) + ' · ' : ''}${when(v.at)}</small></div><button class="btn ghost" data-del="${esc(v.id)}">Remove</button></div>`; }).join('')}</div>`
@@ -815,7 +790,7 @@ function uPanel(n) {
   p.classList.remove('hidden');
   const nb = [...n.nb]; const li = arr => `<ul>${arr.map(x => `<li><button data-n="${esc(x.id)}">${x.type === 'book' ? '▪' : x.type === 'author' ? '◆' : x.type === 'room' ? '●' : '·'} ${esc(x.label)}</button></li>`).join('')}</ul>`;
   let h = `<button data-back class="uback">← Back</button><div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(n.label)}</h3><button class="btn icon ghost" data-close aria-label="Close" style="color:#e9cf93;border-color:rgba(212,168,87,.3)">✕</button></div>`;
-  if (n.type === 'book') { const b = n.book; h += `<div class="k">${esc(b.author)}${b.year != null ? ' · ' + yearStr(b.year) : ''} · ${esc(room(b.room).name)}</div><p>${esc(b.desc)}</p><div class="acts"><button class="btn pri" data-read="${b.id}">Read</button><button class="btn" data-det="${b.id}" style="background:transparent;color:#efe6d4">Details</button></div><div class="k" style="margin-top:14px">Author and subject</div>${li(nb.filter(x => x.type !== 'concept'))}<div class="k">Ideas in this book</div>${li(nb.filter(x => x.type === 'concept'))}`;
+  if (n.type === 'book') { const b = n.book; h += `<div class="k">${b.age}+ · ${esc(b.author)}${b.year != null ? ' · ' + yearStr(b.year) : ''} · ${esc(room(b.room).name)}</div><p>${esc(b.desc)}</p><div class="acts"><button class="btn pri" data-read="${b.id}">Read</button><button class="btn" data-det="${b.id}" style="background:transparent;color:#efe6d4">Details</button></div><div class="k" style="margin-top:14px">Author and subject</div>${li(nb.filter(x => x.type !== 'concept'))}<div class="k">Ideas in this book</div>${li(nb.filter(x => x.type === 'concept'))}`;
     const rel = new Map(); nb.filter(x => x.type === 'concept').forEach(c => c.nb.forEach(o => { if (o.type === 'book' && o !== n) rel.set(o, (rel.get(o) || 0) + 1); }));
     const top = [...rel.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]); if (top.length) h += `<div class="k">Connected books</div>${li(top)}`; }
   else if (n.type === 'room') h += `<div class="k">Subject region · ${nb.length} books</div><p>${esc(n.room.blurb)}</p>${li(nb)}<button class="btn" data-walk="${n.room.id}" style="background:transparent;color:#efe6d4">Walk to this wing in 3D</button>`;
@@ -836,11 +811,10 @@ $('#upanel').onclick = e => {
 
 // ---------- librarian ----------
 const Chat = { msgs: [], sample: undefined, busy: false, ctrl: null };
-async function getSample() { return Store.ai && Store.user ? true : null; }
-function setMode() { const m = $('#mode'); const on = Store.ai && !Chat.demoForced; m.textContent = on ? (Store.user ? 'AI · Claude' : 'AI · sign in') : 'Demo mode'; m.classList.toggle('on', on && !!Store.user); m.title = on ? 'Answers come from Claude through the Anthropic API.' : 'No AI key is configured on this server, so a built-in, rule-based librarian answers.'; }
+function setMode() { $('#mode').textContent = 'Local guide'; $('#mode').title = 'Runs entirely in your browser.'; }
 function updateChatCtx() { const c = $('#ctx'); c.textContent = R && R.data ? `Reading: ${R.b.title} — ${R.data.chapters[R.ch || 0].t}` : 'Ask about any book in the catalog, an idea, or how subjects connect.'; }
 function openChat(o = {}) {
-  $('#chat').classList.remove('hidden'); updateChatCtx(); getSample();
+  $('#chat').classList.remove('hidden'); updateChatCtx();
   if (!Chat.msgs.length && !$('#msgs').children.length) greet();
   if (o.prompt) send(o.prompt);
   else $('#cin').focus();
@@ -851,7 +825,7 @@ $('#chatX').onclick = closeChat;
 function greet() {
   const d = addMsg('a', 'Welcome to the Infinite Library. I can recommend books from our shelves, explain hard ideas, summarise chapters, answer questions about what you are reading, and trace connections between subjects.');
   const s = document.createElement('div'); s.className = 'sugg';
-  ['I like strange ideas about space and dimensions', 'Summarise the chapter I am reading', 'How are logic and computing connected here?', 'What should I read after Frankenstein?'].forEach(t => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => send(t); s.appendChild(b); });
+  ['I like strange ideas about space and dimensions', 'Summarise the chapter I am reading', 'How are logic and computing connected here?', 'What should I read after Emma?'].forEach(t => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => send(t); s.appendChild(b); });
   d.appendChild(s);
 }
 function addMsg(who, text) {
@@ -888,18 +862,11 @@ async function send(text) {
   addMsg('u', text); Chat.msgs.push({ role: 'user', content: text });
   const out = addMsg('a', '…'); Chat.busy = true; $('#csend').disabled = true;
   try {
-    if (!Store.ai || Chat.demoForced) { const r = await demoAnswer(text); fillMsg(out, r); Chat.msgs.push({ role: 'assistant', content: r }); return; }
-    if (!Store.user) { const r = await demoAnswer(text); fillMsg(out, 'Sign in to talk with the AI librarian. Meanwhile, the demo librarian answers:\n\n' + r); return; }
-    let t = 0; const tick = setInterval(() => fillMsg(out, 'Searching the stacks' + '.'.repeat(1 + (t++ % 3))), 500);
-    let res; try { res = await api('/api/librarian', { method: 'POST', body: JSON.stringify({ messages: Chat.msgs.slice(-12), context: context() }) }); } finally { clearInterval(tick); }
-    (res.text.match(/\[\[(\d+)\]\]/g) || []).forEach(m => { const id = m.slice(2, -2); if (!book(id)) api('/api/book/' + id).then(x => { registerBook(x); fillMsg(out, res.text); }).catch(() => {}); });
-    fillMsg(out, res.text || '(no answer)'); Chat.msgs.push({ role: 'assistant', content: res.text || '' });
-    (res.actions || []).forEach(a => { if (a.type === 'open') openReader(a.bookId, { chapter: a.index ?? undefined, origin: view }); });
-  } catch (e) {
-    if (e.body && e.body.demo) { Store.ai = false; setMode(); const r = await demoAnswer(text); fillMsg(out, r); }
-    else if (e.status === 401) { Store.user = null; fillMsg(out, 'Please sign in to use the AI librarian.'); }
-    else fillMsg(out, 'Something went wrong while answering: ' + e.message + '. You can try again.');
-  } finally { Chat.busy = false; $('#csend').disabled = false; $('#msgs').scrollTop = 1e9; }
+    const r = await demoAnswer(text);
+    fillMsg(out, r);
+    Chat.msgs.push({ role: 'assistant', content: r });
+  } catch (e) { fillMsg(out, e.message); }
+  finally { Chat.busy = false; $('#csend').disabled = false; $('#msgs').scrollTop = 1e9; }
 }
 
 // demo librarian: rule-based, works offline, clearly labelled
@@ -915,7 +882,7 @@ function summarize(paras, n) {
 async function demoAnswer(q) {
   const ql = q.toLowerCase(), ws = terms(q);
   const named = BOOKS.filter(b => ql.includes(b.title.toLowerCase().split(/[:,]/)[0].replace(/^the /, '')) || ql.includes(b.author.toLowerCase().split(' ').pop()));
-  const tag = '(Demo mode — a built-in librarian, not AI.)\n\n';
+  const tag = '';
   if (/summar|recap|what happens|gist/.test(ql)) {
     const target = named[0] || (R && R.b);
     if (!target) return tag + 'Open a book first, or name one — for example “summarise Flatland” — and I will pick out the key sentences of its current section.';
@@ -949,6 +916,9 @@ function authUI() {
   $('#pauseNotice').hidden = !!Store.registration;
   $('#agreeLine').classList.toggle('hidden', !regMode);
   $('#transferLine').classList.toggle('hidden', !regMode);
+  $('#termsLine').classList.toggle('hidden', !regMode);
+  $('#termsAgree').required = regMode;
+  $('#termsAgree').checked = false;
   $('#transfer').required = regMode;
   $('#transfer').checked = false;
   $('#agree').required = regMode;
@@ -979,7 +949,7 @@ $('#authForm').onsubmit = async e => {
   e.preventDefault(); $('#aErr').textContent = ''; $('#aGo').disabled = true;
   try {
     if (Store.guestKeys.size && !$('#importGuest').checked && !confirm('Continue without importing? This tab’s guest changes will be discarded.')) return;
-    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, transfer: $('#transfer').checked, policy: '2026-12-15.2' } : {}) }) });
+    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, transfer: $('#transfer').checked, terms: $('#termsAgree').checked, policy: '2026-12-15.3' } : {}) }) });
     if (regMode) {
       try { sessionStorage.setItem('il_show_notice', '1'); } catch {}
     }
@@ -1009,8 +979,12 @@ $('#removeAccount').onsubmit = async event => {
   event.preventDefault();
   $('#deleteAccount').disabled = true;
   try {
-    await api('/api/account', { method: 'DELETE', body: JSON.stringify({password: $('#confirmPassword').value}) });
-    resetAccount(true);
+    const receipt = await api('/api/account', { method: 'DELETE', body: JSON.stringify({password: $('#confirmPassword').value}) });
+    accounts?.postMessage('changed');
+    document.body.hidden = true;
+    try { sessionStorage.setItem('il_deleted', receipt.deletedAt); }
+    catch { alert('Stails · Account and library deleted from active storage · ' + receipt.deletedAt); }
+    location.replace('/legal.html#receipt');
   } catch (e) { $('#accountError').textContent = e.message; }
   finally { $('#confirmPassword').value = ''; $('#deleteAccount').disabled = false; }
 };

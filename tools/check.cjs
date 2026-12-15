@@ -1,11 +1,14 @@
 const assert = require('node:assert/strict');
 global.window = global;
 require('../public/data.js');
-const books = IL_BOOKS.filter(b => !b.online);
+const books = require('../lib/catalog').books;
+assert(books.length);
+assert.deepEqual(require('fs').readdirSync(require('path').join(__dirname,'../data/books')).sort(),books.map(b=>b.id+'.json').sort());
+assert(!require('fs').existsSync(require('path').join(__dirname,'../public/books')));
 assert.equal(new Set(books.map(b => b.id)).size, books.length);
 for (const b of books) {
   assert(IL_ROOMS.some(r => r.id === b.room), b.id);
-  const text = require('../public/books/' + b.id + '.json');
+  const text = require('../data/books/' + b.id + '.json');
   assert.equal(String(text.id), b.id);
   assert(text.chapters.length && text.chapters.some(c => c.p.length), b.title);
 }

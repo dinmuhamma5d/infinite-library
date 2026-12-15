@@ -35,14 +35,20 @@ async function check(restart) {
   const { policy, registration, storage } = await request('config');
   assert.equal(storage, 'postgres');
   assert(registration);
-  const create = () => ({ email: randomUUID()+'@example.invalid', name: 'Test', password: randomUUID(), adult: true, transfer: true, policy });
+  const create = () => ({ email: randomUUID()+'@example.invalid', name: 'Test', password: randomUUID(), adult: true, transfer: true, terms: true, policy });
   const a = create(), b = create();
   await request('register','POST',{...a, adult:false}, {}, 400);
   await request('register','POST',{...a, policy:''}, {}, 400);
   await request('register','POST',{...a, transfer:false}, {}, 400);
+  await request('register','POST',{...a, terms:false}, {}, 400);
   const one = await request('register','POST',a);
   await request('register','POST',a,{},409);
   const two = await request('register','POST',b);
+  const adult = require('../data/reviewed.json').find(item=>item.age===18);
+  if (adult) {
+    const edition = await request('text/'+adult.id,'GET',null,one);
+    assert.equal(String(edition.id),adult.id);
+  }
   await request('login','POST',{...a, password:b.password},{},401);
   const items = {s_35:{type:'saved',bookId:'35'}, n_a:{type:'note',text:'first account'}, prefs:{theme:'dark'},room:{view:'front'},p_35:{ch:2,pi:3}};
   for (const [id,data] of Object.entries(items)) await request('docs/'+id,'PUT',data,one);
@@ -67,7 +73,8 @@ async function check(restart) {
   assert.deepEqual(Object.fromEntries(profile.docs.map(d=>[d.id,d.data])), items);
   const another = await request('login','POST',a);
   await request('account','DELETE',{password:b.password},again,403);
-  await request('account','DELETE',{password:a.password},again);
+  const receipt = await request('account','DELETE',{password:a.password},again);
+  assert(Number.isFinite(Date.parse(receipt.deletedAt)));
   await request('docs','GET',null,another,401);
   await request('login','POST',a,{},401);
   await request('account','DELETE',{password:b.password},two);
