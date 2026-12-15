@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/privacy.css?v=selected1">
 <link rel="preload" href="/app.js?v=ask7" as="script">
 <link rel="preload" href="/room.js?v=ask5" as="script">
-<link rel="preload" href="/world.js?v=ask5" as="script">
+<link rel="preload" href="/world.js?v=solid1" as="script">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4eee3,#0f0c09);--panel:light-dark(#fffaf2,#17120d);--panel2:light-dark(#efe6d6,#1f1812);--ink:light-dark(#221b13,#efe6d4);--muted:light-dark(#6c5d48,#a8987e);--gold:light-dark(#8f611a,#d4a857);--goldInk:light-dark(#fffaf2,#1a1208);--line:light-dark(rgba(120,90,40,.22),rgba(212,168,87,.2));--shadow:light-dark(0 8px 30px rgba(60,40,10,.12),0 10px 40px rgba(0,0,0,.45));--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sans:Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -934,7 +934,7 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('askobjects.js?v=ask3');
-  await Promise.all([load('world.js?v=ask5'), load('room.js?v=ask5')]);
+  await Promise.all([load('world.js?v=solid1'), load('room.js?v=ask5')]);
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=ask3'), load('rooms/custom.js?v=ask3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);

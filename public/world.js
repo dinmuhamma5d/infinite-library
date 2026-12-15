@@ -596,6 +596,7 @@
     const list = pers ? [] : BOOKS.filter(b => b.room === room.id && !b.online);
     const standZ = W0 + 7, PER = 7;
     const tiers = Math.max(1, Math.ceil(list.length / PER)), sw = Math.max(2.2, Math.min(list.length, PER) * .75 + .6);
+    solidBox(i, -sw / 2 - .3, sw / 2 + .3, standZ - .6, standZ + (tiers - 1) * .5 + .6);
     for (let t = 0; t < tiers; t++) {
       const z = standZ + t * .5, top = 1.1 + t * .55;
       batch.add(M.darkWood, new T.Vector3(0, top / 2, z), [sw, top, .5], 0);
@@ -637,6 +638,7 @@
         const z = W0 + 10 + k * 6;
         for (const s of [-1, 1]) {
           const x = s * 3.2;
+          solidBox(i, x - s * 1.05, x + s * 1.65, z - 1.95, z + 1.95);
           batch.add(M.wood, new T.Vector3(x, .76, z), [1.6, .07, 3.4], 0);
           for (const ox of [-.7, .7]) for (const oz of [-1.5, 1.5]) batch.add(M.darkWood, new T.Vector3(x + ox, .38, z + oz), [.08, .76, .08], 0);
           if (lamps) {
@@ -651,7 +653,7 @@
     // this wing's Ask object: beside the display stand, in view from the doorway and turned toward it
     placeAsk(id, G, 4.25, 0, W0 + 7.2, -2.42, id, { solid: .95, build: id === 'personal' ? { name: W.deskName } : null });
     if (id === 'science') {
-      const orr = new T.Group(); orr.position.set(0, 0, cz); G.add(orr);
+      const orr = new T.Group(); orr.position.set(0, 0, cz); G.add(orr); solidCircle(i, 0, cz, 1.9);
       const base = new T.Mesh(new T.CylinderGeometry(1.2, 1.5, 1, 24), M.darkWood); base.position.y = .5; orr.add(base);
       const sun = new T.Mesh(new T.SphereGeometry(.5, 24, 16), new T.MeshBasicMaterial({ color: 0xffc070 })); sun.position.y = 3; orr.add(sun);
       [1.4, 2.2, 3.1, 4.2].forEach((r, k) => {
@@ -663,7 +665,7 @@
       const post = new T.Mesh(new T.CylinderGeometry(.06, .06, 2), M.brass); post.position.y = 2; orr.add(post);
       tables(1, true);
     } else if (id === 'cs') {
-      const eng = new T.Group(); eng.position.set(0, 0, cz); G.add(eng);
+      const eng = new T.Group(); eng.position.set(0, 0, cz); G.add(eng); solidBox(i, -1.6, 1.6, cz - 1.05, cz + 1.05);
       const frame = (x, z) => batch.add(M.brass, toLocalBatch(x, 2, cz + z), [.08, 4, .08], 0);
       const toLocalBatch = (x, y, z) => new T.Vector3(x, y, z);
       for (const x of [-1, 1]) for (const z of [-1, 1]) frame(x * 1.2, z * .6);
@@ -676,7 +678,8 @@
       const slab = new T.Mesh(new T.BoxGeometry(2.8, .1, 1.6), M.darkWood); slab.position.y = 4.05; eng.add(slab);
       tables(1, true);
     } else if (id === 'history') {
-      const globe = new T.Group(); globe.position.set(0, 0, cz); G.add(globe);
+      const globe = new T.Group(); globe.position.set(0, 0, cz); G.add(globe); solidCircle(i, 0, cz, 1.35);
+      for (let z = W0 + 9; z < W1 - 3; z += 6) for (const s of [-1, 1]) solidCircle(i, s * 4.2, z, .7);
       const stand = new T.Mesh(new T.CylinderGeometry(.3, .9, 1.2, 16), M.darkWood); stand.position.y = .6; globe.add(stand);
       const gTex = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#c9b48a'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a6a3e'; for (let k = 0; k < 14; k++) { g.beginPath(); g.ellipse(rr(0, w), rr(40, h - 40), rr(20, 70), rr(15, 45), rr(0, 3), 0, 7); g.fill(); } g.strokeStyle = 'rgba(60,40,20,.4)'; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } });
       const sph = new T.Mesh(new T.SphereGeometry(1.2, 32, 24), new T.MeshStandardMaterial({ map: gTex, roughness: .6 })); sph.position.y = 2.5; sph.rotation.z = .4; globe.add(sph); spin(sph, .1);
@@ -686,15 +689,15 @@
     } else if (id === 'philosophy') {
       for (let k = 0; k < 6; k++) {
         const s = k % 2 ? 1 : -1, z = W0 + 10 + Math.floor(k / 2) * 6;
-        batch.add(M.stoneTrim, new T.Vector3(s * 4, .75, z), [.8, 1.5, .8], 0);
+        batch.add(M.stoneTrim, new T.Vector3(s * 4, .75, z), [.8, 1.5, .8], 0); solidBox(i, s * 4 - .7, s * 4 + .7, z - .7, z + .7);
         const head = new T.Mesh(new T.SphereGeometry(.32, 20, 16), M.bust); head.scale.set(1, 1.2, 1.05); head.position.set(s * 4, 2.05, z); head.castShadow = true; G.add(head);
         const torso = new T.Mesh(new T.CylinderGeometry(.2, .45, .55, 16), M.bust); torso.position.set(s * 4, 1.72, z); G.add(torso);
       }
-      const pool = new T.Mesh(new T.CylinderGeometry(1.6, 1.7, .5, 32), M.stoneTrim); pool.position.set(0, .25, cz); G.add(pool);
+      const pool = new T.Mesh(new T.CylinderGeometry(1.6, 1.7, .5, 32), M.stoneTrim); pool.position.set(0, .25, cz); G.add(pool); solidCircle(i, 0, cz, 2.0);
       const water = new T.Mesh(new T.CircleGeometry(1.45, 32), new T.MeshStandardMaterial({ color: 0x1c2a30, roughness: .05, metalness: .3 })); water.rotation.x = -Math.PI / 2; water.position.set(0, .48, cz); G.add(water);
     } else if (id === 'literature') {
       tables(3, true);
-      const fire = new T.Mesh(new T.BoxGeometry(2.4, 1.8, .6), M.stoneTrim); fire.position.set(0, .9, W1 - 1.5); G.add(fire);
+      const fire = new T.Mesh(new T.BoxGeometry(2.4, 1.8, .6), M.stoneTrim); fire.position.set(0, .9, W1 - 1.5); G.add(fire); solidBox(i, -1.5, 1.5, W1 - 2.1, W1);
     } else if (id === 'math') {
       const solids = [new T.TetrahedronGeometry(.8), new T.OctahedronGeometry(.8), new T.IcosahedronGeometry(.8), new T.DodecahedronGeometry(.8), new T.BoxGeometry(1, 1, 1)];
       solids.forEach((geo, k) => {
@@ -709,13 +712,15 @@
       for (let k = 0; k < 4; k++) {
         const s = k % 2 ? 1 : -1, z = W0 + 10 + Math.floor(k / 2) * 7;
         for (const o of [-.4, .4]) batch.add(M.wood, new T.Vector3(s * 3.5 + o, 1, z), [.05, 2.2, .05], 0);
+        solidBox(i, s * 3.5 - .8, s * 3.5 + .8, z - .6, z + .6);
         const pTex = canvasTex(256, 200, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, ['#c9d4dc', '#e8c898', '#a8b8a0', '#d8b0a0'][k]); gr.addColorStop(1, ['#5a6a50', '#8a5a3a', '#3a4a5a', '#6a4a3a'][k]); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let j = 0; j < 40; j++) { g.fillStyle = `hsla(${rr(10, 60)},${rr(20, 50)}%,${rr(25, 70)}%,.5)`; g.beginPath(); g.ellipse(rr(0, w), rr(h * .4, h), rr(5, 40), rr(3, 18), 0, 0, 7); g.fill(); } g.strokeStyle = '#7a5a30'; g.lineWidth = 10; g.strokeRect(0, 0, w, h); });
         const cv = new T.Mesh(new T.PlaneGeometry(1.2, .95), new T.MeshStandardMaterial({ map: pTex, roughness: .8 })); cv.position.set(s * 3.5, 1.6, z); cv.rotation.y = -s * Math.PI / 2 * .5 + (s < 0 ? Math.PI / 2 : -Math.PI / 2) * 0 + (s < 0 ? .6 : -.6); G.add(cv);
       }
-      const ped = new T.Mesh(new T.BoxGeometry(1.2, 1.2, 1.2), M.stoneTrim); ped.position.set(0, .6, cz); G.add(ped);
+      const ped = new T.Mesh(new T.BoxGeometry(1.2, 1.2, 1.2), M.stoneTrim); ped.position.set(0, .6, cz); G.add(ped); solidBox(i, -.95, .95, cz - .95, cz + .95);
       const fig = new T.Mesh(new T.TorusKnotGeometry(.5, .16, 120, 16, 2, 3), M.bust); fig.position.set(0, 2, cz); G.add(fig); spin(fig, .15);
     } else if (id === 'personal') {
       const fire = new T.Mesh(new T.BoxGeometry(3, 2.4, .8), M.stoneTrim); fire.position.set(0, 1.2, W1 - .6); G.add(fire);
+      solidBox(i, -1.8, 1.8, W1 - 1.4, W1); for (const s of [-1, 1]) solidBox(i, s * 2 - .95, s * 2 + .95, W1 - 5.3, W1 - 3.7); solidBox(i, -.95, .95, W1 - 5.4, W1 - 4.2);
       const hearth = new T.Mesh(new T.PlaneGeometry(1.6, 1), new T.MeshBasicMaterial({ color: 0xff8a3a })); hearth.position.set(0, .7, W1 - 1.05); hearth.rotation.y = Math.PI; G.add(hearth);
       W.animated.push(t => { hearth.material.color.setHSL(.07 + Math.sin(t * 7) * .01, 1, .45 + Math.sin(t * 11) * .05 + Math.sin(t * 3.3) * .04); });
       const fl = addPointLight(new T.Vector3(), 0xff9a50, 1.2, 14); if (fl) { G.updateMatrixWorld(); fl.position.copy(G.localToWorld(new T.Vector3(0, 1.2, W1 - 2.5))); W.animated.push(t => { fl.intensity = 1.1 + Math.sin(t * 9) * .15 + Math.sin(t * 13) * .1; }); }
@@ -739,7 +744,7 @@
         W.animated.push(t => { b.position.y = p.y + Math.sin(t * .5 + k) * .3; b.rotation.y = t * .2 + k; b.rotation.x = Math.sin(t * .3 + k) * .4; });
       }
       for (const s of [-1, 1]) for (let z = W0 + 6; z < W1; z += 8) { const cnd = new T.Mesh(new T.CylinderGeometry(.04, .04, .3, 8), M.bust); cnd.position.set(s * 5.5, 1.3, z); G.add(cnd); const fl = new T.Mesh(new T.SphereGeometry(.04, 6, 6), new T.MeshBasicMaterial({ color: 0xff7030 })); fl.position.set(s * 5.5, 1.5, z); G.add(fl); batch.add(M.iron, new T.Vector3(s * 5.5, .6, z), [.2, 1.2, .2], 0); }
-      const altar = new T.Mesh(new T.BoxGeometry(2, 1, 1.2), M.stoneTrim); altar.position.set(0, .5, cz + 4); G.add(altar);
+      const altar = new T.Mesh(new T.BoxGeometry(2, 1, 1.2), M.stoneTrim); altar.position.set(0, .5, cz + 4); G.add(altar); solidBox(i, -1.3, 1.3, cz + 3.1, cz + 4.9);
     }
   }
 
@@ -773,7 +778,21 @@
     if (Math.hypot(x, z) < 4.9) return true; // stair + desk
     return false;
   }
-  function canStand(x, z, y) { const r = regionAt(x, z); if (!r || y > r.maxY) return false; if (y < 3 && askBlocked(x, z)) return false; if (obstacle(x, z) && y < 17 && Math.hypot(x, z) <= Math.hypot(W.pos.x, W.pos.z)) return false; return true; }
+  // furniture in the wings, in wing coordinates (lat = across, along = into the wing): boxes and circles
+  const solidBox = (i, x0, x1, z0, z1) => W.solids.push({ i, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
+  const solidCircle = (i, x, z, r) => W.solids.push({ i, x, z, r });
+  function inFurniture(x, z) {
+    const r = regionAt(x, z); if (!r || r.wing == null || r.corridor) return false;
+    const { along, lat } = toLocal(r.wing, x, z);
+    for (const o of W.solids) {
+      if (o.i !== r.wing) continue;
+      if (o.r != null ? Math.hypot(lat - o.x, along - o.z) < o.r : lat > o.x0 && lat < o.x1 && along > o.z0 && along < o.z1) return true;
+    }
+    return false;
+  }
+  function canStand(x, z, y) { const r = regionAt(x, z); if (!r || y > r.maxY) return false; if (y < 3 && askBlocked(x, z)) return false;
+    // walking into a table or exhibit is blocked; stepping out of one (if you ever start inside) is always allowed
+    if (y < 3.2 && inFurniture(x, z) && !inFurniture(W.pos.x, W.pos.z)) return false; if (obstacle(x, z) && y < 17 && Math.hypot(x, z) <= Math.hypot(W.pos.x, W.pos.z)) return false; return true; }
 
   // ---------- camera travel ----------
   function travelPath(pts, finalYaw, onDone, dur) {
@@ -1081,7 +1100,7 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q]; W.fastSamples=0;
     if (W.renderer) { W.bloom?.dispose(); W.finalPass?.dispose(); W.composer?.dispose(); W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.askSolids = []; W.askDesk = null;
+    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.askSolids = []; W.askDesk = null; W.solids = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
