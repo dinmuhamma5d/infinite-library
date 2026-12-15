@@ -9,24 +9,28 @@ const opts = h => neonOptions('postgres://test:test@'+h+'/neondb?sslmode=disable
 assert.equal(opts(host).ssl.rejectUnauthorized,true);
 for (const invalid of [host+'.example',host.replace('eu-central','us-east'),host.replace('.c-','-pooler.c-'),'localhost'])
   assert.throws(()=>opts(invalid));
-async function check(url) {
-  const u = new URL(url);
-  assert.equal(u.hostname,'127.0.0.1');
-  const admin = new Client({connectionString:url});
+async function check(url, target = url) {
   const suffix = randomBytes(6).toString('hex');
-  const names = [], clients = [];
-  await admin.connect();
+  const admins = [], clients = [];
   try {
-    for (const prefix of ['source','target']) {
+    for (const [prefix, address] of [['source',url],['target',target]]) {
+      const u = new URL(address);
+      assert.equal(u.hostname,'127.0.0.1');
+      const admin = new Client({connectionString:address});
+      await admin.connect();
       const name = prefix+suffix;
+      const db = {admin};
+      admins.push(db);
       await admin.query('CREATE DATABASE '+name);
-      names.push(name);
+      db.name = name;
       u.pathname = '/'+name;
       const client = new Client({connectionString:u.href});
       await client.connect();
       clients.push(client);
     }
     const [a,b] = clients;
+    const major = async client => Math.floor(Number((await client.query('SHOW server_version_num')).rows[0].server_version_num)/10000);
+    console.log('Local PostgreSQL', await major(a), '->', await major(b));
     await a.query(schema);
     await a.query("insert into users(email,name,pass) values ('reader@example.invalid','Test','fake-hash')");
     await a.query("insert into sessions values ('fake-token',1,now()+interval '1 day')");
@@ -46,9 +50,11 @@ async function check(url) {
     console.log('PASS transfer consent, rollback, hashes, sequence and no overwrite');
   } finally {
     for (const client of clients) await client.end();
-    for (const name of names) await admin.query('DROP DATABASE '+name);
-    await admin.end();
+    for (const {admin,name} of admins) {
+      try { if (name) await admin.query('DROP DATABASE '+name); }
+      finally { await admin.end(); }
+    }
   }
 }
 module.exports = check;
-if (require.main === module) check(process.env.IL_TEST_URL).catch(e=>{console.error(e.code || e.name);process.exitCode=1;});
+if (require.main === module) check(process.env.IL_TEST_URL, process.env.IL_TEST_TARGET_URL).catch(e=>{console.error(e.code || e.name);process.exitCode=1;});
