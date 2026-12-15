@@ -13,23 +13,35 @@ const PUB = path.join(__dirname, 'public');
 // ---------- database (Postgres, or memory when DATABASE_URL is missing in local dev) ----------
 let pool = null;
 let storage = 'memory', provider = null, deployment = null;
-const POLICY = '2026-12-15.3';
+const neon = require('./lib/neon');
+const schema = require('./lib/schema');
+const stage = process.env.IL_NEON_STAGE || 'render';
+const active = stage === 'active';
+const frozen = stage === 'freeze' || stage === 'copy';
+const POLICY = active ? '2026-12-15.neon' : '2026-12-15.3';
+let offerTransfer = false;
 let registration = false;
 const mem = { nextId: 1, users: [], sessions: new Map(), docs: new Map() };
 async function initDb() {
-  if (!process.env.DATABASE_URL) { console.warn('DATABASE_URL not set: using in-memory storage (data is lost on restart)'); return; }
+  if (!['render','freeze','copy','active'].includes(stage)) throw Error('Unknown migration stage');
+  const url = active ? process.env.IL_NEON_URL : process.env.DATABASE_URL;
+  if (!url) {
+    if (process.env.RENDER || stage !== 'render') throw Error('Missing database');
+    console.warn('No database: guest mode'); return;
+  }
   const { Pool } = require('pg');
-  const local = /localhost|127\.0\.0\.1|\/var\/run/.test(process.env.DATABASE_URL);
-  pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
-  await pool.query(`
-    create table if not exists users (id serial primary key, email text unique not null, name text not null, pass text not null, created timestamptz default now());
-    alter table users add column if not exists consent_version text;
-    alter table users add column if not exists consent_at timestamptz;
-    create table if not exists sessions (token text primary key, user_id int not null references users(id) on delete cascade, expires timestamptz not null);
-    create table if not exists docs (user_id int not null references users(id) on delete cascade, doc_id text not null, data jsonb not null, updated_at timestamptz default now(), primary key (user_id, doc_id));
-    create index if not exists sessions_user on sessions(user_id);`);
-  await pool.query('delete from sessions where expires < now()');
-  setInterval(() => q('delete from sessions where expires < now()').catch(() => console.warn('Session cleanup failed')), 3600e3).unref();
+  const host = new URL(url).hostname;
+  const local = ['localhost','127.0.0.1','[::1]'].includes(host);
+  if (!active && /\.neon\.tech$/i.test(host)) throw Error('Use verified Neon activation');
+  pool = new Pool({ ...(active ? neon.neonOptions(url) : { connectionString:url, ssl:local ? false : { rejectUnauthorized:false } }), max:5 });
+  if (active) {
+    const verified = await pool.query('SELECT 1 FROM public.il_verified_transfer WHERE version=$1', [neon.version]);
+    if (!verified.rowCount) throw Error('Unverified target');
+    registration = [undefined, 'enabled'].includes(process.env.IL_REGISTRATION);
+  }
+  if (!active) await pool.query(schema);
+  if (!frozen) await pool.query('delete from sessions where expires < now()');
+  if (!frozen) setInterval(() => q('delete from sessions where expires < now()').catch(() => console.warn('Session cleanup failed')), 3600e3).unref();
   // Only disclose a known region of the connected database. Internal Render names omit it.
   const client = await pool.connect();
   try {
@@ -49,6 +61,16 @@ async function initDb() {
       registration = true;
     }
   } finally { client.release(); }
+  const source = provider === 'Render' && deployment?.matchesBlueprint && storage === 'frankfurt';
+  if (frozen && !source && !(local && process.env.IL_TEST_OFFLINE === '1' && stage === 'freeze')) throw Error('Unexpected source');
+  offerTransfer = !frozen && !active && (source || (local && process.env.IL_TEST_OFFLINE === '1'));
+  if (frozen) {
+    neon.neonOptions(process.env.IL_NEON_URL);
+    registration = false;
+    if (stage === 'freeze') await neon.freeze(pool);
+    if (stage === 'copy') await neon.migrate(pool, process.env.IL_NEON_URL, schema);
+    console.log('Account writes paused');
+  }
   console.log('database ready');
 }
 async function checkLocation() {
@@ -60,8 +82,8 @@ async function checkLocation() {
     if (country) deployment.serviceCountry = country;
   } catch { /* An unavailable edge check cannot enable registration. */ }
   const matched = require('./lib/storage').frankfurt(storage, deployment);
-  registration = matched && [undefined, 'enabled'].includes(process.env.IL_REGISTRATION);
-  if (matched) storage = 'frankfurt';
+  registration = !frozen && matched && [undefined, 'enabled'].includes(process.env.IL_REGISTRATION);
+  if (matched) { storage = 'frankfurt'; offerTransfer = !frozen; }
   if (!deployment.serviceCountry) setTimeout(checkLocation, 60000).unref();
 }
 const q = (sql, args) => pool.query(sql, args);
@@ -81,7 +103,7 @@ const DB = {
   async session(t) {
     if (!t) return null;
     if (!pool) { const s = mem.sessions.get(t); if (!s || s.expires < new Date()) return null; const u = mem.users.find(x => x.id === s.user_id); return u ? { id: u.id, email: u.email, name: u.name } : null; }
-    return (await q('select u.id,u.email,u.name,u.created,u.consent_version,u.consent_at from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires>now()', [t])).rows[0] || null;
+    return (await q('select u.id,u.email,u.name,u.created,u.consent_version,u.consent_at,u.neon_version,u.neon_at from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires>now()', [t])).rows[0] || null;
   },
   async endSession(t) { if (!pool) mem.sessions.delete(t); else await q('delete from sessions where token=$1', [t]); },
   async docs(uid) { if (!pool) return [...(mem.docs.get(uid) || new Map())].map(([id, data]) => ({ id, data })); return (await q('select doc_id as id, data from docs where user_id=$1', [uid])).rows; },
@@ -120,6 +142,7 @@ app.use((req, res, next) => {
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   if (!['GET', 'HEAD'].includes(req.method)) {
+    if (frozen) return res.status(503).json({ error:'Account maintenance. Please retry later.' });
     const origin = req.get('Origin');
     if ((origin && origin !== req.protocol + '://' + req.get('Host')) ||
         (req.get('Sec-Fetch-Site') && req.get('Sec-Fetch-Site') !== 'same-origin') ||
@@ -145,7 +168,7 @@ app.use(['/api/config', '/api/docs', '/api/account', '/api/librarian', '/api/log
 const auth = (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please sign in.' });
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error('Request failed', e.code || e.name); res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong on the server.' }); });
 
-app.get('/api/config', (req, res) => res.json({ release: process.env.RENDER_GIT_COMMIT?.slice(0, 8), registration, storage, provider, deployment, policy: POLICY, tag: req.tag, ai: false, catalog: catalog.books.length, user: req.user ? { name: req.user.name, email: req.user.email } : null }));
+app.get('/api/config', (req, res) => res.json({ release: process.env.RENDER_GIT_COMMIT?.slice(0, 8), registration, storage, provider, deployment, policy: POLICY, maintenance: frozen, transferVersion: offerTransfer ? neon.version : null, transferAgreed: !!(req.user?.neon_version === neon.version && req.user.neon_at), tag: req.tag, ai: false, catalog: catalog.books.length, user: req.user ? { name: req.user.name, email: req.user.email } : null }));
 
 app.post('/api/register', wrap(async (req, res) => {
   if (!registration) return res.status(403).json({ error: 'Registration is paused. Guest reading is available.' });
@@ -170,9 +193,18 @@ app.post('/api/login', wrap(async (req, res) => {
 }));
 app.post('/api/logout', wrap(async (req, res) => { const t = sessionToken(req); if (t) await DB.endSession(t); setSession(res, req, '', 0); res.json({ ok: true }); }));
 
+app.put('/api/account/transfer', auth, wrap(async (req, res) => {
+  if (!offerTransfer || req.body.version !== neon.version || typeof req.body.agree !== 'boolean')
+    return res.status(400).json({ error: 'Reload the transfer notice.' });
+  const result = await q('update users set neon_version=$1, neon_at=case when $1::text is null then null else now() end where id=$2 returning neon_at',
+    [req.body.agree ? neon.version : null, req.user.id]);
+  if (!result.rowCount) return res.status(401).json({error:'Session ended.'});
+  res.json({ agreed: !!result.rows[0].neon_at });
+}));
+
 app.get('/api/account', auth, wrap(async (req, res) => {
   const { name, email, created, consent_version, consent_at } = req.user;
-  res.json({ name, email, created, consent_version, consent_at, docs: await DB.docs(req.user.id) });
+  res.json({ name, email, created, consent_version, consent_at, neon_version:req.user.neon_version, neon_at:req.user.neon_at, docs: await DB.docs(req.user.id) });
 }));
 app.delete('/api/account', auth, wrap(async (req, res) => {
   if (limited('delete:' + req.user.id, 5, 900e3)) return res.status(429).json({ error: 'Try again later.' });

@@ -49,7 +49,8 @@ const Store = {
   mode: 'pending', docs: new Map(), guestKeys: new Set(), queue: [], chains: new Map(), listeners: [], name: '', user: null, ai: false,
   on(fn) { this.listeners.push(fn); }, emit() { this.listeners.forEach(f => f()); },
   async init() {
-    try { const c = await api('/api/config'); ILPrivacy.setStorage(c.storage); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === '2026-12-15.3';
+    try { const c = await api('/api/config'); this.policy = c.provider === 'Neon' ? '2026-12-15.neon' : '2026-12-15.3';
+      ILPrivacy.setStorage(c); sessionTag = c.tag || ''; this.registration = c.registration && c.policy === this.policy;
       this.ai = c.ai; this.user = c.user; if (c.catalog) $('#catSize').textContent = c.catalog.toLocaleString(); } catch (e) { this.mode = 'offline'; this.emit(); return; }
     if (this.user) await this.loadDocs(); else { this.mode = 'guest'; this.emit(); }
     setMode();
@@ -949,7 +950,7 @@ $('#authForm').onsubmit = async e => {
   e.preventDefault(); $('#aErr').textContent = ''; $('#aGo').disabled = true;
   try {
     if (Store.guestKeys.size && !$('#importGuest').checked && !confirm('Continue without importing? This tab’s guest changes will be discarded.')) return;
-    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, transfer: $('#transfer').checked, terms: $('#termsAgree').checked, policy: '2026-12-15.3' } : {}) }) });
+    const r = await api(regMode ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value, name: $('#aName').value, ...(regMode ? { adult: $('#agree').checked, transfer: $('#transfer').checked, terms: $('#termsAgree').checked, policy: Store.policy } : {}) }) });
     if (regMode) {
       try { sessionStorage.setItem('il_show_notice', '1'); } catch {}
     }
@@ -959,9 +960,20 @@ $('#authForm').onsubmit = async e => {
     Store.user = r.user; $('#auth').classList.add('hidden'); $('#authForm').reset();
     prefsApplied = false;
     await Store.loadDocs(true);
+    ILPrivacy.setStorage(await api('/api/config'));
     ILPrivacy.registrationNotice();
     toast('Signed in as ' + r.user.name);
   } catch (err) { $('#aErr').textContent = err.message; } finally { $('#aGo').disabled = false; }
+};
+
+$('#neonChoice').onclick = async () => {
+  const button = $('#neonChoice');
+  button.disabled = true;
+  try {
+    const r = await api('/api/account/transfer', { method:'PUT', body:JSON.stringify({ version:'neon-de-1', agree:button.dataset.agree === 'true' }) });
+    ILPrivacy.transferResult(r.agreed);
+  } catch { ILPrivacy.transferResult(null); }
+  finally { button.disabled = false; }
 };
 
 $('#exportAccount').onclick = async () => {

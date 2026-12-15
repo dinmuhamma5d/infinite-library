@@ -44,6 +44,14 @@ async function check(restart) {
   const one = await request('register','POST',a);
   await request('register','POST',a,{},409);
   const two = await request('register','POST',b);
+  const choice = {version:'neon-de-1', agree:true};
+  await request('account/transfer','PUT',choice,{},401);
+  await request('account/transfer','PUT',{...choice,version:'other'},one,400);
+  assert.equal((await request('account/transfer','PUT',choice,one)).agreed,true);
+  assert.equal((await request('account','GET',null,one)).neon_version,choice.version);
+  assert.equal((await request('account','GET',null,two)).neon_version,null);
+  assert.equal((await request('account/transfer','PUT',{...choice,agree:false},one)).agreed,false);
+  assert.equal((await request('account','GET',null,one)).neon_at,null);
   const adult = require('../data/reviewed.json').find(item=>item.age===18);
   if (adult) {
     const edition = await request('text/'+adult.id,'GET',null,one);

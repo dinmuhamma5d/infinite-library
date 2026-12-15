@@ -21,7 +21,7 @@ window.ILPrivacy = (() => {
   const dialog = $('privacy');
   const lang = $('privacyLang');
   lang.value = ['ru', 'uz'].includes(navigator.language.slice(0, 2)) ? navigator.language.slice(0, 2) : 'en';
-  let storage;
+  let storage, neon = false, offer = false, agreed = false;
   const t = (en, ru, uz) => ({en, ru, uz})[lang.value];
   function authLabels(create) {
     const signIn = t('Sign in', 'Войти', 'Kirish');
@@ -32,11 +32,22 @@ window.ILPrivacy = (() => {
     $('authSub').textContent = t('Sync books, notes and settings between your devices.', 'Сохраняйте книги, заметки и настройки на всех устройствах.', 'Kitoblar, qaydlar va sozlamalarni qurilmalaringiz orasida sinxronlang.');
   }
   function registrationNotice() {
+    let registered = false, prompt = false;
     try {
-      if (sessionStorage.getItem('il_show_notice') !== '1') return;
+      registered = sessionStorage.getItem('il_show_notice') === '1';
       sessionStorage.removeItem('il_show_notice');
-    } catch { return; }
-    $('accountNotice').hidden = false;
+      prompt = offer && !agreed && !sessionStorage.getItem('il_transfer_notice');
+      if (prompt) sessionStorage.setItem('il_transfer_notice', '1');
+    } catch {}
+    if (!registered && !prompt && neon && agreed) {
+      try {
+        if (sessionStorage.getItem('il_neon_received')) return;
+        sessionStorage.setItem('il_neon_received','1');
+      } catch {}
+      registered = true;
+    }
+    if (!registered && !prompt) return;
+    $('accountNotice').hidden = !registered;
     $('privacy').showModal();
     $('privacy').scrollTop = 0;
   }
@@ -66,6 +77,18 @@ window.ILPrivacy = (() => {
       'Account created. Stails uses Render to store and synchronise your library. Below are your rights and how to exercise them.',
       'Аккаунт создан. Stails использует Render для хранения и синхронизации библиотеки. Ниже указаны ваши права и способы ими воспользоваться.',
       'Hisob yaratildi. Stails kutubxonani saqlash va sinxronlash uchun Render xizmatidan foydalanadi. Huquqlaringiz quyida keltirilgan.');
+    $('neonOffer').hidden = !offer;
+    $('neonHeading').textContent = t('Moving your library','Перенос библиотеки','Kutubxonani ko‘chirish');
+    $('neonText').textContent = t(
+      'Stails plans to move account details, password hashes, sessions, consent records and your library from Render to Neon (AWS Frankfurt, Germany) for sign-in and sync until you delete your account. Render will host the site. You can decline by closing this window, withdraw here before migration or download a copy below. Without consent your data stays on Render, where free storage expires.',
+      'Stails планирует перенести данные аккаунта, хеш пароля, сеансы, сведения о согласиях и библиотеку с Render на Neon (AWS, Франкфурт, Германия) для входа и синхронизации до удаления аккаунта. Сайт останется на Render. Для отказа закройте окно. До переноса согласие можно отозвать здесь. Без согласия данные останутся на Render, где бесплатное хранение ограничено по времени. Ниже можно скачать копию.',
+      'Stails hisob ma’lumotlari, parol xeshi, seanslar, rozilik yozuvlari va kutubxonangizni kirish va sinxronlash uchun Render’dan Neon’ga (AWS, Frankfurt, Germaniya) o‘tkazib, hisob o‘chirilguncha saqlashni rejalashtirgan. Sayt Render’da qoladi. Rad etish uchun oynani yoping. Rozilikni ko‘chirishdan oldin shu yerda bekor qilish mumkin. Roziliksiz ma’lumotlar Render’da qoladi, bepul saqlash muddati cheklangan. Quyida nusxa yuklab oling.');
+    $('neonChoice').dataset.agree = String(!agreed);
+    $('neonChoice').textContent = agreed ? t('Withdraw transfer consent','Отозвать согласие на перенос','Rozilikni bekor qilish') : t('I agree to the move to Neon','Согласен на перенос в Neon','Neon’ga ko‘chirishga roziman');
+    if (neon) {
+      $('transferText').textContent = t('I consent to processing by Render and storage on Neon in Germany until account deletion.', 'Согласен на обработку данных у Render и их хранение в Neon в Германии до удаления аккаунта.', 'Hisob o‘chirilguncha Germaniyada Render orqali qayta ishlashga va Neon’da saqlashga roziman.');
+      $('accountNotice').textContent = t('Stails uses Render for hosting and Neon in Germany to store your library.', 'Stails использует Render для сайта и Neon в Германии для хранения библиотеки.', 'Stails sayt uchun Render’dan, kutubxonani saqlash uchun Germaniyadagi Neon’dan foydalanadi.');
+    }
     $('termsLabel').textContent = t('I accept the', 'Я принимаю', 'Quyidagilarga roziman');
     $('termsLink').textContent = t('Terms of Use', 'условия использования', 'Foydalanish shartlari');
     $('legalLink').textContent = t('Terms, rights and reports', 'Условия, права и жалобы', 'Shartlar, huquqlar va murojaatlar');
@@ -86,7 +109,7 @@ window.ILPrivacy = (() => {
       'Stails kirish va hisobni boshqarish uchun email, taxallus, parol xeshi, seans va rozilik yozuvlaridan foydalanadi. Kitoblar, o‘qish tarixi, to‘plamlar, lug‘at, qaydlar va sozlamalar hisob o‘chirilguncha sinxronlanadi. Ro‘yxatdan o‘tish kattalar uchun. Qaydlarga maxfiy ma’lumot kiritmang. IP manzil so‘rovlar sonini cheklash uchun vaqtincha ishlatiladi.'));
     if (storage) {
       const region = {
-        frankfurt: t('Render Postgres · Frankfurt, Germany (based on deployment configuration and technical checks).','Render Postgres · Франкфурт, Германия (по конфигурации и технической проверке).','Render Postgres · Frankfurt, Germaniya (sozlamalar va texnik tekshiruv asosida).'),
+        frankfurt: neon ? t('Neon · Frankfurt, Germany','Neon · Франкфурт, Германия','Neon · Frankfurt, Germaniya') : t('Render Postgres · Frankfurt, Germany (based on deployment configuration and technical checks).','Render Postgres · Франкфурт, Германия (по конфигурации и технической проверке).','Render Postgres · Frankfurt, Germaniya (sozlamalar va texnik tekshiruv asosida).'),
         oregon: t('Oregon, USA','Орегон, США','Oregon, AQSH'),
         ohio: t('Ohio, USA','Огайо, США','Ogayo, AQSH'),
         virginia: t('Virginia, USA','Виргиния, США','Virjiniya, AQSH'),
@@ -98,9 +121,9 @@ window.ILPrivacy = (() => {
           : t('PostgreSQL is connected. Region pending verification.', 'PostgreSQL подключена. Регион уточняется.', 'PostgreSQL ulangan. Hudud tekshirilmoqda.')));
     }
     section(t('Hosting and other services','Хостинг и внешние службы','Hosting va tashqi xizmatlar'),t(
-      'Render hosts the site and database. Cloudflare delivers network traffic. Hosting logs and backup retention depend on the provider. The dictionary uses a local copy. The reading guide works in this browser. No passages are sent to a translation or AI service.',
-      'Сайт и базу обслуживает Render. Трафик проходит через Cloudflare. Срок хранения журналов и резервных копий зависит от провайдера. Словарь работает с локальной копией, помощник работает в браузере. Фрагменты книг не отправляются сервисам перевода или ИИ.',
-      'Sayt va bazani Render joylashtiradi. Trafik Cloudflare orqali o‘tadi. Jurnal va zaxira nusxalarining saqlanish muddati provayderga bog‘liq. Lug‘at mahalliy nusxadan foydalanadi, yordamchi brauzerda ishlaydi. Matn tashqi tarjima yoki AI xizmatiga yuborilmaydi.'));
+      'Render hosts the site. Database details appear above. Cloudflare delivers network traffic. Hosting logs and backup retention depend on the provider. The dictionary uses a local copy. The reading guide works in this browser. No passages are sent to a translation or AI service.',
+      'Сайт работает на Render. Сведения о базе указаны выше. Трафик проходит через Cloudflare. Срок хранения журналов и резервных копий зависит от провайдера. Словарь работает с локальной копией, помощник работает в браузере. Фрагменты книг не отправляются сервисам перевода или ИИ.',
+      'Sayt Render’da joylashgan. Baza haqida yuqorida ma’lumot berilgan. Trafik Cloudflare orqali o‘tadi. Jurnal va zaxira nusxalarining saqlanish muddati provayderga bog‘liq. Lug‘at mahalliy nusxadan foydalanadi, yordamchi brauzerda ishlaydi. Matn tashqi tarjima yoki AI xizmatiga yuborilmaydi.'));
     section(t('Your rights','Ваши права','Huquqlaringiz'), t(
       'Open My Library → Privacy & cookies to change your choice, download your data or withdraw consent and delete your account. For access, correction, restriction or withdrawal, contact the operator below. Never email your password.',
       'В разделе My Library → Privacy & cookies можно изменить выбор, скачать данные, отозвать согласие и удалить аккаунт. По вопросам доступа, исправления, ограничения обработки или отзыва согласия напишите оператору. Не отправляйте пароль.',
@@ -136,5 +159,19 @@ window.ILPrivacy = (() => {
     $('changeNotice').textContent = label + ' · ' + new Date(timestamp).toLocaleString();
     $('changeNotice').hidden = false;
   }
-  return { device, changeNotice, authLabels, registrationNotice, setStorage(value) { storage = value; draw(); } };
+  function transferResult(result) {
+    if (result !== null) { agreed = result; draw(); }
+    $('neonResult').textContent = result === null ? t('Check your choice after reloading.', 'Обновите страницу и проверьте выбор.', 'Sahifani yangilab, tanlovni tekshiring.') :
+      result ? t('Consent recorded. Data has not moved yet.', 'Согласие сохранено. Перенос ещё не выполнен.', 'Rozilik saqlandi. Hali ko‘chirilmadi.') :
+        t('Consent withdrawn.', 'Согласие отозвано.', 'Rozilik bekor qilindi.');
+  }
+  function setStorage(c) {
+    storage = c.storage;
+    neon = c.provider === 'Neon';
+    offer = !!c.user && c.transferVersion === 'neon-de-1';
+    agreed = c.transferAgreed;
+    $('policyVersion').textContent = c.policy;
+    draw();
+  }
+  return { device, changeNotice, authLabels, registrationNotice, setStorage, transferResult };
 })();
