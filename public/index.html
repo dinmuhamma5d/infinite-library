@@ -823,7 +823,12 @@ try {
   window.THREE_ADDONS = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, GLTFLoader, RoomEnvironment };
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
+<<<<<<< Updated upstream
   await Promise.all([load('world.js?v=smooth5'), load('room.js?v=curios1')]);
+=======
+  await load('world.js?v=rel2');
+  await load('room.js?v=rel3');
+>>>>>>> Stashed changes
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=groom1'), load('rooms/custom.js?v=curios1')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await Promise.all([load('roomaudio.js'), load('dict.js?v=privacy1')]);

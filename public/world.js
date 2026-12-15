@@ -252,7 +252,8 @@
     M.shelfWood = new T.MeshStandardMaterial({ color: 0x573321, roughness: .55 });
     M.floor = M.wood;
     M.stone = new T.MeshStandardMaterial({ map: TEX.stone, roughness: .9, color: 0xd8ccb8, bumpMap: BQ ? TEX.stone : null, bumpScale: .03 });
-    M.stoneTrim = new T.MeshStandardMaterial({ color: 0xa49988, roughness: .74 });
+    // without point lights and shadows (low preset) the light trim stone turns into flat pale slabs, so it is toned down there
+    M.stoneTrim = new T.MeshStandardMaterial({ color: QUALITY[W.q].lights ? 0xa49988 : 0x82796b, roughness: .74 });
     M.plaster = new T.MeshStandardMaterial({ map: TEX.plaster, roughness: .95, side: T.BackSide, color: 0x9a8670, bumpMap: BQ ? TEX.plaster : null, bumpScale: .02 });
     M.marble = new T.MeshStandardMaterial({ map: TEX.marble, roughness: .3, color: 0x77706a });
     if (BQ) {

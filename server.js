@@ -260,6 +260,31 @@ app.post('/api/librarian', auth, wrap(async (req, res) => {
 // ---------- static ----------
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three'), { maxAge: '30d', immutable: true }));
 app.use('/books', express.static(path.join(PUB, 'books'), { maxAge: '7d' }));
+// 3D models are binary files that the CDN does not compress; brotli makes them 3-4x smaller with no change to the file.
+const zlib = require('zlib');
+const zcache = new Map();
+const MODEL_TYPES = { glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream' };
+const ASSETS = path.join(PUB, 'assets') + path.sep;
+app.get(/^\/assets\/.+\.(glb|gltf|bin)$/i, (req, res, next) => {
+  let f; try { f = path.join(PUB, decodeURIComponent(req.path)); } catch (_) { return next(); }
+  if (!f.startsWith(ASSETS)) return next();
+  const ae = String(req.headers['accept-encoding'] || ''), enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+  if (!enc) return next();
+  fs.stat(f, (err, st) => {
+    if (err || !st.isFile()) return next();
+    const key = f + '|' + enc + '|' + st.mtimeMs;
+    let buf = zcache.get(key);
+    if (!buf) {
+      try { const raw = fs.readFileSync(f); buf = enc === 'br' ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : zlib.gzipSync(raw, { level: 9 }); }
+      catch (_) { return next(); }
+      zcache.set(key, buf);
+    }
+    res.setHeader('Content-Type', MODEL_TYPES[path.extname(f).slice(1).toLowerCase()]);
+    res.setHeader('Content-Encoding', enc); res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=259200');
+    res.send(buf);
+  });
+});
 app.use(express.static(PUB, {
   maxAge: '5m',
   setHeaders(res, file) {

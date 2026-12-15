@@ -645,15 +645,15 @@
     for (const s of [-1, 1]) add(S, new T.PlaneGeometry(9, 1), M.panel, s * (W - .01), .5, .5, 0, -s * Math.PI / 2, 0, false);
     add(far, new T.PlaneGeometry(W * 2, .9), M.panel, 0, .45, wz + .01, 0, 0, 0, false);
     // Coffered ceiling, chair rails, picture mouldings and parquet border.
-    const wood = [], gilt = [];
+    const wood = [], gilt = [], inlay = [];
     for (const sign of [-1,1]) {
       for (const [y,h,d] of [[.08,.16,.09],[1,.08,.08],[3.39,.11,.12],[3.5,.12,.22]]) {
         wood.push({x:sign*(W-d/2), y, z:1, w:d,h,d:8});
         if (sign<0) wood.push({x:0,y,z:wz+d/2,w:8,h,d});
       }
-      gilt.push({x:sign*3.91,y:1,z:1,w:.01,h:.012,d:8},
-        {x:sign*3.7,y:.002,z:1,w:.018,h:.003,d:8},
-        {x:0,y:.002,z:1+sign*3.7,w:7.4,h:.003,d:.018});
+      gilt.push({x:sign*3.91,y:1,z:1,w:.01,h:.012,d:8});
+      // parquet border inlay: matte bronze, since polished metal this thin glints into broken dashes at a low angle
+      inlay.push({x:sign*3.7,y:.003,z:1,w:.024,h:.003,d:8},{x:0,y:.003,z:1+sign*3.7,w:7.4,h:.003,d:.024});
       for (let j=0;j<5;j++) {
         const x=sign*3.973,z=-2.2+j*1.6;
         for (const side of [-1,1]) {
@@ -668,6 +668,7 @@
     }
     add(S,mergeBoxes(wood,1.2),M.dark,0,0,0);
     add(S,mergeBoxes(gilt,1),M.brass,0,0,0,0,0,0,false);
+    add(S,mergeBoxes(inlay,1),new T.MeshStandardMaterial({color:0x7a5a34,roughness:.6,metalness:.15}),0,0,0,0,0,0,false);
     // window frame, sill, mullions
     const fr = new T.Group(); S.add(fr); R.frameGroup=fr; const fw = .09;
     R.sill=add(S, BOXG(WIN.x1 - WIN.x0 + .3, .12, .5), M.frame, 0, WIN.y0 - .02, wz + .1);
@@ -696,13 +697,22 @@
     R.glass.position.set(0, (WIN.y0 + WIN.y1) / 2, wz - .02); R.glass.renderOrder = 5; S.add(R.glass);
     const curtains=R.curtains=new T.Group(); S.add(curtains);
     // curtains
+    // Tied-back curtains: full width at the rod and the floor, gathered toward the outer edge at the tieback.
+    const TIE_Y = 1.34 - 1.75, GATHER = .62;
     for (const s of [-1, 1]) {
-      const g = new T.PlaneGeometry(.75, 3.2, 24, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 22) * .05); g.computeVertexNormals();
+      const g = new T.PlaneGeometry(.75, 3.2, 24, 40); const p = g.attributes.position, ex = s * .375;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), k = Math.exp(-(((y - TIE_Y) / .55) ** 2));
+        p.setX(i, ex + (x - ex) * (1 - GATHER * k)); p.setZ(i, Math.sin(x * 22) * .05 * (1 + 1.4 * k));
+      }
+      g.computeVertexNormals();
       add(curtains, g, M.curtain, s * 1.75, 1.75, wz + .2);
     }
     add(curtains, new T.CylinderGeometry(.025, .025, 4.2, 8), M.brass, 0, 3.32, wz + .2, 0, 0, Math.PI / 2);
     for (const sign of [-1,1]) {
-      add(curtains,new T.CylinderGeometry(.018,.018,.79,10),M.brass,sign*1.75,1.34,wz+.39,0,0,Math.PI/2);
+      // brass tieback ring around the gathered folds
+      const half = .375 * (1 - GATHER), tie = add(curtains, new T.TorusGeometry(half + .03, .014, 8, 40), M.brass, sign * (1.75 + .375 - half), 1.34, wz + .2, Math.PI / 2, 0, 0);
+      tie.scale.set(1, .13 / (half + .03), 1);
       add(curtains,new T.SphereGeometry(.055,12,8),M.brass,sign*2.14,3.32,wz+.2);
     }
     // rug, bookshelf, plant, picture
@@ -1144,7 +1154,8 @@
     // The shadow camera retains the sun position from the last rendered map.
     if (R.sun.castShadow && R.sun.shadow.camera.position.distanceToSquared(R.sun.position) > .0001) R.sun.shadow.needsUpdate = true;
     R.winLight.color.copy(E.hor).lerp(E.top, .3).lerp(C(0xffffff), .3); R.winLight.intensity = (2.2 * outB + R.flash * 4) * R.light;
-    R.hemi.intensity = (.21 + .64 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5);
+    // at night the lamp's light bounces off the walls: keep a warm, low fill so the room never sinks into black
+    R.hemi.intensity = (.32 + .53 * outB) * R.light; R.hemi.color.copy(E.hor).lerp(C(0xffffff), .5).lerp(C(0xffd2a8), (1 - Math.min(1, outB * 2.5)) * .55);
     if (R.kind==='fireplace') {
       R.hemi.color.set(0xffebd2);
       R.hemi.groundColor.set(0xab7860);
