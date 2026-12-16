@@ -234,6 +234,75 @@
     };
   }
 
+  // ---------- the portal at the top of the staircase: the way into The Forbidden ----------
+  const PW = 2.0, PS = 1.6, PR = 1.0; // opening width, height of the straight sides, arch radius
+  function portalShader() {
+    return { transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uT: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 vUv; uniform float uT;
+        float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+        float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
+        mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+        void main(){
+          vec2 q=vec2((vUv.x-.5)*${PW.toFixed(2)}, vUv.y*${(PS + PR).toFixed(2)});
+          float d = q.y<${PS.toFixed(2)} ? ${PR.toFixed(2)}-abs(q.x) : ${PR.toFixed(2)}-length(q-vec2(0.,${PS.toFixed(2)})); d=min(d,q.y+.02);
+          if(d<0.) discard;
+          vec2 p=(q-vec2(0.,${(PS * .8).toFixed(2)}))*1.5; float r=length(p)+.001, a=atan(p.y,p.x);
+          float arms=.5+.5*sin(a*3.+log(r)*7.-uT*1.1);
+          float neb=smoothstep(.25,1.,fbm(rot(uT*.08+.18/r)*p*2.2+vec2(uT*.05,0.))*.8+arms*.45);
+          vec3 col=vec3(.02,.015,.07)+mix(vec3(.16,.06,.5),vec3(.12,.24,.7),smoothstep(.2,1.6,r))*neb*neb*.75;
+          float ring=fract(log(r)*2.4+uT*.32); col+=vec3(.5,.38,1.)*pow(1.-abs(ring*2.-1.),14.)*.35*smoothstep(1.8,.2,r);
+          vec2 sg=rot(uT*.12/(r+.4))*p*9.; vec2 cell=floor(sg); float sh=h(cell); vec2 so=fract(sg)-.5-(vec2(h(cell+3.1),h(cell+7.7))-.5)*.6;
+          col+=vec3(.9,.88,1.)*smoothstep(.09,0.,length(so))*step(.82,sh)*(.6+.4*sin(uT*3.+sh*40.))*1.2;
+          col+=vec3(1.,.8,.5)*exp(-r*4.)*(.9+.25*sin(uT*1.4))+vec3(.5,.3,1.)*exp(-r*1.6)*.16;
+          col+=vec3(.6,.4,1.)*smoothstep(.16,0.,d)*(.35+.6*fbm(vec2(a*4.+uT*.6,uT*.3)))+vec3(1.,.86,.6)*smoothstep(.03,0.,d)*1.6;
+          gl_FragColor=vec4(col, smoothstep(0.,.015,d)); }` };
+  }
+  function buildPortal(S, steps) {
+    const M = W.M;
+    // a floating landing just past the last step, and the arch standing on it, facing out into the hall
+    const a = steps * .38, dir = new T.Vector3(Math.sin(a), 0, Math.cos(a)), base = 16 + .1;
+    const G = new T.Group(); G.position.copy(dir.clone().multiplyScalar(2.9)).setY(base); G.rotation.y = a; S.add(G); G.updateMatrixWorld(true);
+    const land = new T.Mesh(new T.CylinderGeometry(1.5, 1.35, .22, 40), M.darkWood); land.position.set(0, -.11, -.2); G.add(land);
+    const rim = new T.Mesh(new T.TorusGeometry(1.5, .035, 6, 64), M.brass); rim.rotation.x = Math.PI / 2; rim.position.set(0, 0, -.2); G.add(rim);
+    // seen from the hall floor: a violet glow under the landing and above the arch, so the portal can be found
+    const under = new T.Mesh(new T.RingGeometry(.5, 1.45, 48), new T.MeshBasicMaterial({ color: 0x7a5cff, transparent: true, opacity: .45, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); under.rotation.x = Math.PI / 2; under.position.set(0, -.23, -.2); G.add(under);
+    const crest = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0x9a7cff, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .4 })); crest.position.set(0, PS + PR + .6, 0); crest.scale.setScalar(3.2); G.add(crest);
+    const sh = new T.Shape(), O = PR + .32, I = PR;
+    sh.moveTo(-O, 0); sh.lineTo(-O, PS); sh.absarc(0, PS, O, Math.PI, 0, true); sh.lineTo(O, 0); sh.lineTo(I, 0); sh.lineTo(I, PS); sh.absarc(0, PS, I, 0, Math.PI, false); sh.lineTo(-I, 0); sh.lineTo(-O, 0);
+    const frame = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .26, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2, curveSegments: 32 }), M.marble || M.wood); frame.position.z = -.13; frame.castShadow = true; G.add(frame);
+    const edge = new T.Mesh(new T.TorusGeometry(I + .02, .03, 8, 48, Math.PI), M.brass); edge.position.set(0, PS, 0); G.add(edge);
+    for (const sx of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(.06, PS, .06), M.brass); b.position.set(sx * (I + .02), PS / 2, 0); G.add(b); }
+    const mat = new T.ShaderMaterial(portalShader());
+    const surf = new T.Mesh(new T.PlaneGeometry(PW, PS + PR), mat); surf.geometry.translate(0, (PS + PR) / 2, 0); G.add(surf);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0x8a64ff, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .35 })); halo.position.set(0, 1.3, .3); halo.scale.setScalar(6); G.add(halo);
+    // motes drawn in from both sides
+    const N = 120, g = new T.BufferGeometry(), pa = new Float32Array(N * 3);
+    for (let k = 0; k < N; k++) { pa[k * 3] = Math.random() * 6.283; pa[k * 3 + 1] = .9 + Math.random() * 1.5; pa[k * 3 + 2] = Math.random(); }
+    g.setAttribute('position', new T.BufferAttribute(pa, 3));
+    const mm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uT: { value: 0 } },
+      vertexShader: `uniform float uT; varying float vA; void main(){ float l=fract(position.z+uT*.14); float e=l*l; float an=position.x+l*4.; float rad=position.y*(1.-e);
+        float side=fract(position.z*7.)>.5?1.:-1.; vec3 p=vec3(cos(an)*rad*.7, 1.3+sin(an)*rad*.9, side*mix(1.8,.02,e)); vA=sin(l*3.1416)*(.4+e); vec4 mv=modelViewMatrix*vec4(p,1.); gl_PointSize=min(14.,500./-mv.z*.06); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(.72,.6,1.)*smoothstep(.5,0.,d)*vA,1.); }' });
+    const pts = new T.Points(g, mm); pts.frustumCulled = false; G.add(pts);
+    const light = addPointLight(G.localToWorld(new T.Vector3(0, 1.4, .8)), 0x8a64ff, 1.2, 10);
+    // walking or flying into it enters The Forbidden; clicking it carries you there first
+    const hit = new T.Mesh(new T.BoxGeometry(PW + .6, PS + PR + .4, .5), new T.MeshBasicMaterial({ visible: false })); hit.position.set(0, (PS + PR) / 2, 0); G.add(hit);
+    hit.userData = { kind: 'portal', label: 'Step through the portal into The Forbidden' }; W.clickables.push(hit);
+    G.updateMatrixWorld(true);
+    W.portal = { G, centre: G.localToWorld(new T.Vector3(0, 1.4, 0)), front: G.localToWorld(new T.Vector3(0, 1.75 - .1 + 0, 2.6)), dir, armed: true,
+      animate(t) { mat.uniforms.uT.value = t; mm.uniforms.uT.value = t; halo.material.opacity = .3 + Math.sin(t * 1.4) * .05; if (light) light.intensity = 1.1 + Math.sin(t * 1.4) * .15; } };
+    W.portal.front.y = base + EYE - .05;
+  }
+  function enterPortal() { const P = W.portal; if (!P || !P.armed) return; P.armed = false; W.vel.set(0, 0, 0); W.cb.forbidden ? W.cb.forbidden() : (P.armed = true); }
+  function goToPortal() {
+    const P = W.portal; if (!P || W.travel) return; if (W.openBook) closeBook();
+    if (!W.fly) setFly(true);
+    const up = new T.Vector3(W.pos.x, Math.max(W.pos.y, P.front.y), W.pos.z), into = P.centre.clone().setY(P.front.y);
+    travelPath(dedupe([W.pos.clone(), up, P.front.clone(), into]), yawFacing(-P.dir.x, -P.dir.z), () => { P.armed = true; enterPortal(); }, 3.2);
+  }
+
   // ---------- the world ----------
   const W = {
     renderer: null, scene: null, camera: null, q: 'medium', running: false,
@@ -448,6 +517,7 @@
     { const a = k0 * .38, y = k0 * 16 / steps + .1; const post = new T.Mesh(new T.CylinderGeometry(.045, .055, .95, 10), M.brass); post.position.set(Math.sin(a) * 2.75, y + .475, Math.cos(a) * 2.75); S.add(post);
       const knob = new T.Mesh(new T.SphereGeometry(.07, 12, 8), M.brass); knob.position.set(post.position.x, y + 1.0, post.position.z); S.add(knob); }
     S.add(new T.Mesh(new T.TubeGeometry(helix, 400, .045, 6, false), M.brass));
+    buildPortal(S, steps);
     // Ask the Librarian: the service set on the front of the round desk, facing the hall entrance
     placeAsk('hall', S, 0, 1.012, 4.2, 0, 'hall', { hit: [1.1, .55, .7], solid: 0 });
     // round librarian desk around the stair
@@ -927,6 +997,7 @@
     const d = o.userData;
     if (d.kind === 'book') { if (W.openBook) closeBook(); focusBook(o); }
     else if (d.kind === 'door') travelTo(d.room);
+    else if (d.kind === 'portal') goToPortal();
     else if (d.kind === 'gate') { W.gateOpen = true; animateGate(); W.cb.toast && W.cb.toast('The gate rises. The Forbidden Archives are open.'); }
     else if (d.kind === 'shelf') W.cb.shelf && W.cb.shelf(d.room);
     else if (d.kind === 'ask') W.cb.ask && W.cb.ask(d.ask);
@@ -1052,6 +1123,8 @@
     }
     for (const wing of W.wings) if (wing.group.visible) for (const fn of wing.animate) fn(t);
     for (const s of W.shafts) s.material.uniforms.uTime.value = t;
+    if (W.portal && W.room === 'hall') { W.portal.animate(t); const d = W.pos.distanceTo(W.portal.centre);
+      if (d > 3.2) W.portal.armed = true; else if (d < 1.25 && !W.travel) enterPortal(); }
     if (W.dust) W.dust.material.uniforms.uTime.value = t;
     // hover
     const o = (W.travel || W.mouse.x < -2) ? null : pick();
@@ -1212,7 +1285,9 @@
     pause() { W.running = false; cancelAnimationFrame(W.frameId); W.keys = {}; window.Ask && Ask.clear('world'); },
     // the Personal Library desk carries the reader's name
     setDeskName(name) { W.deskName = name; if (W.askDesk && W.askDesk.setName) W.askDesk.setName(name); },
-    travelTo, closeBook,
+    travelTo, closeBook, goToPortal,
+    // back from The Forbidden: standing on the landing in front of the portal, facing out into the hall
+    leavePortal() { const P = W.portal; if (!P) return; P.armed = false; W.travel = null; W.vel.set(0, 0, 0); if (!W.fly) setFly(true); W.pos.copy(P.front); W.yaw = yawFacing(P.dir.x, P.dir.z); W.pitch = -.2; W.pitchT = -.2; },
     openBookById(id) {
       const b = BOOKS.find(x => x.id === id); if (!b || W.travel) return;
       const go = () => { const g = findBookObj(id) || W.books.get(b.room + ':' + id); if (g) focusBook(g); };

@@ -138,6 +138,7 @@ function startWorld() {
         room: setRoom, hover: showTip, shelf: id => { activeRoom = id; show('catalog'); toast('Showing the ' + room(id).name); },
         openBook: id => { window.Sound && Sound.sfx('open'); openReader(id, { origin: '3d' }); }, toast,
         ask: id => window.Ask && Ask.open(id),
+        forbidden: () => enterForbidden(),
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -532,6 +533,12 @@ function beginFlight(b, alreadyOpen) {
       animate(el,[{opacity:1},{opacity:0}],420).onfinish=()=>stop(false);
     };
   }};
+}
+// The Forbidden: the portal at the top of the hall's staircase opens a scene of its own
+function enterForbidden() {
+  if (!window.Forbidden) { toast('The Forbidden could not be opened on this device.'); World.leavePortal(); return; }
+  World.pause(); window.Sound && Sound.sfx && Sound.sfx('open');
+  Forbidden.open({ quality, onClose: () => { World.leavePortal(); if (view === 'library' && $('#reader').classList.contains('hidden')) World.resume(); } });
 }
 async function openReader(id, opts = {}) {
   const b = book(id);
