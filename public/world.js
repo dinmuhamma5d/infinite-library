@@ -262,12 +262,14 @@
   function buildPortal(S, steps) {
     const M = W.M;
     // a floating landing just past the last step, and the arch standing on it, facing out into the hall
-    const a = steps * .38, dir = new T.Vector3(Math.sin(a), 0, Math.cos(a)), base = 16 + .1;
-    const G = new T.Group(); G.position.copy(dir.clone().multiplyScalar(2.9)).setY(base); G.rotation.y = a; S.add(G); G.updateMatrixWorld(true);
-    const land = new T.Mesh(new T.CylinderGeometry(1.5, 1.35, .22, 40), M.darkWood); land.position.set(0, -.11, -.2); G.add(land);
-    const rim = new T.Mesh(new T.TorusGeometry(1.5, .035, 6, 64), M.brass); rim.rotation.x = Math.PI / 2; rim.position.set(0, 0, -.2); G.add(rim);
+    // the arch stands as the stair's last step: across the treads, facing whoever climbs up to it
+    const a = (steps - 1) * .38 + .42, base = (steps - 1) * (16 / steps) + .1 + .17;
+    const dir = new T.Vector3(-Math.cos(a), 0, Math.sin(a)); // the way back down the stair, toward the climber
+    const G = new T.Group(); G.position.set(Math.sin(a) * 1.75, base, Math.cos(a) * 1.75); G.rotation.y = a - Math.PI / 2; S.add(G); G.updateMatrixWorld(true);
+    const land = new T.Mesh(new T.BoxGeometry(2.9, .16, 1.1), M.darkWood); land.position.set(0, -.08, .25); G.add(land);
+    const rim = new T.Mesh(new T.BoxGeometry(2.9, .03, .05), M.brass); rim.position.set(0, .005, .8); G.add(rim);
     // seen from the hall floor: a violet glow under the landing and above the arch, so the portal can be found
-    const under = new T.Mesh(new T.RingGeometry(.5, 1.45, 48), new T.MeshBasicMaterial({ color: 0x7a5cff, transparent: true, opacity: .45, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); under.rotation.x = Math.PI / 2; under.position.set(0, -.23, -.2); G.add(under);
+    const under = new T.Mesh(new T.CircleGeometry(1.2, 40), new T.MeshBasicMaterial({ color: 0x7a5cff, transparent: true, opacity: .45, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); under.rotation.x = Math.PI / 2; under.position.set(0, -.17, .25); G.add(under);
     const crest = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0x9a7cff, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .4 })); crest.position.set(0, PS + PR + .6, 0); crest.scale.setScalar(3.2); G.add(crest);
     const sh = new T.Shape(), O = PR + .32, I = PR;
     sh.moveTo(-O, 0); sh.lineTo(-O, PS); sh.absarc(0, PS, O, Math.PI, 0, true); sh.lineTo(O, 0); sh.lineTo(I, 0); sh.lineTo(I, PS); sh.absarc(0, PS, I, 0, Math.PI, false); sh.lineTo(-I, 0); sh.lineTo(-O, 0);

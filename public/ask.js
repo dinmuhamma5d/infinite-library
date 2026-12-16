@@ -48,7 +48,7 @@
     for (const e of entries) {
       if (e.visible === false) continue;
       const d = Math.hypot(e.pos.x - cp.x, e.pos.z - cp.z);
-      if (d > e.radius || d >= bestD) continue;
+      if (d > e.radius || d >= bestD || Math.abs(e.pos.y - cp.y) > 4) continue; // not from a gallery or the top of the stair far above it
       const dir = e.pos.clone().sub(cp).normalize();
       if (dir.dot(fwd) < .2) continue; // behind or far to the side
       best = e; bestD = d;
