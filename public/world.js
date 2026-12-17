@@ -518,6 +518,7 @@
       const knob = new T.Mesh(new T.SphereGeometry(.07, 12, 8), M.brass); knob.position.set(post.position.x, y + 1.0, post.position.z); S.add(knob); }
     S.add(new T.Mesh(new T.TubeGeometry(helix, 400, .045, 6, false), M.brass));
     buildPortal(S, steps);
+    buildHallLore(S);
     // Ask the Librarian: the service set on the front of the round desk, facing the hall entrance
     placeAsk('hall', S, 0, 1.012, 4.2, 0, 'hall', { hit: [1.1, .55, .7], solid: 0 });
     // round librarian desk around the stair
@@ -579,7 +580,68 @@
     if (id === 'personal') W.askDesk = o;
     return o;
   }
-  const askEntries = room => { const out = []; for (const e of W.askList) { if (e.room !== room) continue; if (!e.pos) { e.o.group.updateWorldMatrix(true, false); e.pos = e.o.group.localToWorld(e.o.anchor.clone()); } out.push(e); } return out; };
+  // ---------- pages of the Library's own story (lore.js): offered by the same prompt as Ask, and clickable ----------
+  const LORE_TEX = {};
+  function loreTex(kind) {
+    if (LORE_TEX[kind]) return LORE_TEX[kind];
+    const script = (g, w, h, col, y0, y1, lw) => { g.strokeStyle = col; g.lineWidth = lw || 1.6; g.lineCap = 'round';
+      for (let y = y0; y < y1; y += 14) { let x = 26 + Math.random() * 6; const end = w - 24 - Math.random() * (y > y1 - 30 ? 90 : 12); g.beginPath(); g.moveTo(x, y);
+        while (x < end) { const nx = x + 3 + Math.random() * 5; g.quadraticCurveTo((x + nx) / 2, y - 2 - Math.random() * 3, nx, y + (Math.random() - .5) * 1.5); x = nx; if (Math.random() < .12) { x += 6; g.moveTo(x, y); } } g.stroke(); } };
+    LORE_TEX[kind] = canvasTex(256, 320, (g, w, h) => {
+      const base = { page: ['#e9d9b0', '#cdb27a'], letter: ['#efe3c6', '#d6c193'], record: ['#cdb688', '#9c8350'], inscription: ['#2b2620', '#191510'] }[kind];
+      const gr = g.createRadialGradient(w * .45, h * .4, 20, w / 2, h / 2, h * .7); gr.addColorStop(0, base[0]); gr.addColorStop(1, base[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      noise(g, w, h, 3000, kind === 'inscription' ? .12 : .06);
+      if (kind === 'inscription') { g.strokeStyle = '#d6b069'; g.lineWidth = 3; g.strokeRect(12, 12, w - 24, h - 24); script(g, w, h, 'rgba(230,190,110,.9)', 60, h - 40, 2.4); g.beginPath(); g.arc(w / 2, 34, 12, 0, 7); g.stroke(); return; }
+      script(g, w, h, 'rgba(70,45,20,.62)', kind === 'record' ? 90 : 40, h - 30);
+      if (kind === 'letter') { g.fillStyle = '#8a1f1a'; g.beginPath(); g.arc(w / 2, h - 46, 17, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,200,170,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h - 46, 10, 0, 7); g.stroke(); g.strokeStyle = 'rgba(90,60,30,.25)'; g.beginPath(); g.moveTo(0, h / 3); g.lineTo(w, h / 3); g.moveTo(0, h * 2 / 3); g.lineTo(w, h * 2 / 3); g.stroke(); }
+      if (kind === 'record') { g.strokeStyle = 'rgba(120,80,20,.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(w / 2, 46, 26, 0, 7); g.stroke(); for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 16, 46 + Math.sin(a) * 16, 3, 0, 7); g.stroke(); } }
+      g.strokeStyle = 'rgba(80,50,20,.3)'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    });
+    return LORE_TEX[kind];
+  }
+  // a page lying, leaning or floating somewhere; `frag` is the fragment id in lore.js
+  function placeLore(frag, room, parent, pos, rot, opt = {}) {
+    const kind = opt.kind || 'page', g = new T.Group(); g.position.copy(pos); g.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0, 'YXZ'); parent.add(g);
+    const mat = new T.MeshStandardMaterial({ map: loreTex(kind), roughness: .92, side: T.DoubleSide, emissive: kind === 'inscription' ? 0xd6b069 : 0xffe2a8, emissiveMap: kind === 'inscription' ? loreTex(kind) : null, emissiveIntensity: kind === 'inscription' ? .35 : .1 });
+    const m = new T.Mesh(new T.PlaneGeometry(opt.w || .34, opt.h || .44), mat); g.add(m);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0xffd58a, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .35 })); halo.scale.setScalar(opt.halo || 1.1); halo.position.z = .02; g.add(halo);
+    m.userData = { kind: 'lore', frag, label: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription' }[kind] + ' · read' };
+    W.clickables.push(m);
+    const e = { id: 'lore:' + frag, frag, room, g, m, mat, halo, radius: opt.radius || 3, title: m.userData.label.split(' · ')[0], label: 'Read', pos: null, found: false, bob: opt.bob !== false && !opt.lying, y0: pos.y, ph: Math.random() * 6,
+      onOpen: () => W.cb.lore && W.cb.lore(frag) };
+    W.loreList.push(e); return e;
+  }
+  function buildHallLore(S) {
+    const a1 = 1.15; // a letter on the librarian's desk, to the side of the Ask service
+    placeLore('p1', 'hall', S, new T.Vector3(Math.sin(a1) * 3.95, 1.012, Math.cos(a1) * 3.95), [-Math.PI / 2, 0, .4], { kind: 'letter', lying: true, radius: 2.6 });
+    // an inscription band round the central column, just above the desk
+    const it = loreTex('inscription').clone(); it.needsUpdate = true; it.wrapS = T.RepeatWrapping; it.repeat.set(3, 1);
+    const band = new T.Mesh(new T.CylinderGeometry(.61, .61, .3, 40, 1, true), new T.MeshStandardMaterial({ map: it, emissive: 0xd6b069, emissiveMap: it, emissiveIntensity: .35, roughness: .6 }));
+    band.position.y = 1.55; S.add(band);
+    band.userData = { kind: 'lore', frag: 's1', label: 'An inscription on the staircase · read' }; W.clickables.push(band);
+    W.loreList.push({ id: 'lore:s1', frag: 's1', room: 'hall', g: band, m: band, mat: band.material, halo: null, radius: 6.4, title: 'An inscription on the staircase', label: 'Read', pos: new T.Vector3(0, 1.55, 0), found: false, bob: false, onOpen: () => W.cb.lore && W.cb.lore('s1') });
+    // a manuscript tucked into a shelf on the first gallery
+    const a2 = 2.35, r2 = 17.05; placeLore('p2', 'hall', S, new T.Vector3(Math.sin(a2) * r2, GAL[1] + 1.25, Math.cos(a2) * r2), [.12, a2 + Math.PI, .06], { kind: 'page', radius: 3, bob: false });
+    // an inscription beside the portal at the top of the stair
+    if (W.portal) { const P = W.portal.G; placeLore('s2', 'hall', P, new T.Vector3(PR + .95, 1.45, .15), [0, 0, 0], { kind: 'inscription', w: .5, h: .62, radius: 3.6, halo: 1.4 }); }
+  }
+  // pages in the wings, in wing-local coordinates (x across, z along the wing)
+  const WING_LORE = { literature: ['p3', 'page', -1, W0 + 6.5], history: ['k1', 'record', 1, W0 + 7.5], science: ['k2', 'record', -1, W0 + 8], philosophy: ['k3', 'letter', 1, W0 + 6.5] };
+  function buildWingLore(id, G) {
+    const L = WING_LORE[id];
+    if (L) { const [frag, kind, side, z] = L; placeLore(frag, id, G, new T.Vector3(side * (WW - .55), 1.35, z), [0, -side * Math.PI / 2, side * .05], { kind, radius: 3 }); }
+    if (id === 'forbidden') placeLore('f4', id, G, new T.Vector3(.2, 1.012, W0 + 19), [-Math.PI / 2, 0, -.3], { kind: 'page', lying: true, radius: 3 });
+    if (id === 'personal') placeLore('v1', id, G, new T.Vector3(-2.2, 1.25, W1 - 5.5), [-.2, .5, .1], { kind: 'letter', radius: 3 });
+  }
+  function updateLore(t, room) {
+    for (const e of W.loreList) { if (e.room !== room) continue;
+      if (e.bob) e.g.position.y = e.y0 + Math.sin(t * .9 + e.ph) * .03;
+      if (e.halo) e.halo.material.opacity = e.found ? .06 : .26 + Math.sin(t * 1.6 + e.ph) * .1;
+      else e.mat.emissiveIntensity = e.found ? .22 : .3 + Math.sin(t * 1.6) * .12; }
+  }
+  const askEntries = room => { const out = []; for (const e of W.askList) { if (e.room !== room) continue; if (!e.pos) { e.o.group.updateWorldMatrix(true, false); e.pos = e.o.group.localToWorld(e.o.anchor.clone()); } out.push(e); }
+    for (const e of W.loreList) { if (e.room !== room) continue; if (!e.pos) { e.g.updateWorldMatrix(true, false); e.pos = e.g.getWorldPosition(new T.Vector3()); } out.push(e); }
+    return out; };
   // you cannot walk into an object, but you can always step away from it
   function askBlocked(x, z) {
     for (const s of W.askSolids) {
@@ -698,6 +760,7 @@
 
     const startAnimation = W.animated.length;
     decorate(room.id, G, M, batch, i);
+    buildWingLore(room.id, G);
     wing.animate = W.animated.splice(startAnimation);
     batch.build(G);
   }
@@ -998,6 +1061,7 @@
     if (d.kind === 'book') { if (W.openBook) closeBook(); focusBook(o); }
     else if (d.kind === 'door') travelTo(d.room);
     else if (d.kind === 'portal') goToPortal();
+    else if (d.kind === 'lore') W.cb.lore && W.cb.lore(d.frag);
     else if (d.kind === 'gate') { W.gateOpen = true; animateGate(); W.cb.toast && W.cb.toast('The gate rises. The Forbidden Archives are open.'); }
     else if (d.kind === 'shelf') W.cb.shelf && W.cb.shelf(d.room);
     else if (d.kind === 'ask') W.cb.ask && W.cb.ask(d.ask);
@@ -1073,6 +1137,7 @@
     // room tracking
     const reg = regionAt(W.pos.x, W.pos.z); const rid = reg ? reg.id : W.room;
     if (window.Ask) Ask.update('world', W.camera, W.renderer.domElement, W.travel || W.openBook ? null : askEntries(rid));
+    if (W.loreList.length) updateLore(performance.now() / 1000, rid);
     updateWings(reg);
     if (W.lastShelfPos.distanceToSquared(W.pos) > .04) {
       W.lastShelfPos.copy(W.pos);
@@ -1173,7 +1238,7 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q]; W.fastSamples=0;
     if (W.renderer) { W.bloom?.dispose(); W.finalPass?.dispose(); W.composer?.dispose(); W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.askSolids = []; W.askDesk = null; W.solids = [];
+    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.loreList = []; W.askSolids = []; W.askDesk = null; W.solids = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
@@ -1201,6 +1266,7 @@
     W.corridorArch=archBand(CORW*2+.4,3,.25,0,.3);
     W.wingArch=archBand(WW*2+.6,7,.35,0,.4);
     WINGS.forEach((_, i) => buildWing(i, W.M));
+    if (W.loreFound) W.loreList.forEach(e => e.found = W.loreFound.has(e.frag));
     batch.build(S, Q.shadows);
     S.updateMatrixWorld(true);
     for (const mesh of W.shelves) {
@@ -1286,6 +1352,8 @@
     // the Personal Library desk carries the reader's name
     setDeskName(name) { W.deskName = name; if (W.askDesk && W.askDesk.setName) W.askDesk.setName(name); },
     travelTo, closeBook, goToPortal,
+    // which pages of the Library's story have been found: found ones lose their glow but stay readable
+    setLoreFound(set) { W.loreFound = set; for (const e of W.loreList || []) e.found = set.has(e.frag); },
     // back from The Forbidden: standing on the landing in front of the portal, facing out into the hall
     leavePortal() { const P = W.portal; if (!P) return; P.armed = false; W.travel = null; W.vel.set(0, 0, 0); if (!W.fly) setFly(true); W.pos.copy(P.front); W.yaw = yawFacing(P.dir.x, P.dir.z); W.pitch = -.2; W.pitchT = -.2; },
     openBookById(id) {

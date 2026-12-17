@@ -34,24 +34,26 @@
   function promptEl() {
     if (P.el) return P.el;
     const b = document.createElement('button'); b.id = 'askPrompt'; b.className = 'ask-prompt'; b.type = 'button'; b.setAttribute('aria-label', 'Ask the Librarian');
-    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M9 8h6M9 12h4"/></svg><span>Ask</span><kbd>Enter</kbd>';
-    b.addEventListener('click', e => { e.stopPropagation(); if (P.cur) open(P.cur.id); });
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M9 8h6M9 12h4"/></svg><span class="askPT">Ask</span><kbd>Enter</kbd>';
+    b.addEventListener('click', e => { e.stopPropagation(); act(P.cur); });
     ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
     document.body.appendChild(b); P.el = b; return b;
   }
   // called by the 3D scenes every frame with the objects of the current room (usually one): cheap vector maths only
   function update(src, camera, canvas, entries) {
-    if (S.open || !camera || !canvas || !entries || !entries.length || document.hidden) return clear(src);
+    if (S.open || (window.Lore && Lore.reading) || !camera || !canvas || !entries || !entries.length || document.hidden) return clear(src);
     const T = window.THREE; if (!tmpV.a) { tmpV.a = new T.Vector3(); tmpV.b = new T.Vector3(); }
     const cp = camera.getWorldPosition(tmpV.b), fwd = camera.getWorldDirection(tmpV.a).clone();
     let best = null, bestD = 1e9;
     for (const e of entries) {
       if (e.visible === false) continue;
       const d = Math.hypot(e.pos.x - cp.x, e.pos.z - cp.z);
-      if (d > e.radius || d >= bestD) continue;
-      const dir = e.pos.clone().sub(cp).normalize();
-      if (dir.dot(fwd) < .2) continue; // behind or far to the side
-      best = e; bestD = d;
+      if (d > e.radius) continue;
+      const dir = e.pos.clone().sub(cp).normalize(), dot = dir.dot(fwd);
+      if (dot < .2) continue; // behind or far to the side
+      const score = d * (1.6 - dot); // nearer, and more in front of the eyes, wins
+      if (score >= bestD) continue;
+      best = e; bestD = score;
     }
     if (!best) return clear(src);
     const r = canvas.getBoundingClientRect(), v = best.pos.clone().project(camera);
@@ -62,7 +64,7 @@
     const edge = rawX < r.left + 40 ? 'l' : rawX > r.right - 40 ? 'r' : '';
     const y = Math.max(top, Math.min(bottom, r.top + (1 - v.y) / 2 * r.height));
     const el = promptEl();
-    if (P.cur !== best || P.src !== src) { P.cur = best; P.src = src; el.classList.remove('on'); void el.offsetWidth; el.title = best.title || 'Ask the Librarian'; el.setAttribute('aria-label', 'Ask the Librarian at ' + (best.title || 'this desk')); }
+    if (P.cur !== best || P.src !== src) { P.cur = best; P.src = src; el.classList.remove('on'); void el.offsetWidth; el.title = best.title || 'Ask the Librarian'; el.setAttribute('aria-label', best.onOpen ? (best.label || 'Read') + ': ' + (best.title || '') : 'Ask the Librarian at ' + (best.title || 'this desk')); el.querySelector('.askPT').textContent = best.label || 'Ask'; }
     if (Math.abs(x - P.x) > .5 || Math.abs(y - P.y) > .5) { P.x = x; P.y = y; el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; }
     el.classList.toggle('edge-l', edge === 'l'); el.classList.toggle('edge-r', edge === 'r');
     el.classList.add('on');
@@ -71,8 +73,10 @@
   addEventListener('keydown', e => {
     if (e.key !== 'Enter' || S.open || !P.cur || !P.el || !P.el.classList.contains('on')) return;
     if (e.target.closest && e.target.closest('input,textarea,select,button,[contenteditable]')) return;
-    e.preventDefault(); open(P.cur.id);
+    e.preventDefault(); act(P.cur);
   });
+  // the same prompt also offers other things found in a room (an entry with onOpen, e.g. a page of the Library's story)
+  function act(e) { if (!e) return; if (e.onOpen) { clear(); e.onOpen(); } else open(e.id); }
 
   // ---------- window ----------
   let W = null;
