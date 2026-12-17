@@ -116,7 +116,7 @@
       areas: { hall: 'the Grand Hall', 'forbidden-room': 'Forbidden', forbidden: 'the Forbidden Archives', personal: 'the Personal Library', vault: 'the Hidden Vault', archive: 'the Final Archive', other: 'the wings of the Main Library' },
       mini: (n, t) => `${n} of ${t} fragments of the Library’s story found`, mini0: 'The Library’s own story, hidden in its rooms. Nothing found yet.', lang: 'Story language',
       read: 'Read', take: 'Take', objs: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription', stair: 'An inscription on the staircase', key: 'A golden key' },
-      listen: 'Listen', stop: 'Stop', achNew: 'Achievement', achs: 'Achievements', keysH: 'The Seven Keys', keyFound: 'Key found', keyOf: (n) => `${n} of 7 keys`,
+      listen: 'Listen', stop: 'Stop', share: 'Share card', cardTitle: 'My discoveries in the Infinite Library', cardDone: 'I opened the Final Archive', cardSub: 'Some stories are waiting to be discovered.', cardFrag: 'fragments', cardKeys: 'keys', cardAch: 'achievements', achNew: 'Achievement', achs: 'Achievements', keysH: 'The Seven Keys', keyFound: 'Key found', keyOf: (n) => `${n} of 7 keys`,
       keyLocked: 'Hidden beside a page you have not read yet', keyWait: 'Appears beside a page you have read: look again', keySet: 'set into a seal', keyHeld: 'carried',
       sealsLine: (n, k) => `Seals broken: ${n} of 7 · keys carried: ${k}`, vaultHint: n => n >= 3 ? 'The Hidden Vault in Forbidden is open.' : `The Hidden Vault in Forbidden opens with ${3 - n} more key${3 - n === 1 ? '' : 's'}.` },
     ru: { newd: 'НОВАЯ НАХОДКА', frag: 'Фрагмент', found: 'Найдено:', chron: 'Летопись Библиотеки', close: 'Закрыть', closeChron: 'Закрыть Летопись', connecting: 'Подключаемся к аккаунту…',
@@ -126,7 +126,7 @@
       areas: { hall: 'Большом зале', 'forbidden-room': 'Forbidden', forbidden: 'Запретных архивах', personal: 'Личной библиотеке', vault: 'Тайном хранилище', archive: 'Последнем архиве', other: 'крыльях Главной библиотеки' },
       mini: (n, t) => `Найдено ${n} из ${t} фрагментов истории Библиотеки`, mini0: 'Собственная история Библиотеки спрятана в её комнатах. Пока ничего не найдено.', lang: 'Язык истории',
       read: 'Читать', take: 'Взять', objs: { page: 'Древняя страница', letter: 'Старое письмо', record: 'Запись Хранителя', inscription: 'Надпись', stair: 'Надпись на лестнице', key: 'Золотой ключ' },
-      listen: 'Слушать', stop: 'Стоп', achNew: 'Достижение', achs: 'Достижения', keysH: 'Семь ключей', keyFound: 'Найден ключ', keyOf: (n) => `${n} из 7 ключей`,
+      listen: 'Слушать', stop: 'Стоп', share: 'Поделиться карточкой', cardTitle: 'Мои находки в Бесконечной библиотеке', cardDone: 'Я открыл Последний архив', cardSub: 'Некоторые истории ждут, когда их откроют.', cardFrag: 'фрагментов', cardKeys: 'ключей', cardAch: 'достижений', achNew: 'Достижение', achs: 'Достижения', keysH: 'Семь ключей', keyFound: 'Найден ключ', keyOf: (n) => `${n} из 7 ключей`,
       keyLocked: 'Спрятан рядом со страницей, которую вы ещё не прочли', keyWait: 'Появился рядом с прочитанной страницей: вернитесь туда', keySet: 'вставлен в печать', keyHeld: 'у вас',
       sealsLine: (n, k) => `Снято печатей: ${n} из 7 · ключей при себе: ${k}`, vaultHint: n => n >= 3 ? 'Тайное хранилище в Forbidden открыто.' : `Тайное хранилище в Forbidden откроется, когда найдёте ещё ${3 - n} ${3 - n === 1 ? 'ключ' : 'ключа'}.` }
   };
@@ -185,6 +185,41 @@
   // run a change, then announce any achievement it completed
   function withAch(fn) { const before = earned(); const r = fn(); const after = earned(); ACH.filter(a => after.has(a.id) && !before.has(a.id)).forEach((a, i) => setTimeout(() => toast(a.icon, tr().achNew, achText(a)[0]), 900 + i * 2600)); return r; }
 
+  // ---------- a trophy card to share: drawn in the browser, shared with the system sheet or saved as a picture ----------
+  function stats() { const s = state(); s.found = s.found || {}; return { found: foundIds().length, total: FRAGMENTS.length, keys: keyIds().length, seals: sealsBroken(), ach: earned().size, achTotal: ACH.length, done: sealsBroken() >= 7 && !!s.found.u4 }; }
+  async function cardBlob() {
+    try { await document.fonts.load('600 60px Cinzel'); await document.fonts.load('40px "EB Garamond"'); } catch (e) {}
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), st = stats(), L = tr();
+    const bg = g.createRadialGradient(W / 2, H * .42, 40, W / 2, H * .5, H * .75); bg.addColorStop(0, '#3a2a14'); bg.addColorStop(.55, '#17110a'); bg.addColorStop(1, '#0a0705'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 160; i++) { const x = Math.random() * W, y = Math.random() * H, r = Math.random() * 2.2; g.fillStyle = `rgba(255,214,150,${Math.random() * .35})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(212,168,87,.75)'; g.lineWidth = 3; g.strokeRect(46, 46, W - 92, H - 92); g.strokeStyle = 'rgba(212,168,87,.35)'; g.lineWidth = 1.5; g.strokeRect(64, 64, W - 128, H - 128);
+    // an emblem: seven seals around an open book
+    const cx = W / 2, cy = 400; const halo = g.createRadialGradient(cx, cy, 10, cx, cy, 230); halo.addColorStop(0, 'rgba(255,200,120,.45)'); halo.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 230, 0, 7); g.fill();
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 - Math.PI / 2, x = cx + Math.cos(a) * 165, y = cy + Math.sin(a) * 165, broken = k < st.seals;
+      g.beginPath(); g.arc(x, y, 26, 0, 7); g.fillStyle = broken ? 'rgba(236,212,155,.95)' : 'rgba(40,30,20,.9)'; g.fill(); g.strokeStyle = '#d4a857'; g.lineWidth = 2.5; g.stroke();
+      g.fillStyle = broken ? '#3a2610' : '#d4a857'; g.font = '600 20px Cinzel, Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][k], x, y + 1); }
+    g.save(); g.translate(cx, cy + 10); g.fillStyle = '#efe1bf'; g.strokeStyle = '#8a5f1c'; g.lineWidth = 3;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, -50); g.quadraticCurveTo(s * 50, -70, s * 100, -55); g.lineTo(s * 100, 55); g.quadraticCurveTo(s * 50, 40, 0, 60); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(138,95,28,.5)'; g.lineWidth = 2; for (let l = 0; l < 5; l++) { g.beginPath(); g.moveTo(s * 18, -30 + l * 18); g.lineTo(s * 82, -38 + l * 18); g.stroke(); } g.strokeStyle = '#8a5f1c'; g.lineWidth = 3; }
+    g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#d4a857'; g.font = '600 30px Cinzel, Georgia'; g.fillText('INFINITE LIBRARY', cx, 140);
+    const title = st.done ? L.cardDone : L.cardTitle; g.fillStyle = '#f4e4bc'; g.font = '600 62px Cinzel, Georgia';
+    wrap(g, title, cx, 730, W - 200, 74);
+    g.fillStyle = '#cdbfa6'; g.font = 'italic 38px "EB Garamond", Georgia'; g.fillText(L.cardSub, cx, 905);
+    const rows = [[st.found + ' / ' + st.total, L.cardFrag], [st.keys + ' / 7', L.cardKeys], [st.ach + ' / ' + st.achTotal, L.cardAch]];
+    rows.forEach(([n, l], i) => { const x = 250 + i * 290; g.fillStyle = '#ecd49b'; g.font = '600 58px Cinzel, Georgia'; g.fillText(n, x, 1060); g.fillStyle = '#a8987e'; g.font = '28px "EB Garamond", Georgia'; g.fillText(l, x, 1105); });
+    g.strokeStyle = 'rgba(212,168,87,.4)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(240, 1180); g.lineTo(W - 240, 1180); g.stroke();
+    g.fillStyle = '#d4a857'; g.font = '30px "EB Garamond", Georgia'; g.fillText(location.host, cx, 1235);
+    return new Promise(r => c.toBlob(r, 'image/png'));
+  }
+  function wrap(g, text, x, y, max, lh) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur);
+    const y0 = y - (lines.length - 1) * lh / 2; lines.forEach((l, i) => g.fillText(l, x, y0 + i * lh)); }
+  async function shareCard() {
+    const blob = await cardBlob(); if (!blob) return; const file = new File([blob], 'Infinite Library.png', { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Infinite Library', text: stats().done ? tr().cardDone : tr().cardTitle }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Infinite Library.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
   // ---------- a small banner for keys and achievements ----------
   let toastBox = null;
   function toast(icon, kicker, text) {
@@ -348,12 +383,12 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
     style(); closeChronicles(true); lastFocus = document.activeElement;
     const el = document.createElement('div'); el.className = 'lore-chron'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'lcT');
     const render = () => { const h = chroniclesHTML(), L = tr(), sc = el.querySelector('.lc'), top = sc ? sc.scrollTop : 0; el.lang = lang();
-      el.innerHTML = `<div class="lc"><header class="lc-head"><div class="lc-row"><h2 id="lcT">${L.chron}</h2><div class="lc-tools">${langHTML()}<button type="button" class="lc-x" data-l="x" aria-label="${L.closeChron}">✕</button></div></div>${h.head}${h.guest}</header><div class="lc-body">${h.chapters}</div></div>`;
+      el.innerHTML = `<div class="lc"><header class="lc-head"><div class="lc-row"><h2 id="lcT">${L.chron}</h2><div class="lc-tools"><button type="button" class="lc-x lc-share" data-l="share" aria-label="${L.share}" title="${L.share}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>${langHTML()}<button type="button" class="lc-x" data-l="x" aria-label="${L.closeChron}">✕</button></div></div>${h.head}${h.guest}</header><div class="lc-body">${h.chapters}</div></div>`;
       el.querySelector('.lc').scrollTop = top; };
     render(); el._render = render;
     el.addEventListener('click', e => { const g = e.target.closest('[data-lang]'); if (g) { setLang(g.dataset.lang); const nb = chronEl && chronEl.querySelector(`[data-lang=${g.dataset.lang}]`); nb && nb.focus({ preventScroll: true }); return; }
       const b = e.target.closest('[data-read],[data-l]'); if (e.target === el || (b && b.dataset.l === 'x')) return closeChronicles(); if (!b) return;
-      if (b.dataset.read) showPage(byId.get(b.dataset.read), false); if (b.dataset.l === 'signin' && A.signIn) { closeChronicles(); A.signIn(); } });
+      if (b.dataset.read) showPage(byId.get(b.dataset.read), false); if (b.dataset.l === 'signin' && A.signIn) { closeChronicles(); A.signIn(); } if (b.dataset.l === 'share') shareCard(); });
     el.addEventListener('keydown', e => { if (e.key === 'Escape' && !pageEl) { e.preventDefault(); closeChronicles(); } });
     ['keydown', 'keyup'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     ['pointerdown', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
@@ -379,7 +414,7 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
       withAch(() => save({ keys: { ...(state().keys || {}), [id]: Date.now() } })); toast('⚷', tr().keyFound, kName(k) + ' · ' + tr().keyOf(keyIds().length)); A.onChange(); rerender(); return true; },
     // set one carried key into the Codex: one more seal breaks
     breakSeal() { const n = sealsBroken(); if (n >= 7 || keyIds().length <= n) return n; withAch(() => save({ seals: n + 1 })); A.onChange(); rerender(); return n + 1; },
-    toast,
+    toast, stats, shareCard, cardBlob,
     // words for things in the world (the Ask prompt and object labels follow the story's language)
     t(key, sub) { const L = tr(); return sub ? (L[key] || {})[sub] : L[key]; },
     // a fragment met in the world: saved the first time, then always readable again
