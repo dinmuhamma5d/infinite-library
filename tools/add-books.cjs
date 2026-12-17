@@ -69,7 +69,7 @@ function agents(rdf, tag) {
       const raw = await get(`https://www.gutenberg.org/cache/epub/${e.id}/pg${e.id}.txt`);
       if (!/\*\*\* ?START OF/.test(raw)) throw Error('unexpected text file');
       const book = { id: e.id, ...split(raw) };
-      if (book.chapters.length < 1 || book.words < 5000) throw Error('text too short after cleaning');
+      if (book.chapters.length < 1 || book.words < 500) throw Error('text too short after cleaning');
       const bytes = Buffer.from(JSON.stringify(book));
       fs.writeFileSync(path.join(ROOT, 'data/books', e.id + '.json'), bytes);
       const tr = translators.map(t => t.name).join('; ');

@@ -402,8 +402,8 @@ function card(b, small) {
   return `<button class="bk" data-b="${b.id}"><div class="cov">${coverHTML(b)}</div>${p ? `<div class="prog"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}<b>${esc(b.title)}</b><span>${b.age}+ · ${esc(b.author)}${small || b.year == null ? '' : ' · ' + yearStr(b.year)}</span></button>`;
 }
 function matches(b, q) {
-  if (!q) return true; const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name).toLowerCase();
-  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+  if (!q) return true; const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name + ' ' + (b.loc || '')).toLowerCase().replace(/ё/g, 'е');
+  return q.toLowerCase().replace(/ё/g, 'е').split(/\s+/).every(w => hay.includes(w));
 }
 function renderCatalog() {
   renderCats();
@@ -885,7 +885,7 @@ async function send(text) {
 // demo librarian: rule-based, works offline, clearly labelled
 const STOP = new Set('the a an of and or to in on for with about is are was be i me my you your what which who how why can could would should do does it this that these those some any book books read reading like love want more something tell explain please next after into from by as at its their our we us than then so'.split(' '));
 function terms(t) { return t.toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)); }
-function score(b, ws) { const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name).toLowerCase(); return ws.reduce((s, w) => s + (hay.includes(w) ? (b.concepts.some(c => c.includes(w)) ? 3 : 1) : hay.includes(w.slice(0, -1)) && w.length > 4 ? .5 : 0), 0); }
+function score(b, ws) { const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name + ' ' + (b.loc || '')).toLowerCase().replace(/ё/g, 'е'); return ws.reduce((s, w) => s + (hay.includes(w) ? (b.concepts.some(c => c.includes(w)) ? 3 : 1) : hay.includes(w.slice(0, -1)) && w.length > 4 ? .5 : 0), 0); }
 function summarize(paras, n) {
   const text = paras.join(' '); const sents = text.match(/[^.!?]+[.!?]+["’”]?/g) || [text];
   const freq = {}; terms(text).forEach(w => freq[w] = (freq[w] || 0) + 1);

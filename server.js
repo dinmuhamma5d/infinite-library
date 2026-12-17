@@ -270,8 +270,11 @@ app.get('/api/search', wrap(async (req, res) => {
   const field = ['all', 'title', 'author', 'subject'].includes(req.query.field) ? req.query.field : 'all';
   res.json(catalog.search(String(req.query.q || '').slice(0, 200), { lang: String(req.query.lang || 'en'), field, offset: Math.max(0, +req.query.offset || 0), limit: Math.min(60, +req.query.limit || 40) }));
 }));
+// Russian and Uzbek names travel with each book, so the catalog search box finds 'Достоевский' too.
+const names = require('./lib/names');
+const SHELF = catalog.books.map(b => ({ ...b, loc: (names.local(b.id, 'title') + ' ' + names.local(b.id, 'author')).trim() }));
 app.get('/shelf.js', (req, res) => {
-  res.set('Cache-Control', 'no-store').type('js').send('window.IL_BOOKS=' + JSON.stringify(catalog.books) + ';');
+  res.set('Cache-Control', 'no-store').type('js').send('window.IL_BOOKS=' + JSON.stringify(SHELF) + ';');
 });
 app.get('/api/book/:id', (req, res) => {
   const b = catalog.get(req.params.id);
