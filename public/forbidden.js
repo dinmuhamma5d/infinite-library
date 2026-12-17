@@ -636,7 +636,7 @@ buildPost();
 const EYE = 1.68;
 const player = { x: 0, z: 12.4, yaw: 0, pitch: .62, vx: 0, vz: 0 };
 const keys = {}; let joy = { x: 0, y: 0 }, intro = 1, introT = 0, introFrom = { pitch: .95, z: 13.2 };
-addEventListener('keydown', e => { if (!api.active) return; if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Enter') act(); if (e.code === 'Escape') closePanel(); });
+addEventListener('keydown', e => { if (!api.active || (window.Lore && Lore.reading)) return; if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Enter') act(); if (e.code === 'Escape') closePanel(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
@@ -668,7 +668,11 @@ function clickAt(x, y) { // tapping an object within reach also opens it
   if (!near) return; v3.set(near.x, near.y, near.z).project(cam); const sx = (v3.x * .5 + .5) * innerWidth, sy2 = (-v3.y * .5 + .5) * innerHeight;
   if (Math.hypot(sx - x, sy2 - y) < 160) act();
 }
-function openPanel(h) { panelFor = h; const key = h.id.replace(/\d+$/, ''); $('fbPBody').innerHTML = PANELS[key](h); $('fbPanel').classList.add('on'); const gb = $('fbGoBack'); if (gb) gb.onclick = goBack; const ob = $('fbOpenBook'); if (ob) ob.onclick = () => { toggleOpen(); openPanel(h); }; if (h.id === 'book') HOT[0].t = OPENING.target ? 'Seal the Codex again' : 'Open the Sealed Codex'; }
+// pages of the Library's story kept in this room (lore.js): shown the first time, then kept in the Chronicles
+const LORE_AT = { sym0: 'f1', sym1: 'f3', story0: 'v2', book: 'f2' };
+const lorePending = new Set();
+function loreFor(h) { const f = LORE_AT[h.id]; if (!f || !window.Lore || Lore.found(f) || lorePending.has(f)) return; lorePending.add(f); setTimeout(() => { lorePending.delete(f); if (api && api.active && !Lore.found(f)) Lore.discover(f); }, h.id === 'book' ? 2600 : 350); }
+function openPanel(h) { loreFor(h); panelFor = h; const key = h.id.replace(/\d+$/, ''); $('fbPBody').innerHTML = PANELS[key](h); $('fbPanel').classList.add('on'); const gb = $('fbGoBack'); if (gb) gb.onclick = goBack; const ob = $('fbOpenBook'); if (ob) ob.onclick = () => { toggleOpen(); openPanel(h); }; if (h.id === 'book') HOT[0].t = OPENING.target ? 'Seal the Codex again' : 'Open the Sealed Codex'; }
 function closePanel() { panelFor = null; $('fbPanel').classList.remove('on'); }
 $('fbClose').onclick = closePanel;
 function goBack() { closePanel(); const v = $('fbVeil'); $('fbVS').textContent = 'down the endless stair…'; v.classList.remove('off'); setTimeout(() => api.stop(), 900); }
@@ -756,12 +760,13 @@ function frame(now) {
 }
 const api = { active: false, raf: 0,
   start() { // arrive through the portal: facing the codex, eyes lowering from the dark
+    clearTimeout(this.loreT); if (window.Lore && !Lore.found('v3')) this.loreT = setTimeout(() => { if (this.active && !Lore.reading) Lore.discover('v3'); }, 6500); // a seal wakes for the visitor
     Object.assign(player, { x: 0, z: 12.4, yaw: 0, pitch: .95, vx: 0, vz: 0 }); intro = 1; introT = 0; for (const k in keys) keys[k] = false; closePanel();
     OPENING.p = OPENING.target = 0; HOT[0].t = 'Open the Sealed Codex'; hintGone = false; $('fbHint').style.opacity = 1;
     root.classList.remove('fb-off'); $('fbVS').textContent = 'stepping through the portal…'; $('fbVeil').classList.remove('off');
     this.active = true; resize(); last = performance.now(); this.raf = requestAnimationFrame(t => { last = t; frame(t); setTimeout(() => $('fbVeil').classList.add('off'), 350); });
   },
-  stop() { this.active = false; cancelAnimationFrame(this.raf); root.classList.add('fb-off'); const cb = onLeave; onLeave = null; cb && cb(); },
+  stop() { clearTimeout(this.loreT); if (window.Lore) Lore.close(); this.active = false; cancelAnimationFrame(this.raf); root.classList.add('fb-off'); const cb = onLeave; onLeave = null; cb && cb(); },
   _F: { player, S, cam, R, HOT, openPanel, OPENING, toggleOpen, collide, set intro(v) { intro = v; } } };
 return api;
   }

@@ -139,6 +139,7 @@ function startWorld() {
         openBook: id => { window.Sound && Sound.sfx('open'); openReader(id, { origin: '3d' }); }, toast,
         ask: id => window.Ask && Ask.open(id),
         forbidden: () => enterForbidden(),
+        lore: id => window.Lore && Lore.discover(id),
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -717,6 +718,7 @@ addEventListener('pagehide', saveProgress);
 let mtab = 'saved';
 $('#mtabs').onclick = e => { const b = e.target.closest('button'); if (b) { mtab = b.dataset.t; renderMine(); } };
 function renderMine() {
+  if (window.Lore && $('#loreMini')) $('#loreMini').innerHTML = Lore.miniHTML();
   $$('#mtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === mtab));
   const saved = Store.all('s_').sort((a, b) => b.at - a.at), colls = Store.all('c_').sort((a, b) => b.at - a.at), hist = recent(), marks = Store.all('b_').sort((a, b) => b.at - a.at), notes = Store.all('n_').sort((a, b) => b.at - a.at);
   const prog = Store.all('p_'); const finished = prog.filter(p => p.pct > .97).length;
@@ -1008,6 +1010,14 @@ $('#removeAccount').onsubmit = async event => {
   } catch (e) { $('#accountError').textContent = e.message; }
   finally { $('#confirmPassword').value = ''; $('#deleteAccount').disabled = false; }
 };
+
+// ---------- Library Chronicles: the story, discovered a page at a time (lore.js) ----------
+if (window.Lore) {
+  Lore.init({ get: id => Store.get(id), set: (id, d) => Store.set(id, d), mode: () => Store.mode, sfx: n => window.Sound && Sound.sfx(n),
+    signIn: () => { if (!Store.user) $('#authBtn').click(); }, onChange: () => {} });
+  let lastLore = '';
+  Store.on(() => { const ids = Lore.foundIds().sort().join(); if (ids !== lastLore) { lastLore = ids; window.World && World.setLoreFound && World.setLoreFound(new Set(Lore.foundIds())); Lore.refresh(); } });
+}
 
 // ---------- boot ----------
 Store.on(() => {
