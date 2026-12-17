@@ -127,7 +127,36 @@ async function signIn(req, res, u) {
 }
 function setSession(res, req, token, maxAge) { res.setHeader('Set-Cookie', `il_s=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.secure || process.env.RENDER === 'true' ? '; Secure' : ''}`); }
 const buckets = new Map();
-function limited(key, max, windowMs) { const now = Date.now(); const b = buckets.get(key) || []; const recent = b.filter(t => now - t < windowMs); recent.push(now); buckets.set(key, recent); return recent.length > max; }
+// Keeps at most max+1 timestamps per key, so a flood of requests cannot grow memory without bound.
+function limited(key, max, windowMs) { const now = Date.now(); const b = buckets.get(key) || []; const recent = b.filter(t => now - t < windowMs); if (recent.length <= max) recent.push(now); buckets.set(key, recent); return recent.length > max; }
+
+// Content-Security-Policy: the browser runs only this site's own scripts. Inline scripts in the HTML
+// pages are allowed by their exact SHA-256 hash, computed at startup, so any injected script is blocked.
+function inlineScriptHashes() {
+  const hashes = new Set();
+  for (const f of fs.readdirSync(PUB)) {
+    if (!f.endsWith('.html')) continue;
+    const html = fs.readFileSync(path.join(PUB, f), 'utf8');
+    for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi))
+      if (m[1].trim()) hashes.add(`'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  }
+  return [...hashes].join(' ');
+}
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' ${inlineScriptHashes()}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests'
+].join('; ');
 setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v.some(t => now - t < 3600e3)) buckets.delete(k); }, 600e3).unref();
 
 // ---------- app ----------
@@ -136,11 +165,18 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
+  // Overall cap per visitor, so scripts cannot hammer the API or the database.
+  if (limited('api:' + req.ip, 600, 60e3)) return res.status(429).json({ error: 'Too many requests. Wait a minute.' });
+  if (!['GET', 'HEAD'].includes(req.method) && limited('apiw:' + req.ip, 120, 60e3)) return res.status(429).json({ error: 'Too many requests. Wait a minute.' });
   if (!['GET', 'HEAD'].includes(req.method)) {
     if (frozen) return res.status(503).json({ error:'Account maintenance. Please retry later.' });
     const origin = req.get('Origin');
@@ -184,7 +220,9 @@ app.post('/api/register', wrap(async (req, res) => {
 }));
 app.post('/api/login', wrap(async (req, res) => {
   if (limited('login:' + req.ip, 20, 900e3)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
-  const email = String(req.body.email || '').trim().toLowerCase(), pw = String(req.body.password || '');
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 200), pw = String(req.body.password || '');
+  // Per-account cap too: password guessing against one account from many IPs is slowed down.
+  if (limited('login-acct:' + email, 10, 900e3)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
   const u = pw.length <= 200 ? await DB.userByEmail(email) : null;
   // an unknown email takes as long as a wrong password, so answers don't reveal who has an account
   const ok = u ? await checkPw(pw, u.pass).catch(() => false) : (await scrypt(pw.slice(0, 200), DUMMY_SALT), false);
@@ -226,7 +264,7 @@ app.put('/api/docs/:id', auth, wrap(async (req, res) => {
   if ((await DB.countDocs(req.user.id)) > 5000) return res.status(507).json({ error: 'Your library storage is full.' });
   await DB.put(req.user.id, id, req.body); res.json({ ok: true, changedAt: new Date().toISOString() });
 }));
-app.delete('/api/docs/:id', auth, wrap(async (req, res) => { await DB.del(req.user.id, req.params.id); res.json({ ok: true, changedAt: new Date().toISOString() }); }));
+app.delete('/api/docs/:id', auth, wrap(async (req, res) => { if (!/^[A-Za-z0-9_\-]{1,80}$/.test(req.params.id)) return res.status(400).json({ error: 'Bad id' }); await DB.del(req.user.id, req.params.id); res.json({ ok: true, changedAt: new Date().toISOString() }); }));
 
 app.get('/api/search', wrap(async (req, res) => {
   const field = ['all', 'title', 'author', 'subject'].includes(req.query.field) ? req.query.field : 'all';
