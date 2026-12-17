@@ -57,6 +57,73 @@
     { id: 'u4', ch: 'unfinished', kind: 'Final words', title: 'Your Story Begins Here', where: 'archive', future: 'Final Archive',
       text: ['Some stories are written.', 'Others are waiting to be discovered.', 'Welcome to the Infinite Library.', 'Your story begins here.'] }
   ];
+  // ---------- Русский ----------
+  const RU_CH = {
+    prologue: ['Пролог', 'До первой страницы', 'Главная библиотека'],
+    keepers: ['Глава I', 'Семь Хранителей', 'Главная библиотека'],
+    staircase: ['Глава II', 'Бесконечная лестница', 'Бесконечная лестница'],
+    forbidden: ['Глава III', 'Forbidden', 'Forbidden'],
+    visitor: ['Глава IV', 'Посетитель', 'Зал памяти'],
+    unfinished: ['Глава V', 'Незаконченная история', 'Тайное хранилище и Последний архив']
+  };
+  const RU_KIND = { 'Ancient page': 'Древняя страница', 'Forgotten manuscript': 'Забытая рукопись', 'Old letter': 'Старое письмо', 'Keeper record': 'Запись Хранителя', 'Inscription': 'Надпись',
+    'Mysterious symbols': 'Таинственные символы', 'Fragment of the original book': 'Фрагмент первой книги', 'Hidden story': 'Скрытая история', 'Final words': 'Последние слова' };
+  const RU = {
+    p1: { title: 'Место за пределами известного мира', place: 'На столе библиотекаря · Большой зал',
+      text: ['Прежде чем родилась первая цивилизация, прежде чем кто-то написал первое слово, существовало место за границами известного мира.', 'Место без начала и без конца.', 'Его называли Бесконечной библиотекой.'] },
+    p2: { title: 'Первая книга', place: 'На полке первой галереи · Большой зал',
+      text: ['Сначала была лишь одна книга.', 'Никто не знает, кто её создал, откуда она появилась и что было на её страницах. Но после её появления случилось нечто необычайное.', 'Стали появляться другие книги.', 'Затем — полки, бесконечные залы, огромные лестницы, потайные комнаты и коридоры, уходящие дальше, чем может представить воображение.'] },
+    p3: { title: 'Любая возможная история', place: 'Между двумя романами · крыло литературы',
+      text: ['Каждая книга хранила что-то своё: воспоминание, забытое открытие, сон, историю или даже целый мир.', 'Одни книги описывали события, которые уже произошли.', 'Другие — события, которым ещё только предстояло случиться.', 'А в некоторых были истории, которых не представлял себе ни один живущий человек.', 'Библиотека перестала быть просто местом, где хранятся книги.', 'Она стала местом, где может существовать любая возможная история.'] },
+    k1: { title: 'Семь фигур', place: 'Среди хроник · крыло истории',
+      text: ['Библиотека продолжала расти, и однажды в ней появились семь таинственных фигур.', 'Их стали называть Семью Хранителями.', 'Каждый Хранитель оберегал свою часть Библиотеки и стерёг её тайны.', 'Они не писали книг. Они не решали, каким историям суждено существовать.', 'Их предназначением было хранить равновесие Библиотеки.'] },
+    k2: { title: 'Книги без авторов', place: 'В витрине с наблюдениями · крыло науки',
+      text: ['Долгое время всё оставалось спокойным.', 'Пока Хранители не обнаружили нечто странное.', 'Стали появляться новые книги — без названий, без авторов, без известного происхождения.', 'В одних были воспоминания людей, никогда не бывавших в Библиотеке.', 'Другие описывали места, которых не существует.', 'А в нескольких были события, которые ещё не произошли.'] },
+    k3: { title: 'О чём они промолчали', place: 'Вложено в комментарий · крыло философии',
+      text: ['Хранители поняли, что Библиотека хранит нечто гораздо большее, чем история мира.', 'Но они так и не рассказали обо всём, что узнали.'] },
+    s1: { title: 'Лестница в центре', place: 'Вырезано вокруг центральной колонны · Бесконечная лестница',
+      text: ['В самом центре Библиотеки возвышалась огромная лестница.', 'Она поднималась сквозь бесчисленные этажи и исчезала во тьме наверху.', 'Никто не знал, где она кончается.', 'Хранители верили, что лестница ведёт в древнейшую часть Библиотеки — быть может, туда, где появилась первая книга.', 'Веками никто не мог добраться до её вершины.'] },
+    s2: { title: 'Портал над лестницей', place: 'Рядом с порталом · вершина Бесконечной лестницы',
+      text: ['А потом, однажды, что-то изменилось.', 'Над лестницей появился таинственный портал.', 'За ним лежало место, скрытое от обычных посетителей.', 'Место, известное лишь по слухам и обрывкам древних записей.', 'Его имя было Forbidden.'] },
+    f1: { title: 'Запечатанный архив', place: 'Первый камень · Forbidden',
+      text: ['Forbidden не был ещё одной обычной комнатой.', 'Это был запечатанный архив со знаниями, которые Семь Хранителей решили уберечь.'] },
+    f2: { title: 'Книга в цепях', place: 'Под печатями древней книги · Forbidden',
+      text: ['В его центре лежала древняя книга.', 'Она была больше и старше любой другой книги Библиотеки.', 'Её окружали тяжёлые цепи, а обложку охраняли семь таинственных печатей.', 'Вокруг книги стояли статуи Хранителей.', 'Их лица были скрыты, а их предназначение оставалось неизвестным.'] },
+    f3: { title: 'Семь ключей', place: 'Второй камень · Forbidden',
+      text: ['Хранители оставили после себя семь ключей.', 'Каждый ключ олицетворял часть забытой истории Библиотеки.', 'Вместе ключи могли открыть семь печатей.', 'Но Хранители так и не объяснили, что случится, когда исчезнет последняя печать.'] },
+    f4: { title: 'Две записи', place: 'На алтаре · крыло Запретных архивов',
+      text: ['Одни записи говорят, что книга хранит истинное происхождение Библиотеки.', 'Другие утверждают, что в ней то, что сама Библиотека пытается забыть.', 'Никто не знает, какая из историй правдива.'] },
+    v1: { title: 'Библиотека будто ожила', place: 'У камина · Личная библиотека',
+      text: ['Прошли века.', 'Библиотека продолжала меняться.', 'Появлялись новые комнаты. Исчезали старые коридоры. Забытые книги возвращались на полки.', 'Иногда посетители слышали, как в пустых комнатах переворачиваются страницы.', 'Иногда свет загорался там, где никого не было.', 'Казалось, Библиотека жива.'] },
+    v2: { title: 'Новый посетитель', place: 'В парящей книге · Forbidden',
+      text: ['А потом пришёл новый посетитель.', 'Поначалу ничто не казалось необычным.', 'Он бродил по залам, исследовал комнаты и находил забытые вещи.', 'Но когда он вошёл в Forbidden, случилось неожиданное.'] },
+    v3: { title: 'Печать проснулась', place: 'В тот миг, когда вы вошли в Forbidden',
+      text: ['Одна из семи печатей начала светиться.', 'Веками она ни на что не откликалась.', 'Библиотека кого-то узнала.', 'Но почему?', 'И чем этот посетитель отличался от других?', 'Даже уцелевшие записи Хранителей не давали ответа.'] },
+    u1: { title: 'Семь ключей ещё спрятаны', future: 'Тайное хранилище',
+      text: ['Путешествие посетителя только началось.', 'Где-то в Библиотеке всё ещё спрятаны семь ключей.', 'Забытые рукописи хранят частицы истории Хранителей.', 'Древние предметы берегут память о событиях, которых никто не помнит.', 'А на самой вершине Бесконечной лестницы всё ещё ждёт своего часа тайна.'] },
+    u2: { title: 'Вопросы без ответов', future: 'Последний архив',
+      text: ['Библиотека хранит бесчисленные истории.', 'Но её собственная история ещё не закончена.', 'Кто создал первую книгу?', 'Что случилось с Семью Хранителями?', 'Почему Forbidden запечатали?', 'И что произойдёт, когда откроется последняя печать?'] },
+    u3: { title: 'Где-то ещё глубже', future: 'Последний архив',
+      text: ['Быть может, ответы спрятаны в самой древней книге.', 'Быть может, они спрятаны где-то ещё глубже.', 'А может быть, Библиотека ждёт того, кто напишет следующую главу.'] },
+    u4: { title: 'Ваша история начинается здесь', future: 'Последний архив',
+      text: ['Одни истории уже написаны.', 'Другие ждут, когда их откроют.', 'Добро пожаловать в Бесконечную библиотеку.', 'Ваша история начинается здесь.'] }
+  };
+  const UI = {
+    en: { newd: 'NEW DISCOVERY', frag: 'Fragment', found: 'Found:', chron: 'Library Chronicles', close: 'Close', closeChron: 'Close the Chronicles', connecting: 'Connecting to your account…',
+      guestPage: 'You are exploring as a guest: this page stays in your Chronicles until you close the tab. Sign in to keep your discoveries.',
+      count: (n, t) => `${n} of ${t} fragments found`, guest: 'Exploring as a guest: discoveries stay until you close this tab.', signin: 'Sign in', keep: ' to keep them in your account.', keepAll: 'Sign in to keep them in your account.',
+      undisc: 'Undiscovered fragment', somewhere: a => 'Somewhere in ' + a, waits: 'A page that waits behind a closed door', notOpen: ' · not yet open',
+      areas: { hall: 'the Grand Hall', 'forbidden-room': 'Forbidden', forbidden: 'the Forbidden Archives', personal: 'the Personal Library', other: 'the wings of the Main Library' },
+      mini: (n, t) => `${n} of ${t} fragments of the Library’s story found`, mini0: 'The Library’s own story, hidden in its rooms. Nothing found yet.', lang: 'Story language',
+      read: 'Read', objs: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription', stair: 'An inscription on the staircase' } },
+    ru: { newd: 'НОВАЯ НАХОДКА', frag: 'Фрагмент', found: 'Найдено:', chron: 'Летопись Библиотеки', close: 'Закрыть', closeChron: 'Закрыть Летопись', connecting: 'Подключаемся к аккаунту…',
+      guestPage: 'Вы исследуете как гость: эта страница останется в Летописи, пока вы не закроете вкладку. Войдите, чтобы сохранить находки.',
+      count: (n, t) => `Найдено фрагментов: ${n} из ${t}`, guest: 'Вы исследуете как гость: находки сохранятся, пока вы не закроете вкладку.', signin: 'Войдите', keep: ', чтобы сохранить их в аккаунте.', keepAll: 'Войдите, чтобы сохранить их в аккаунте.',
+      undisc: 'Неоткрытый фрагмент', somewhere: a => 'Где-то в ' + a, waits: 'Страница ждёт за закрытой дверью', notOpen: ' · ещё не открыто',
+      areas: { hall: 'Большом зале', 'forbidden-room': 'Forbidden', forbidden: 'Запретных архивах', personal: 'Личной библиотеке', other: 'крыльях Главной библиотеки' },
+      mini: (n, t) => `Найдено ${n} из ${t} фрагментов истории Библиотеки`, mini0: 'Собственная история Библиотеки спрятана в её комнатах. Пока ничего не найдено.', lang: 'Язык истории',
+      read: 'Читать', objs: { page: 'Древняя страница', letter: 'Старое письмо', record: 'Запись Хранителя', inscription: 'Надпись', stair: 'Надпись на лестнице' } }
+  };
   FRAGMENTS.forEach((f, i) => { f.n = i + 1; });
   const byId = new Map(FRAGMENTS.map(f => [f.id, f]));
   const chapterOf = f => CHAPTERS.find(c => c.id === f.ch);
@@ -66,7 +133,19 @@
   const state = () => A.get('lore') || { type: 'lore', found: {} };
   const found = id => !!state().found[id];
   const foundIds = () => Object.keys(state().found).filter(id => byId.has(id));
-  function remember(id) { const s = state(); if (s.found[id]) return false; A.set('lore', { type: 'lore', found: { ...s.found, [id]: Date.now() } }); return true; }
+  function remember(id) { const s = state(); if (s.found[id]) return false; A.set('lore', { ...s, type: 'lore', found: { ...s.found, [id]: Date.now() } }); return true; }
+  // the story's language: the reader's choice (kept with their progress), else the browser's language
+  let langPick = null;
+  const lang = () => { const l = langPick || state().lang; return l === 'ru' || l === 'en' ? l : (/^ru\b/i.test(navigator.language || '') ? 'ru' : 'en'); };
+  const tr = () => UI[lang()];
+  function setLang(l) { if (l !== 'ru' && l !== 'en' || l === lang()) return; langPick = l; const s = state(); A.set('lore', { ...s, type: 'lore', found: s.found || {}, lang: l }); rerender(); A.onChange(); }
+  const ru = () => lang() === 'ru';
+  const fT = f => ru() ? RU[f.id].title : f.title, fText = f => ru() ? RU[f.id].text : f.text, fKind = f => ru() ? RU_KIND[f.kind] || f.kind : f.kind;
+  const fPlace = f => ru() ? RU[f.id].place || RU[f.id].future : f.place || f.future, fFuture = f => ru() ? RU[f.id].future : f.future;
+  const cN = c => ru() ? RU_CH[c.id][0] : c.n, cT = c => ru() ? RU_CH[c.id][1] : c.title, cA = c => ru() ? RU_CH[c.id][2] : c.area;
+  const langHTML = cls => `<span class="lore-lang ${cls || ''}" role="group" aria-label="${tr().lang}">${['en', 'ru'].map(l => `<button type="button" data-lang="${l}" aria-pressed="${lang() === l}">${l.toUpperCase()}</button>`).join('')}</span>`;
+  let curPage = null;
+  function rerender() { if (pageEl && curPage) showPage(curPage.f, curPage.isNew, true); if (chronEl && chronEl._render) chronEl._render(); const m = document.getElementById('loreMini'); if (m) m.innerHTML = miniHTML(); }
 
   // ---------- styles ----------
   const css = `
@@ -94,7 +173,8 @@
 .lore-chron{position:fixed;inset:0;z-index:129;display:grid;place-items:center;padding:16px;background:rgba(6,4,3,.78);opacity:0;transition:opacity .3s}
 .lore-chron.on{opacity:1}
 .lore-chron .lc{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#17120d;color:#efe6d4;border:1px solid rgba(212,168,87,.25);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-.lc-head{position:sticky;top:0;background:linear-gradient(#17120d 85%,rgba(23,18,13,0));padding:22px 24px 10px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;z-index:1}
+.lc-head{position:sticky;top:0;background:linear-gradient(#17120d 85%,rgba(23,18,13,0));padding:22px 24px 10px;z-index:1}
+.lc-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .lc-head h2{font:600 24px var(--disp,Georgia);color:#ecd49b;margin:0}
 .lc-head p{margin:4px 0 0;color:#a8987e;font:15px var(--serif,Georgia)}
 .lc-x{width:44px;height:44px;border-radius:10px;border:1px solid rgba(212,168,87,.25);background:none;color:#cdbfa6;font-size:20px;cursor:pointer;flex:none}
@@ -117,6 +197,12 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 .lore-mini:hover{border-color:var(--gold,#d4a857)}
 .lore-mini b{font:600 17px var(--disp,Georgia)}.lore-mini small{display:block;color:var(--muted,#a8987e);font-size:13px;margin-top:2px}
 .lore-mini .lc-bar{flex:1;min-width:80px;margin:0}
+.lore-lang{display:inline-flex;border:1px solid rgba(212,168,87,.35);border-radius:999px;overflow:hidden;flex:none}
+.lore-lang button{min-width:44px;min-height:36px;padding:0 10px;border:0;background:none;color:#cdbfa6;font:600 12px var(--sans,system-ui);letter-spacing:.08em;cursor:pointer}
+.lore-lang button[aria-pressed=true]{background:#d4a857;color:#1a130b}
+.lore-lang.paper{border-color:rgba(120,84,30,.45)}.lore-lang.paper button{color:#6a4c22}.lore-lang.paper button[aria-pressed=true]{background:#3a2610;color:#f4e4bc}
+.lore-page .ltop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lc-tools{display:flex;gap:8px;align-items:center;flex:none}
 @media (prefers-reduced-motion:reduce){.lore-scrim,.lore-page,.lore-chron{transition:opacity .2s!important}.lore-page{transform:none!important}}
 @media(max-width:560px){.lore-page{padding:26px 22px 18px}.lore-page h2{font-size:22px}.lore-page .ltext p{font-size:18px}.lc-head,.lc-body{padding-left:16px;padding-right:16px}}`;
   let styled = false;
@@ -138,24 +224,29 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 
   // ---------- the unfolding page ----------
   let pageEl = null, lastFocus = null;
-  function closePage() { if (!pageEl) return; const el = pageEl; pageEl = null; el.classList.remove('on'); setTimeout(() => el.remove(), 350); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
-  function showPage(f, isNew) {
-    style(); closePage(); lastFocus = document.activeElement;
+  function closePage() { if (!pageEl) return; const el = pageEl; pageEl = null; curPage = null; el.classList.remove('on'); setTimeout(() => el.remove(), 350); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function showPage(f, isNew, swap) {
+    const keepFocus = swap ? lastFocus : null;
+    style(); if (swap && pageEl) { pageEl.remove(); pageEl = null; } else closePage(); lastFocus = keepFocus || document.activeElement; curPage = { f, isNew };
+    const L = tr();
     const c = chapterOf(f), at = state().found[f.id];
     const el = document.createElement('div'); el.className = 'lore-scrim'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'loreT');
-    el.innerHTML = `<article class="lore-page">${isNew ? '<span class="lnew">NEW DISCOVERY</span>' : ''}
-      <p class="lk">Fragment ${String(f.n).padStart(2, '0')} · ${esc(c.n)} — ${esc(c.title)}</p>
-      <h2 id="loreT">${esc(f.title)}</h2><p class="lkind">${esc(f.kind)}</p>
-      <div class="ltext">${f.text.map(p => `<p>${esc(p)}</p>`).join('')}</div>
-      <div class="lfoot"><span>Found: ${esc(f.place || f.future)}${at ? ' · ' + new Date(at).toLocaleDateString() : ''}</span>
-        <div class="lore-btns"><button type="button" data-l="chron">Library Chronicles</button><button type="button" class="pri" data-l="close">Close</button></div></div>
-      ${A.mode() !== 'db' && isNew ? `<p class="lore-note">${A.mode() === 'pending' ? 'Connecting to your account…' : 'You are exploring as a guest: this page stays in your Chronicles until you close the tab. Sign in to keep your discoveries.'}</p>` : ''}
+    el.lang = lang();
+    el.innerHTML = `<article class="lore-page"><div class="ltop"><span>${isNew ? `<span class="lnew">${L.newd}</span>` : ''}</span>${langHTML('paper')}</div>
+      <p class="lk">${L.frag} ${String(f.n).padStart(2, '0')} · ${esc(cN(c))} — ${esc(cT(c))}</p>
+      <h2 id="loreT">${esc(fT(f))}</h2><p class="lkind">${esc(fKind(f))}</p>
+      <div class="ltext">${fText(f).map(p => `<p>${esc(p)}</p>`).join('')}</div>
+      <div class="lfoot"><span>${L.found} ${esc(fPlace(f))}${at ? ' · ' + new Date(at).toLocaleDateString(ru() ? 'ru-RU' : undefined) : ''}</span>
+        <div class="lore-btns"><button type="button" data-l="chron">${L.chron}</button><button type="button" class="pri" data-l="close">${L.close}</button></div></div>
+      ${A.mode() !== 'db' && isNew ? `<p class="lore-note">${A.mode() === 'pending' ? L.connecting : L.guestPage}</p>` : ''}
     </article>`;
-    el.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (e.target === el || (b && b.dataset.l === 'close')) closePage(); else if (b && b.dataset.l === 'chron') { closePage(); openChronicles(); } });
+    el.addEventListener('click', e => { const g = e.target.closest('[data-lang]'); if (g) { setLang(g.dataset.lang); const nb = pageEl && pageEl.querySelector(`[data-lang=${g.dataset.lang}]`); nb && nb.focus({ preventScroll: true }); return; }
+      const b = e.target.closest('[data-l]'); if (e.target === el || (b && b.dataset.l === 'close')) closePage(); else if (b && b.dataset.l === 'chron') { closePage(); openChronicles(); } });
     el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePage(); } if (e.key === 'Tab') { const fs = [...el.querySelectorAll('button')]; const i = fs.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && i === fs.length - 1) { e.preventDefault(); fs[0].focus(); } } });
     ['keydown', 'keyup'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     ['pointerdown', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
     document.body.appendChild(el); pageEl = el;
+    if (swap) { el.classList.add('on'); return; }
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
     setTimeout(() => { const b = el.querySelector('[data-l=close]'); b && b.focus({ preventScroll: true }); }, 60);
     A.sfx('page'); if (isNew) sparkle();
@@ -163,23 +254,26 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 
   // ---------- Library Chronicles ----------
   function chroniclesHTML(compact) {
-    const ids = new Set(foundIds()), total = FRAGMENTS.length, n = ids.size;
-    const head = `<p>${n} of ${total} fragments found</p><div class="lc-bar" aria-hidden="true"><i style="width:${(n / total * 100).toFixed(1)}%"></i></div>`;
-    const guest = A.mode() === 'db' ? '' : `<p class="lc-guest">${A.mode() === 'pending' ? 'Connecting to your account…' : `Exploring as a guest: discoveries stay until you close this tab. ${A.signIn ? '<button type="button" data-l="signin">Sign in</button> to keep them in your account.' : 'Sign in to keep them in your account.'}`}</p>`;
+    const ids = new Set(foundIds()), total = FRAGMENTS.length, n = ids.size, L = tr();
+    const head = `<p>${L.count(n, total)}</p><div class="lc-bar" aria-hidden="true"><i style="width:${(n / total * 100).toFixed(1)}%"></i></div>`;
+    const guest = A.mode() === 'db' ? '' : `<p class="lc-guest">${A.mode() === 'pending' ? L.connecting : `${L.guest} ${A.signIn ? `<button type="button" data-l="signin">${L.signin}</button>${L.keep}` : L.keepAll}`}</p>`;
     const chapters = CHAPTERS.map(c => { const fs = FRAGMENTS.filter(f => f.ch === c.id), k = fs.filter(f => ids.has(f.id)).length;
-      return `<section class="lc-ch"><h3>${esc(c.n)} · ${esc(c.title)} <small>${k} / ${fs.length}</small></h3><p class="lc-area">${esc(c.area)}</p><div class="lc-list">${fs.map(f => ids.has(f.id)
-        ? `<button type="button" class="lc-it" data-read="${f.id}"><span class="num">${f.n}</span><span><b>${esc(f.title)}</b><small>${esc(f.kind)} · ${esc(f.place)}</small></span></button>`
-        : `<div class="lc-it locked"><span class="num">${f.n}</span><span><b>${f.future ? 'A page that waits behind a closed door' : 'Undiscovered fragment'}</b><small>${f.future ? esc(f.future) + ' · not yet open' : 'Somewhere in ' + esc(areaOf(f))}</small></span></div>`).join('')}</div></section>`; }).join('');
+      return `<section class="lc-ch"><h3>${esc(cN(c))} · ${esc(cT(c))} <small>${k} / ${fs.length}</small></h3><p class="lc-area">${esc(cA(c))}</p><div class="lc-list">${fs.map(f => ids.has(f.id)
+        ? `<button type="button" class="lc-it" data-read="${f.id}"><span class="num">${f.n}</span><span><b>${esc(fT(f))}</b><small>${esc(fKind(f))} · ${esc(fPlace(f))}</small></span></button>`
+        : `<div class="lc-it locked"><span class="num">${f.n}</span><span><b>${f.future ? L.waits : L.undisc}</b><small>${f.future ? esc(fFuture(f)) + L.notOpen : L.somewhere(esc(areaOf(f)))}</small></span></div>`).join('')}</div></section>`; }).join('');
     return { head, guest, chapters, n, total };
   }
-  const areaOf = f => ({ hall: 'the Grand Hall', 'forbidden-room': 'Forbidden', forbidden: 'the Forbidden Archives', personal: 'the Personal Library' })[f.where] || 'the wings of the Main Library';
+  const areaOf = f => { const a = tr().areas; return a[f.where] || a.other; };
   let chronEl = null;
   function openChronicles() {
     style(); closeChronicles(true); lastFocus = document.activeElement;
     const el = document.createElement('div'); el.className = 'lore-chron'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'lcT');
-    const render = () => { const h = chroniclesHTML(); el.innerHTML = `<div class="lc"><header class="lc-head"><div><h2 id="lcT">Library Chronicles</h2>${h.head}${h.guest}</div><button type="button" class="lc-x" data-l="x" aria-label="Close the Chronicles">✕</button></header><div class="lc-body">${h.chapters}</div></div>`; };
+    const render = () => { const h = chroniclesHTML(), L = tr(), sc = el.querySelector('.lc'), top = sc ? sc.scrollTop : 0; el.lang = lang();
+      el.innerHTML = `<div class="lc"><header class="lc-head"><div class="lc-row"><h2 id="lcT">${L.chron}</h2><div class="lc-tools">${langHTML()}<button type="button" class="lc-x" data-l="x" aria-label="${L.closeChron}">✕</button></div></div>${h.head}${h.guest}</header><div class="lc-body">${h.chapters}</div></div>`;
+      el.querySelector('.lc').scrollTop = top; };
     render(); el._render = render;
-    el.addEventListener('click', e => { const b = e.target.closest('[data-read],[data-l]'); if (e.target === el || (b && b.dataset.l === 'x')) return closeChronicles(); if (!b) return;
+    el.addEventListener('click', e => { const g = e.target.closest('[data-lang]'); if (g) { setLang(g.dataset.lang); const nb = chronEl && chronEl.querySelector(`[data-lang=${g.dataset.lang}]`); nb && nb.focus({ preventScroll: true }); return; }
+      const b = e.target.closest('[data-read],[data-l]'); if (e.target === el || (b && b.dataset.l === 'x')) return closeChronicles(); if (!b) return;
       if (b.dataset.read) showPage(byId.get(b.dataset.read), false); if (b.dataset.l === 'signin' && A.signIn) { closeChronicles(); A.signIn(); } });
     el.addEventListener('keydown', e => { if (e.key === 'Escape' && !pageEl) { e.preventDefault(); closeChronicles(); } });
     ['keydown', 'keyup'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
@@ -191,7 +285,7 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 
   // a compact card for My Library that opens the Chronicles
   function miniHTML() { const ids = foundIds(), n = ids.length, t = FRAGMENTS.length;
-    return `<button type="button" class="lore-mini" data-lore-open><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--gold,#d4a857);flex:none"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M10 8h5"/></svg><span style="flex:none"><b>Library Chronicles</b><small>${n ? `${n} of ${t} fragments of the Library’s story found` : 'The Library’s own story, hidden in its rooms. Nothing found yet.'}</small></span><span class="lc-bar" aria-hidden="true"><i style="width:${(n / t * 100).toFixed(1)}%"></i></span></button>`; }
+    return `<button type="button" class="lore-mini" data-lore-open><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--gold,#d4a857);flex:none"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M10 8h5"/></svg><span style="flex:none" lang="${lang()}"><b>${tr().chron}</b><small>${n ? tr().mini(n, t) : tr().mini0}</small></span><span class="lc-bar" aria-hidden="true"><i style="width:${(n / t * 100).toFixed(1)}%"></i></span></button>`; }
   document.addEventListener('click', e => { if (e.target.closest('[data-lore-open]')) openChronicles(); });
 
   // ---------- public ----------
@@ -199,6 +293,9 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
     CHAPTERS, FRAGMENTS,
     init(bridge) { A = { ...A, ...bridge }; },
     found, foundIds,
+    get lang() { return lang(); }, setLang,
+    // words for things in the world (the Ask prompt and object labels follow the story's language)
+    t(key, sub) { const L = tr(); return sub ? (L[key] || {})[sub] : L[key]; },
     // a fragment met in the world: saved the first time, then always readable again
     discover(id) { const f = byId.get(id); if (!f || f.future) return false; const isNew = remember(id); showPage(f, isNew); A.onChange(); if (chronEl && chronEl._render) chronEl._render(); return isNew; },
     read(id) { const f = byId.get(id); if (f && found(id)) showPage(f, false); },

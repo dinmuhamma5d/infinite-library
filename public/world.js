@@ -599,16 +599,26 @@
     });
     return LORE_TEX[kind];
   }
+  // names follow the language the visitor reads the story in (lore.js); English if lore.js is missing
+  const LORE_EN = { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription', stair: 'An inscription on the staircase' };
+  const loreName = k => (window.Lore && Lore.t('objs', k)) || LORE_EN[k];
+  const loreRead = () => (window.Lore && Lore.t('read')) || 'Read';
+  function loreWords(ud, e, k) { // live label/title getters, so switching EN/RU needs no rebuild
+    Object.defineProperty(ud, 'label', { get: () => loreName(k) + ' · ' + loreRead().toLowerCase(), configurable: true });
+    Object.defineProperty(e, 'title', { get: () => loreName(k), configurable: true });
+    Object.defineProperty(e, 'label', { get: loreRead, configurable: true });
+  }
   // a page lying, leaning or floating somewhere; `frag` is the fragment id in lore.js
   function placeLore(frag, room, parent, pos, rot, opt = {}) {
     const kind = opt.kind || 'page', g = new T.Group(); g.position.copy(pos); g.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0, 'YXZ'); parent.add(g);
     const mat = new T.MeshStandardMaterial({ map: loreTex(kind), roughness: .92, side: T.DoubleSide, emissive: kind === 'inscription' ? 0xd6b069 : 0xffe2a8, emissiveMap: kind === 'inscription' ? loreTex(kind) : null, emissiveIntensity: kind === 'inscription' ? .35 : .1 });
     const m = new T.Mesh(new T.PlaneGeometry(opt.w || .34, opt.h || .44), mat); g.add(m);
     const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0xffd58a, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .35 })); halo.scale.setScalar(opt.halo || 1.1); halo.position.z = .02; g.add(halo);
-    m.userData = { kind: 'lore', frag, label: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription' }[kind] + ' · read' };
+    m.userData = { kind: 'lore', frag };
     W.clickables.push(m);
-    const e = { id: 'lore:' + frag, frag, room, g, m, mat, halo, radius: opt.radius || 3, title: m.userData.label.split(' · ')[0], label: 'Read', pos: null, found: false, bob: opt.bob !== false && !opt.lying, y0: pos.y, ph: Math.random() * 6,
+    const e = { id: 'lore:' + frag, frag, room, g, m, mat, halo, radius: opt.radius || 3, pos: null, found: false, bob: opt.bob !== false && !opt.lying, y0: pos.y, ph: Math.random() * 6,
       onOpen: () => W.cb.lore && W.cb.lore(frag) };
+    loreWords(m.userData, e, kind);
     W.loreList.push(e); return e;
   }
   function buildHallLore(S) {
@@ -618,8 +628,9 @@
     const it = loreTex('inscription').clone(); it.needsUpdate = true; it.wrapS = T.RepeatWrapping; it.repeat.set(3, 1);
     const band = new T.Mesh(new T.CylinderGeometry(.61, .61, .3, 40, 1, true), new T.MeshStandardMaterial({ map: it, emissive: 0xd6b069, emissiveMap: it, emissiveIntensity: .35, roughness: .6 }));
     band.position.y = 1.55; S.add(band);
-    band.userData = { kind: 'lore', frag: 's1', label: 'An inscription on the staircase · read' }; W.clickables.push(band);
-    W.loreList.push({ id: 'lore:s1', frag: 's1', room: 'hall', g: band, m: band, mat: band.material, halo: null, radius: 6.4, title: 'An inscription on the staircase', label: 'Read', pos: new T.Vector3(0, 1.55, 0), found: false, bob: false, onOpen: () => W.cb.lore && W.cb.lore('s1') });
+    band.userData = { kind: 'lore', frag: 's1' }; W.clickables.push(band);
+    const se = { id: 'lore:s1', frag: 's1', room: 'hall', g: band, m: band, mat: band.material, halo: null, radius: 6.4, pos: new T.Vector3(0, 1.55, 0), found: false, bob: false, onOpen: () => W.cb.lore && W.cb.lore('s1') };
+    loreWords(band.userData, se, 'stair'); W.loreList.push(se);
     // a manuscript tucked into a shelf on the first gallery
     const a2 = 2.35, r2 = 17.05; placeLore('p2', 'hall', S, new T.Vector3(Math.sin(a2) * r2, GAL[1] + 1.25, Math.cos(a2) * r2), [.12, a2 + Math.PI, .06], { kind: 'page', radius: 3, bob: false });
     // an inscription beside the portal at the top of the stair
