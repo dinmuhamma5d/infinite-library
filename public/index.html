@@ -460,7 +460,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 .tag{flex:none;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--muted)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:600px){.dlg{grid-template-columns:1fr}.dlg .cov{width:140px}}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;background:#1c150f;color:#f3dfae;border:1px solid rgba(212,168,87,.4);border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:#1c150f;color:#f3dfae;border:1px solid rgba(212,168,87,.4);border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
 </style>
 <div class="modal hidden" id="detail" role="dialog" aria-modal="true"><div class="dlg" id="detailBody"></div></div>
 <div class="modal hidden" id="auth" role="dialog" aria-modal="true" aria-labelledby="authT"><div class="dlg">
@@ -575,7 +575,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rr.walking #rrGl{touch-action:none;cursor:grab}
 #rr.walking #rrGl:active{cursor:grabbing}
 #rr.walking :is(#rrLayer,#rrFoot,#rrHint,#rrTocBtn,#rrZoom,#rrMark,#rrText,#rrAsk,#rrSetBtn),#rr:not(.walking) #rrMove{display:none}
-#rrMove{position:absolute;bottom:24px;left:20px;display:flex;gap:20px;align-items:end;pointer-events:none}
+#rrMove{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:20px;display:flex;gap:20px;align-items:end;pointer-events:none}
 #rrPad{width:116px;height:116px;border-radius:50%;border:1px solid #e6c386aa;background:#1e140aa6;display:grid;place-items:center;touch-action:none;pointer-events:auto;user-select:none}
 #rrPad i{width:48px;height:48px;border-radius:50%;background:radial-gradient(at 35% 20%,#fff0cb,#bc8a43);box-shadow:0 4px 12px #0008}
 #rrMove span{background:#171009cf;border-radius:12px;padding:10px 14px;font-size:13px;max-width:360px}
@@ -631,7 +631,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrWalk{background:linear-gradient(#f7d58c,#dba856);border:1px solid #ffe1a0;color:#291a08;font-weight:700;white-space:nowrap;box-shadow:0 2px 10px #10070055}
 #rrWalk:hover{filter:brightness(1.1)}
 #rrTop{top:0;background:linear-gradient(rgba(8,6,4,.72),rgba(8,6,4,0))}
-#rrFoot{bottom:0;background:linear-gradient(rgba(8,6,4,0),rgba(8,6,4,.72));font-size:13px}
+#rrFoot{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right));background:linear-gradient(rgba(8,6,4,0),rgba(8,6,4,.72));font-size:13px}
 .rr-b{background:rgba(20,15,10,.62);border:1px solid rgba(212,168,87,.3);color:#efe6d4;border-radius:10px;min-height:40px;min-width:40px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;backdrop-filter:blur(6px)}
 .rr-b:hover{border-color:#d4a857}.rr-b.on{background:#d4a857;color:#1a1208;border-color:#d4a857}
 .rr-b:disabled{opacity:.35;cursor:default}
@@ -688,7 +688,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 #rrNoteBtn{position:relative}#rrNoteBtn sup{position:absolute;top:3px;right:4px;font:700 10px var(--sans);color:#d4a857}
 #rrNoteBtn.on{color:#f3dfae;border-color:rgba(212,168,87,.6)}
 /* quick text size */
-#rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:64px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
+#rrType{position:absolute;z-index:9;left:max(12px,env(safe-area-inset-left));bottom:calc(64px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:rgba(18,14,10,.9);border:1px solid rgba(212,168,87,.3);backdrop-filter:blur(12px);color:#efe6d4}
 
 
 
