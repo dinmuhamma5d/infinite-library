@@ -94,6 +94,9 @@
       o.connect(g); g.connect(fxGain); o.start(t); o.stop(t + 1.2);
       const s = noise(.6), f = ctx.createBiquadFilter(), g2 = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 2500;
       g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(.12, t + .25); g2.gain.exponentialRampToValueAtTime(.001, t + .6); s.connect(f); f.connect(g2); g2.connect(fxGain); s.start(t);
+    } else if (name === 'chime' || name === 'whisper') { // a small bell for keys and achievements; 'whisper' is its faint cousin near a hidden page
+      const v = name === 'chime' ? .09 : .025; [[1318.5, 1], [1975.5, .45], [2637, .25]].forEach(([f, a], i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; const t0 = t + i * .06;
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v * a, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + (name === 'chime' ? 1.6 : 1.1)); o.connect(g); g.connect(fxGain); o.start(t0); o.stop(t0 + 1.7); });
     } else if (name === 'tick') {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1800; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); o.connect(g); g.connect(fxGain); o.start(t); o.stop(t + .06);
     }

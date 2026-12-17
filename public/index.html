@@ -10,9 +10,9 @@
 <meta name="claude:search" content="Infinite Library is an explorable 3D gothic library with ten wings, a glass-domed rotunda and floating books, joined to a working reading app. Walk the halls with WASD or touch controls, click a book to watch it open, then read real public-domain texts with progress, bookmarks, notes and collections saved to your account. A local reading guide and a constellation-style knowledge map connect subjects, authors and ideas. Think of a virtual university library, a digital bookshelf and an e-reader in one.">
 <link rel="stylesheet" href="/assets/fonts/library.css?v=1">
 <link rel="stylesheet" href="/privacy.css?v=selected1">
-<link rel="preload" href="/app.js?v=lp1" as="script">
+<link rel="preload" href="/app.js?v=keys1" as="script">
 <link rel="preload" href="/room.js?v=ask5" as="script">
-<link rel="preload" href="/world.js?v=lp1" as="script">
+<link rel="preload" href="/world.js?v=keys1" as="script">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4eee3,#0f0c09);--panel:light-dark(#fffaf2,#17120d);--panel2:light-dark(#efe6d6,#1f1812);--ink:light-dark(#221b13,#efe6d4);--muted:light-dark(#6c5d48,#a8987e);--gold:light-dark(#8f611a,#d4a857);--goldInk:light-dark(#fffaf2,#1a1208);--line:light-dark(rgba(120,90,40,.22),rgba(212,168,87,.2));--shadow:light-dark(0 8px 30px rgba(60,40,10,.12),0 10px 40px rgba(0,0,0,.45));--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sans:Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -420,7 +420,7 @@ body.immersive.peek #immExit{opacity:1;transform:translate(-50%,0);pointer-event
 
 <style>
 .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:18px 0;overflow-x:auto}
-.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font-size:14px;color:var(--muted);white-space:nowrap;min-height:44px}
+.tabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font-size:14px;color:var(--muted);white-space:nowrap;min-height:44px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--gold)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -940,15 +940,15 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('askobjects.js?v=ask3');
-  await Promise.all([load('world.js?v=lp1'), load('room.js?v=ask5'), load('forbidden.js?v=lp1')]);
+  await Promise.all([load('world.js?v=keys1'), load('room.js?v=ask5'), load('forbidden.js?v=keys1')]);
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=ask3'), load('rooms/custom.js?v=ask3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);
-await load('sound.js?v=privacy1');
+await load('sound.js?v=keys1');
 await load('roombook.js?v=ask5');
 await load('ask.js?v=lp1');
-await load('lore.js?v=3');
-await load('app.js?v=lp1');
+await load('lore.js?v=keys1');
+await load('app.js?v=keys1');
 </script>
 </body>
 </html>
