@@ -621,7 +621,28 @@
     const e = { id: 'lore:' + frag, frag, room, g, m, mat, halo, radius: opt.radius || 3, pos: null, found: false, bob: opt.bob !== false && !opt.lying, y0: pos.y, ph: Math.random() * 6,
       onOpen: () => W.cb.lore && W.cb.lore(frag) };
     loreWords(m.userData, e, kind);
-    W.loreList.push(e); return e;
+    W.loreList.push(e);
+    const K = (window.Lore && Lore.KEYS || []).find(k => k.frag === frag); if (K) placeKey(K, e, parent);
+    return e;
+  }
+  // one of the seven keys: it waits, invisible, beside its page and appears once that page has been read
+  let KEY_GEO = null;
+  function placeKey(K, page, parent) {
+    if (!KEY_GEO) { const shaft = new T.CylinderGeometry(.013, .013, .24, 10); shaft.rotateZ(Math.PI / 2); shaft.translate(.15, 0, 0);
+      KEY_GEO = { bow: new T.TorusGeometry(.06, .016, 10, 28), shaft, tooth: new T.BoxGeometry(.02, .05, .014), mat: new T.MeshStandardMaterial({ color: 0xe2b860, metalness: .9, roughness: .28, emissive: 0x8a5a12, emissiveIntensity: .55 }) }; }
+    const kg = new T.Group(), off = new T.Vector3(.5, -.04, .2).applyEuler(page.g.rotation); kg.position.copy(page.g.position).add(off); parent.add(kg);
+    const spin = new T.Group(); kg.add(spin); spin.scale.setScalar(1.8);
+    const bow = new T.Mesh(KEY_GEO.bow, KEY_GEO.mat), sh = new T.Mesh(KEY_GEO.shaft, KEY_GEO.mat); spin.add(bow, sh);
+    [[.23, -.03], [.27, -.035]].forEach(([x, y]) => { const t = new T.Mesh(KEY_GEO.tooth, KEY_GEO.mat); t.position.set(x, y, 0); spin.add(t); });
+    spin.children.forEach(c => c.position.x -= .12);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.dust, color: 0xffcf73, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .5 })); halo.scale.setScalar(.9); kg.add(halo);
+    const hit = new T.Mesh(new T.SphereGeometry(.22, 8, 6), new T.MeshBasicMaterial({ visible: false })); kg.add(hit);
+    const e = { id: 'key:' + K.id, key: K.id, frag: K.frag, room: page.room, g: kg, spin, halo, radius: 2.8, pos: null, visible: false, ph: Math.random() * 6, onOpen: () => W.cb.key && W.cb.key(K.id) };
+    hit.userData = { kind: 'key', key: K.id, entry: e };
+    Object.defineProperty(hit.userData, 'label', { get: () => loreName('key') + ' · ' + ((window.Lore && Lore.t('take')) || 'Take').toLowerCase(), configurable: true });
+    Object.defineProperty(e, 'title', { get: () => (window.Lore && Lore.keyName(K.id)) || loreName('key'), configurable: true });
+    Object.defineProperty(e, 'label', { get: () => (window.Lore && Lore.t('take')) || 'Take', configurable: true });
+    W.clickables.push(hit); kg.visible = false; W.keyList.push(e); return e;
   }
   function buildHallLore(S) {
     const a1 = 1.15; // a letter on the librarian's desk, to the side of the Ask service
@@ -646,14 +667,26 @@
     if (id === 'forbidden') placeLore('f4', id, G, new T.Vector3(.2, 1.012, W0 + 19), [-Math.PI / 2, 0, -.3], { kind: 'page', lying: true, radius: 3 });
     if (id === 'personal') placeLore('v1', id, G, new T.Vector3(-2.2, 1.25, W1 - 5.5), [-.2, .5, .1], { kind: 'letter', radius: 3 });
   }
+  const _lp = new T.Vector3();
   function updateLore(t, room) {
     for (const e of W.loreList) { if (e.room !== room) continue;
       if (e.bob) e.g.position.y = e.y0 + Math.sin(t * .9 + e.ph) * .03;
-      if (e.halo) e.halo.material.opacity = e.found ? .06 : .26 + Math.sin(t * 1.6 + e.ph) * .1;
-      else e.mat.emissiveIntensity = e.found ? .22 : .3 + Math.sin(t * 1.6) * .12; }
+      // a hint: an unread page glows brighter and quicker as you come near, and whispers once when you first do
+      let near = 0; if (!e.found) { if (!e.pos) { e.g.updateWorldMatrix(true, false); e.pos = e.g.getWorldPosition(new T.Vector3()); } const d = W.pos.distanceTo(e.pos); near = Math.max(0, Math.min(1, (8 - d) / 6));
+        if (d < 6 && !e.hinted) { e.hinted = true; window.Sound && Sound.sfx && Sound.sfx('whisper'); } else if (d > 11) e.hinted = false; }
+      const sp = 1.6 + near * 2.4;
+      if (e.halo) { e.halo.material.opacity = e.found ? .06 : .26 + near * .22 + Math.sin(t * sp + e.ph) * (.1 + near * .08); e.halo.scale.setScalar((e.haloS || (e.haloS = e.halo.scale.x)) * (1 + near * .35)); }
+      else e.mat.emissiveIntensity = e.found ? .22 : .3 + near * .25 + Math.sin(t * sp) * .12; }
+    for (const k of W.keyList) { if (k.room !== room) continue;
+      const show = !!(W.loreFound && W.loreFound.has(k.frag)) && !(W.keysTaken && W.keysTaken.has(k.key));
+      if (show !== k.visible) { k.visible = show; k.g.visible = show; if (show) k.born = t; }
+      if (!show) continue; const b = Math.min(1, (t - (k.born || t)) / 1.2);
+      k.spin.rotation.y = t * 1.1 + k.ph; k.spin.position.y = Math.sin(t * 1.4 + k.ph) * .03; k.g.scale.setScalar(.2 + .8 * b * b * (3 - 2 * b));
+      k.halo.material.opacity = .45 + Math.sin(t * 2.2 + k.ph) * .15; }
   }
   const askEntries = room => { const out = []; for (const e of W.askList) { if (e.room !== room) continue; if (!e.pos) { e.o.group.updateWorldMatrix(true, false); e.pos = e.o.group.localToWorld(e.o.anchor.clone()); } out.push(e); }
     for (const e of W.loreList) { if (e.room !== room) continue; if (!e.pos) { e.g.updateWorldMatrix(true, false); e.pos = e.g.getWorldPosition(new T.Vector3()); } out.push(e); }
+    for (const e of W.keyList) { if (e.room !== room || !e.visible) continue; if (!e.pos) { e.g.updateWorldMatrix(true, false); e.pos = e.g.getWorldPosition(new T.Vector3()); } out.push(e); }
     return out; };
   // you cannot walk into an object, but you can always step away from it
   function askBlocked(x, z) {
@@ -1075,6 +1108,7 @@
     else if (d.kind === 'door') travelTo(d.room);
     else if (d.kind === 'portal') goToPortal();
     else if (d.kind === 'lore') W.cb.lore && W.cb.lore(d.frag);
+    else if (d.kind === 'key') { if (d.entry && d.entry.visible) W.cb.key && W.cb.key(d.key); }
     else if (d.kind === 'gate') { W.gateOpen = true; animateGate(); W.cb.toast && W.cb.toast('The gate rises. The Forbidden Archives are open.'); }
     else if (d.kind === 'shelf') W.cb.shelf && W.cb.shelf(d.room);
     else if (d.kind === 'ask') W.cb.ask && W.cb.ask(d.ask);
@@ -1251,7 +1285,7 @@
   function build(container, q) {
     W.q = q; const Q = QUALITY[q]; W.fastSamples=0;
     if (W.renderer) { W.bloom?.dispose(); W.finalPass?.dispose(); W.composer?.dispose(); W.renderer.dispose(); W.renderer.forceContextLoss && W.renderer.forceContextLoss(); W.renderer.domElement.remove(); }
-    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.loreList = []; W.askSolids = []; W.askDesk = null; W.solids = [];
+    W.moving = new Set(); W.hovered = null; W.clickables = []; W.books = new Map(); W.floaters = []; W.animated = []; W.shafts = []; W.gate = null; W.personalGroup = null; W.wings = []; W.askList = []; W.loreList = []; W.keyList = []; W.askSolids = []; W.askDesk = null; W.solids = [];
     if (W.texBuilt !== Q.tex) { W.texScale = Q.tex; makeTextures(); W.texBuilt = Q.tex; W.covers = new Map(); }
     seed = 7;
     const usePost = Q.post && window.THREE_ADDONS;
@@ -1367,6 +1401,7 @@
     travelTo, closeBook, goToPortal,
     // which pages of the Library's story have been found: found ones lose their glow but stay readable
     setLoreFound(set) { W.loreFound = set; for (const e of W.loreList || []) e.found = set.has(e.frag); },
+    setKeys(set) { W.keysTaken = set; },
     // back from The Forbidden: standing on the landing in front of the portal, facing out into the hall
     leavePortal() { const P = W.portal; if (!P) return; P.armed = false; W.travel = null; W.vel.set(0, 0, 0); if (!W.fly) setFly(true); W.pos.copy(P.front); W.yaw = yawFacing(P.dir.x, P.dir.z); W.pitch = -.2; W.pitchT = -.2; },
     openBookById(id) {

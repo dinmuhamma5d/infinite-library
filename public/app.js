@@ -140,6 +140,7 @@ function startWorld() {
         ask: id => window.Ask && Ask.open(id),
         forbidden: () => enterForbidden(),
         lore: id => window.Lore && Lore.discover(id),
+        key: id => window.Lore && Lore.takeKey(id),
         fly: on => UI.onFly(on), fps: f => { $('#fps').textContent = f + ' fps'; },
         built: info => { console.log('world built', info); }
       });
@@ -1016,7 +1017,8 @@ if (window.Lore) {
   Lore.init({ get: id => Store.get(id), set: (id, d) => Store.set(id, d), mode: () => Store.mode, sfx: n => window.Sound && Sound.sfx(n),
     signIn: () => { if (!Store.user) $('#authBtn').click(); }, onChange: () => {} });
   let lastLore = '';
-  Store.on(() => { const ids = Lore.foundIds().sort().join(); if (ids !== lastLore) { lastLore = ids; window.World && World.setLoreFound && World.setLoreFound(new Set(Lore.foundIds())); Lore.refresh(); } });
+  Store.on(() => { const ids = Lore.foundIds().sort().join() + '|' + Lore.keys().sort().join() + '|' + Lore.seals(); if (ids !== lastLore) { lastLore = ids;
+    if (window.World) { World.setLoreFound && World.setLoreFound(new Set(Lore.foundIds())); World.setKeys && World.setKeys(new Set(Lore.keys())); } Lore.refresh(); } });
 }
 
 // ---------- boot ----------

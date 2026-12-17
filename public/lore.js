@@ -16,7 +16,7 @@
     { id: 'visitor', n: 'Chapter IV', title: 'The Visitor', area: 'Memory Hall' },
     { id: 'unfinished', n: 'Chapter V', title: 'The Unfinished Story', area: 'Hidden Vault and Final Archive' }
   ];
-  // where: the room id the fragment lives in; place: shown once found; future: a location that does not exist yet
+  // where: the room id the fragment lives in; place: shown once found; future: the closed place it waits in (vault, archive)
   const FRAGMENTS = [
     { id: 'p1', ch: 'prologue', kind: 'Ancient page', title: 'A Place Beyond the Known World', where: 'hall', place: 'On the librarian’s desk · Grand Hall',
       text: ['Before the first civilization was born, before anyone wrote the first word, there was a place beyond the boundaries of the known world.', 'A place without a beginning and without an end.', 'It was called the Infinite Library.'] },
@@ -48,13 +48,13 @@
       text: ['Then a new visitor arrived.', 'At first, nothing seemed unusual.', 'They walked through the halls, explored the rooms, and discovered forgotten objects.', 'But something unexpected happened when they entered Forbidden.'] },
     { id: 'v3', ch: 'visitor', kind: 'Keeper record', title: 'The Seal That Woke', where: 'forbidden-room', place: 'The moment you entered Forbidden',
       text: ['One of the seven seals began to glow.', 'It had not reacted for centuries.', 'The Library had recognized someone.', 'But why?', 'And what made this visitor different?', 'Even the remaining records of the Keepers offered no answer.'] },
-    { id: 'u1', ch: 'unfinished', kind: 'Forgotten manuscript', title: 'Seven Keys Remain', where: 'vault', future: 'Hidden Vault',
+    { id: 'u1', ch: 'unfinished', kind: 'Forgotten manuscript', title: 'Seven Keys Remain', where: 'vault', place: 'On the Keepers’ lectern · Hidden Vault', future: 'Hidden Vault',
       text: ['The visitor’s journey had only begun.', 'Somewhere inside the Library, seven keys remain hidden.', 'Forgotten manuscripts contain pieces of the Keepers’ history.', 'Ancient objects preserve memories of events that nobody remembers.', 'And at the highest point of the Endless Staircase, a secret still waits to be discovered.'] },
-    { id: 'u2', ch: 'unfinished', kind: 'Keeper record', title: 'Questions Without Answers', where: 'archive', future: 'Final Archive',
+    { id: 'u2', ch: 'unfinished', kind: 'Keeper record', title: 'Questions Without Answers', where: 'archive', place: 'Among the endless shelves · Final Archive', future: 'Final Archive',
       text: ['The Library holds countless stories.', 'But its own story remains unfinished.', 'Who created the first book?', 'What happened to the Seven Keepers?', 'Why was Forbidden sealed?', 'And what will happen when the final seal is opened?'] },
-    { id: 'u3', ch: 'unfinished', kind: 'Fragment of the original book', title: 'Somewhere Even Deeper', where: 'archive', future: 'Final Archive',
+    { id: 'u3', ch: 'unfinished', kind: 'Fragment of the original book', title: 'Somewhere Even Deeper', where: 'archive', place: 'In the light above the shelves · Final Archive', future: 'Final Archive',
       text: ['Perhaps the answers are hidden inside the oldest book.', 'Perhaps they are hidden somewhere even deeper.', 'Or perhaps the Library is waiting for someone to write the next chapter.'] },
-    { id: 'u4', ch: 'unfinished', kind: 'Final words', title: 'Your Story Begins Here', where: 'archive', future: 'Final Archive',
+    { id: 'u4', ch: 'unfinished', kind: 'Final words', title: 'Your Story Begins Here', where: 'archive', place: 'In the open book · Final Archive', future: 'Final Archive',
       text: ['Some stories are written.', 'Others are waiting to be discovered.', 'Welcome to the Infinite Library.', 'Your story begins here.'] }
   ];
   // ---------- Русский ----------
@@ -99,13 +99,13 @@
       text: ['А потом пришёл новый посетитель.', 'Поначалу ничто не казалось необычным.', 'Он бродил по залам, исследовал комнаты и находил забытые вещи.', 'Но когда он вошёл в Forbidden, случилось неожиданное.'] },
     v3: { title: 'Печать проснулась', place: 'В тот миг, когда вы вошли в Forbidden',
       text: ['Одна из семи печатей начала светиться.', 'Веками она ни на что не откликалась.', 'Библиотека кого-то узнала.', 'Но почему?', 'И чем этот посетитель отличался от других?', 'Даже уцелевшие записи Хранителей не давали ответа.'] },
-    u1: { title: 'Семь ключей ещё спрятаны', future: 'Тайное хранилище',
+    u1: { title: 'Семь ключей ещё спрятаны', place: 'На пюпитре Хранителей · Тайное хранилище', future: 'Тайное хранилище',
       text: ['Путешествие посетителя только началось.', 'Где-то в Библиотеке всё ещё спрятаны семь ключей.', 'Забытые рукописи хранят частицы истории Хранителей.', 'Древние предметы берегут память о событиях, которых никто не помнит.', 'А на самой вершине Бесконечной лестницы всё ещё ждёт своего часа тайна.'] },
-    u2: { title: 'Вопросы без ответов', future: 'Последний архив',
+    u2: { title: 'Вопросы без ответов', place: 'Среди бесконечных полок · Последний архив', future: 'Последний архив',
       text: ['Библиотека хранит бесчисленные истории.', 'Но её собственная история ещё не закончена.', 'Кто создал первую книгу?', 'Что случилось с Семью Хранителями?', 'Почему Forbidden запечатали?', 'И что произойдёт, когда откроется последняя печать?'] },
-    u3: { title: 'Где-то ещё глубже', future: 'Последний архив',
+    u3: { title: 'Где-то ещё глубже', place: 'В свете над полками · Последний архив', future: 'Последний архив',
       text: ['Быть может, ответы спрятаны в самой древней книге.', 'Быть может, они спрятаны где-то ещё глубже.', 'А может быть, Библиотека ждёт того, кто напишет следующую главу.'] },
-    u4: { title: 'Ваша история начинается здесь', future: 'Последний архив',
+    u4: { title: 'Ваша история начинается здесь', place: 'В открытой книге · Последний архив', future: 'Последний архив',
       text: ['Одни истории уже написаны.', 'Другие ждут, когда их откроют.', 'Добро пожаловать в Бесконечную библиотеку.', 'Ваша история начинается здесь.'] }
   };
   const UI = {
@@ -113,16 +113,22 @@
       guestPage: 'You are exploring as a guest: this page stays in your Chronicles until you close the tab. Sign in to keep your discoveries.',
       count: (n, t) => `${n} of ${t} fragments found`, guest: 'Exploring as a guest: discoveries stay until you close this tab.', signin: 'Sign in', keep: ' to keep them in your account.', keepAll: 'Sign in to keep them in your account.',
       undisc: 'Undiscovered fragment', somewhere: a => 'Somewhere in ' + a, waits: 'A page that waits behind a closed door', notOpen: ' · not yet open',
-      areas: { hall: 'the Grand Hall', 'forbidden-room': 'Forbidden', forbidden: 'the Forbidden Archives', personal: 'the Personal Library', other: 'the wings of the Main Library' },
+      areas: { hall: 'the Grand Hall', 'forbidden-room': 'Forbidden', forbidden: 'the Forbidden Archives', personal: 'the Personal Library', vault: 'the Hidden Vault', archive: 'the Final Archive', other: 'the wings of the Main Library' },
       mini: (n, t) => `${n} of ${t} fragments of the Library’s story found`, mini0: 'The Library’s own story, hidden in its rooms. Nothing found yet.', lang: 'Story language',
-      read: 'Read', objs: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription', stair: 'An inscription on the staircase' } },
+      read: 'Read', take: 'Take', objs: { page: 'An ancient page', letter: 'An old letter', record: 'A Keeper record', inscription: 'An inscription', stair: 'An inscription on the staircase', key: 'A golden key' },
+      listen: 'Listen', stop: 'Stop', achNew: 'Achievement', achs: 'Achievements', keysH: 'The Seven Keys', keyFound: 'Key found', keyOf: (n) => `${n} of 7 keys`,
+      keyLocked: 'Hidden beside a page you have not read yet', keyWait: 'Appears beside a page you have read: look again', keySet: 'set into a seal', keyHeld: 'carried',
+      sealsLine: (n, k) => `Seals broken: ${n} of 7 · keys carried: ${k}`, vaultHint: n => n >= 3 ? 'The Hidden Vault in Forbidden is open.' : `The Hidden Vault in Forbidden opens with ${3 - n} more key${3 - n === 1 ? '' : 's'}.` },
     ru: { newd: 'НОВАЯ НАХОДКА', frag: 'Фрагмент', found: 'Найдено:', chron: 'Летопись Библиотеки', close: 'Закрыть', closeChron: 'Закрыть Летопись', connecting: 'Подключаемся к аккаунту…',
       guestPage: 'Вы исследуете как гость: эта страница останется в Летописи, пока вы не закроете вкладку. Войдите, чтобы сохранить находки.',
       count: (n, t) => `Найдено фрагментов: ${n} из ${t}`, guest: 'Вы исследуете как гость: находки сохранятся, пока вы не закроете вкладку.', signin: 'Войдите', keep: ', чтобы сохранить их в аккаунте.', keepAll: 'Войдите, чтобы сохранить их в аккаунте.',
       undisc: 'Неоткрытый фрагмент', somewhere: a => 'Где-то в ' + a, waits: 'Страница ждёт за закрытой дверью', notOpen: ' · ещё не открыто',
-      areas: { hall: 'Большом зале', 'forbidden-room': 'Forbidden', forbidden: 'Запретных архивах', personal: 'Личной библиотеке', other: 'крыльях Главной библиотеки' },
+      areas: { hall: 'Большом зале', 'forbidden-room': 'Forbidden', forbidden: 'Запретных архивах', personal: 'Личной библиотеке', vault: 'Тайном хранилище', archive: 'Последнем архиве', other: 'крыльях Главной библиотеки' },
       mini: (n, t) => `Найдено ${n} из ${t} фрагментов истории Библиотеки`, mini0: 'Собственная история Библиотеки спрятана в её комнатах. Пока ничего не найдено.', lang: 'Язык истории',
-      read: 'Читать', objs: { page: 'Древняя страница', letter: 'Старое письмо', record: 'Запись Хранителя', inscription: 'Надпись', stair: 'Надпись на лестнице' } }
+      read: 'Читать', take: 'Взять', objs: { page: 'Древняя страница', letter: 'Старое письмо', record: 'Запись Хранителя', inscription: 'Надпись', stair: 'Надпись на лестнице', key: 'Золотой ключ' },
+      listen: 'Слушать', stop: 'Стоп', achNew: 'Достижение', achs: 'Достижения', keysH: 'Семь ключей', keyFound: 'Найден ключ', keyOf: (n) => `${n} из 7 ключей`,
+      keyLocked: 'Спрятан рядом со страницей, которую вы ещё не прочли', keyWait: 'Появился рядом с прочитанной страницей: вернитесь туда', keySet: 'вставлен в печать', keyHeld: 'у вас',
+      sealsLine: (n, k) => `Снято печатей: ${n} из 7 · ключей при себе: ${k}`, vaultHint: n => n >= 3 ? 'Тайное хранилище в Forbidden открыто.' : `Тайное хранилище в Forbidden откроется, когда найдёте ещё ${3 - n} ${3 - n === 1 ? 'ключ' : 'ключа'}.` }
   };
   FRAGMENTS.forEach((f, i) => { f.n = i + 1; });
   const byId = new Map(FRAGMENTS.map(f => [f.id, f]));
@@ -138,14 +144,68 @@
   let langPick = null;
   const lang = () => { const l = langPick || state().lang; return l === 'ru' || l === 'en' ? l : (/^ru\b/i.test(navigator.language || '') ? 'ru' : 'en'); };
   const tr = () => UI[lang()];
-  function setLang(l) { if (l !== 'ru' && l !== 'en' || l === lang()) return; langPick = l; const s = state(); A.set('lore', { ...s, type: 'lore', found: s.found || {}, lang: l }); rerender(); A.onChange(); }
+  function setLang(l) { if (l !== 'ru' && l !== 'en' || l === lang()) return; stopVoice(); langPick = l; const s = state(); A.set('lore', { ...s, type: 'lore', found: s.found || {}, lang: l }); rerender(); A.onChange(); }
   const ru = () => lang() === 'ru';
   const fT = f => ru() ? RU[f.id].title : f.title, fText = f => ru() ? RU[f.id].text : f.text, fKind = f => ru() ? RU_KIND[f.kind] || f.kind : f.kind;
-  const fPlace = f => ru() ? RU[f.id].place || RU[f.id].future : f.place || f.future, fFuture = f => ru() ? RU[f.id].future : f.future;
+  const fPlace = f => ru() ? RU[f.id].place : f.place, fFuture = f => ru() ? RU[f.id].future : f.future;
   const cN = c => ru() ? RU_CH[c.id][0] : c.n, cT = c => ru() ? RU_CH[c.id][1] : c.title, cA = c => ru() ? RU_CH[c.id][2] : c.area;
   const langHTML = cls => `<span class="lore-lang ${cls || ''}" role="group" aria-label="${tr().lang}">${['en', 'ru'].map(l => `<button type="button" data-lang="${l}" aria-pressed="${lang() === l}">${l.toUpperCase()}</button>`).join('')}</span>`;
   let curPage = null;
   function rerender() { if (pageEl && curPage) showPage(curPage.f, curPage.isNew, true); if (chronEl && chronEl._render) chronEl._render(); const m = document.getElementById('loreMini'); if (m) m.innerHTML = miniHTML(); }
+  // ---------- the seven keys, the seals and what they open ----------
+  // a key appears beside one page once that page is read; seals break when keys are set into the Codex
+  const KEYS = [
+    { id: 'k-hall', frag: 'p2', room: 'hall', en: 'Key of the First Book', ru: 'Ключ Первой книги' },
+    { id: 'k-lit', frag: 'p3', room: 'literature', en: 'Key of Stories', ru: 'Ключ Историй' },
+    { id: 'k-hist', frag: 'k1', room: 'history', en: 'Key of Chronicles', ru: 'Ключ Хроник' },
+    { id: 'k-sci', frag: 'k2', room: 'science', en: 'Key of Discoveries', ru: 'Ключ Открытий' },
+    { id: 'k-phil', frag: 'k3', room: 'philosophy', en: 'Key of Silence', ru: 'Ключ Молчания' },
+    { id: 'k-mem', frag: 'v1', room: 'personal', en: 'Key of Memory', ru: 'Ключ Памяти' },
+    { id: 'k-forb', frag: 'f4', room: 'forbidden', en: 'Key of the Forbidden', ru: 'Ключ Запретного' }
+  ];
+  const VAULT_KEYS = 3; // keys needed to open the Hidden Vault
+  const keyById = new Map(KEYS.map(k => [k.id, k]));
+  const keyIds = () => Object.keys(state().keys || {}).filter(id => keyById.has(id));
+  const sealsBroken = () => Math.min(7, Math.max(0, state().seals | 0));
+  const doorOpen = where => where === 'vault' ? keyIds().length >= VAULT_KEYS : where === 'archive' ? sealsBroken() >= 7 : true;
+  const kName = k => ru() ? k.ru : k.en;
+  function save(patch) { const s = state(); A.set('lore', { ...s, type: 'lore', found: s.found || {}, ...patch }); }
+
+  // ---------- achievements: worked out from progress, so nothing extra is stored ----------
+  const ACH = [
+    ...CHAPTERS.map(c => ({ id: 'ch-' + c.id, icon: '❦', test: s => FRAGMENTS.filter(f => f.ch === c.id).every(f => s.found[f.id]),
+      en: () => ['Chapter read', c.n + ' · ' + c.title], ru: () => ['Глава прочитана', RU_CH[c.id][0] + ' · ' + RU_CH[c.id][1]] })),
+    { id: 'vault', icon: '⚿', test: s => Object.keys(s.keys || {}).length >= VAULT_KEYS, en: () => ['The Hidden Vault', 'Found three keys and opened the vault'], ru: () => ['Тайное хранилище', 'Найдены три ключа, хранилище открыто'] },
+    { id: 'keys7', icon: '⚷', test: s => KEYS.every(k => (s.keys || {})[k.id]), en: () => ['Seven Keys', 'Every key the Keepers left behind'], ru: () => ['Семь ключей', 'Все ключи, оставленные Хранителями'] },
+    { id: 'seals7', icon: '✺', test: s => (s.seals | 0) >= 7, en: () => ['The Last Seal', 'Opened the Sealed Codex'], ru: () => ['Последняя печать', 'Запечатанный Кодекс открыт'] },
+    { id: 'all', icon: '✦', test: s => FRAGMENTS.every(f => s.found[f.id]), en: () => ['The Whole Story', 'All 19 fragments found'], ru: () => ['Вся история', 'Найдены все 19 фрагментов'] }
+  ];
+  const earned = () => { const s = state(); s.found = s.found || {}; return new Set(ACH.filter(a => a.test(s)).map(a => a.id)); };
+  const achText = a => ru() ? a.ru() : a.en();
+  // run a change, then announce any achievement it completed
+  function withAch(fn) { const before = earned(); const r = fn(); const after = earned(); ACH.filter(a => after.has(a.id) && !before.has(a.id)).forEach((a, i) => setTimeout(() => toast(a.icon, tr().achNew, achText(a)[0]), 900 + i * 2600)); return r; }
+
+  // ---------- a small banner for keys and achievements ----------
+  let toastBox = null;
+  function toast(icon, kicker, text) {
+    style(); if (!toastBox) { toastBox = document.createElement('div'); toastBox.className = 'lore-toasts'; toastBox.setAttribute('aria-live', 'polite'); document.body.appendChild(toastBox); }
+    const el = document.createElement('div'); el.className = 'lore-toast'; el.innerHTML = `<span class="ti" aria-hidden="true">${icon}</span><span><small>${esc(kicker)}</small><b>${esc(text)}</b></span>`;
+    toastBox.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); A.sfx('chime');
+    setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 500); }, 4200);
+  }
+
+  // ---------- reading a page aloud (the browser's own voices; nothing is sent anywhere) ----------
+  const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let speaking = false;
+  function stopVoice() { if (canSpeak && (speaking || speechSynthesis.speaking)) speechSynthesis.cancel(); speaking = false; const b = pageEl && pageEl.querySelector('[data-l=voice]'); if (b) b.setAttribute('aria-pressed', 'false'), b.lastChild.textContent = tr().listen; }
+  function speak(f) {
+    if (!canSpeak) return; if (speaking) return stopVoice();
+    const code = ru() ? 'ru' : 'en', vs = speechSynthesis.getVoices(), v = vs.find(x => x.lang.toLowerCase().startsWith(code) && /natural|neural|premium|enhanced/i.test(x.name)) || vs.find(x => x.lang.toLowerCase().startsWith(code));
+    const u = new SpeechSynthesisUtterance(fT(f) + '. ' + fText(f).join(' ')); u.lang = ru() ? 'ru-RU' : 'en-GB'; if (v) u.voice = v; u.rate = .92; u.pitch = .95;
+    u.onend = u.onerror = () => { speaking = false; const b = pageEl && pageEl.querySelector('[data-l=voice]'); if (b) b.setAttribute('aria-pressed', 'false'), b.lastChild.textContent = tr().listen; };
+    speechSynthesis.cancel(); speechSynthesis.speak(u); speaking = true;
+    const b = pageEl && pageEl.querySelector('[data-l=voice]'); if (b) b.setAttribute('aria-pressed', 'true'), b.lastChild.textContent = tr().stop;
+  }
 
   // ---------- styles ----------
   const css = `
@@ -196,14 +256,28 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 .lore-mini{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:14px;border:1px solid var(--line,rgba(212,168,87,.2));background:var(--panel,#17120d);margin:6px 0 18px;cursor:pointer;width:100%;text-align:left;color:inherit;font:inherit}
 .lore-mini:hover{border-color:var(--gold,#d4a857)}
 .lore-mini b{font:600 17px var(--disp,Georgia)}.lore-mini small{display:block;color:var(--muted,#a8987e);font-size:13px;margin-top:2px}
-.lore-mini .lc-bar{flex:1;min-width:80px;margin:0}
+.lore-mini .lc-bar{flex:0 0 22%;min-width:60px;margin:0}
 .lore-lang{display:inline-flex;border:1px solid rgba(212,168,87,.35);border-radius:999px;overflow:hidden;flex:none}
 .lore-lang button{min-width:44px;min-height:36px;padding:0 10px;border:0;background:none;color:#cdbfa6;font:600 12px var(--sans,system-ui);letter-spacing:.08em;cursor:pointer}
 .lore-lang button[aria-pressed=true]{background:#d4a857;color:#1a130b}
 .lore-lang.paper{border-color:rgba(120,84,30,.45)}.lore-lang.paper button{color:#6a4c22}.lore-lang.paper button[aria-pressed=true]{background:#3a2610;color:#f4e4bc}
 .lore-page .ltop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .lc-tools{display:flex;gap:8px;align-items:center;flex:none}
-@media (prefers-reduced-motion:reduce){.lore-scrim,.lore-page,.lore-chron{transition:opacity .2s!important}.lore-page{transform:none!important}}
+.lore-toasts{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:140;display:grid;gap:8px;pointer-events:none;width:min(420px,calc(100vw - 24px))}
+.lore-toast{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:14px;background:rgba(23,18,13,.94);border:1px solid rgba(212,168,87,.45);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 30px rgba(212,168,87,.15);color:#efe6d4;opacity:0;transform:translateY(-10px);transition:opacity .4s,transform .4s}
+.lore-toast.on{opacity:1;transform:none}.lore-toast .ti{font-size:24px;color:#ecd49b;flex:none;width:32px;text-align:center}.lore-toast small{display:block;font:600 11px var(--disp,Georgia);letter-spacing:.16em;text-transform:uppercase;color:#d4a857}.lore-toast b{font:600 17px var(--serif,Georgia)}
+.lc-sec{margin-top:18px}.lc-sec h3{font:600 15px var(--disp,Georgia);letter-spacing:.08em;color:#d4a857;margin:0 0 4px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.lc-sec h3 small{font:13px var(--sans,system-ui);letter-spacing:0;color:#a8987e}
+.lc-sec>p{margin:0 0 8px;font:14px var(--sans,system-ui);color:#a8987e}
+.lc-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lc-key{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid rgba(212,168,87,.16);min-height:52px}
+.lc-key i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:16px;border:1px solid rgba(212,168,87,.45);color:#ecd49b}
+.lc-key b{display:block;font:600 14px var(--serif,Georgia);color:#efe6d4}.lc-key small{display:block;font:12px var(--sans,system-ui);color:#a8987e}
+.lc-key.no{opacity:.55}.lc-key.no i{border-style:dashed;color:#8f8170}.lc-key.set i{background:rgba(212,168,87,.25)}
+.lc-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lc-ach div{padding:10px;border-radius:10px;border:1px solid rgba(212,168,87,.35);background:rgba(212,168,87,.07)}.lc-ach div.no{opacity:.45;border-style:dashed;background:none}
+.lc-ach span{font-size:18px;color:#ecd49b}.lc-ach b{display:block;font:600 14px var(--serif,Georgia);color:#efe6d4;margin-top:2px}.lc-ach small{display:block;font:12px var(--sans,system-ui);color:#a8987e}
+.lore-btns button[data-l=voice]{display:inline-flex;align-items:center;gap:6px}.lore-btns button[aria-pressed=true]{background:#8a5f1c;color:#fff6dc;border-color:#8a5f1c}
+@media (prefers-reduced-motion:reduce){.lore-toast{transition:opacity .2s}.lore-scrim,.lore-page,.lore-chron{transition:opacity .2s!important}.lore-page{transform:none!important}}
 @media(max-width:560px){.lore-page{padding:26px 22px 18px}.lore-page h2{font-size:22px}.lore-page .ltext p{font-size:18px}.lc-head,.lc-body{padding-left:16px;padding-right:16px}}`;
   let styled = false;
   function style() { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }
@@ -224,7 +298,7 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
 
   // ---------- the unfolding page ----------
   let pageEl = null, lastFocus = null;
-  function closePage() { if (!pageEl) return; const el = pageEl; pageEl = null; curPage = null; el.classList.remove('on'); setTimeout(() => el.remove(), 350); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closePage() { if (!pageEl) return; stopVoice(); const el = pageEl; pageEl = null; curPage = null; el.classList.remove('on'); setTimeout(() => el.remove(), 350); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function showPage(f, isNew, swap) {
     const keepFocus = swap ? lastFocus : null;
     style(); if (swap && pageEl) { pageEl.remove(); pageEl = null; } else closePage(); lastFocus = keepFocus || document.activeElement; curPage = { f, isNew };
@@ -237,11 +311,11 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
       <h2 id="loreT">${esc(fT(f))}</h2><p class="lkind">${esc(fKind(f))}</p>
       <div class="ltext">${fText(f).map(p => `<p>${esc(p)}</p>`).join('')}</div>
       <div class="lfoot"><span>${L.found} ${esc(fPlace(f))}${at ? ' · ' + new Date(at).toLocaleDateString(ru() ? 'ru-RU' : undefined) : ''}</span>
-        <div class="lore-btns"><button type="button" data-l="chron">${L.chron}</button><button type="button" class="pri" data-l="close">${L.close}</button></div></div>
+        <div class="lore-btns">${canSpeak ? `<button type="button" data-l="voice" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span>${L.listen}</span></button>` : ''}<button type="button" data-l="chron">${L.chron}</button><button type="button" class="pri" data-l="close">${L.close}</button></div></div>
       ${A.mode() !== 'db' && isNew ? `<p class="lore-note">${A.mode() === 'pending' ? L.connecting : L.guestPage}</p>` : ''}
     </article>`;
     el.addEventListener('click', e => { const g = e.target.closest('[data-lang]'); if (g) { setLang(g.dataset.lang); const nb = pageEl && pageEl.querySelector(`[data-lang=${g.dataset.lang}]`); nb && nb.focus({ preventScroll: true }); return; }
-      const b = e.target.closest('[data-l]'); if (e.target === el || (b && b.dataset.l === 'close')) closePage(); else if (b && b.dataset.l === 'chron') { closePage(); openChronicles(); } });
+      const b = e.target.closest('[data-l]'); if (b && b.dataset.l === 'voice') return speak(f); if (e.target === el || (b && b.dataset.l === 'close')) closePage(); else if (b && b.dataset.l === 'chron') { closePage(); openChronicles(); } });
     el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePage(); } if (e.key === 'Tab') { const fs = [...el.querySelectorAll('button')]; const i = fs.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && i === fs.length - 1) { e.preventDefault(); fs[0].focus(); } } });
     ['keydown', 'keyup'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     ['pointerdown', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
@@ -260,8 +334,13 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
     const chapters = CHAPTERS.map(c => { const fs = FRAGMENTS.filter(f => f.ch === c.id), k = fs.filter(f => ids.has(f.id)).length;
       return `<section class="lc-ch"><h3>${esc(cN(c))} · ${esc(cT(c))} <small>${k} / ${fs.length}</small></h3><p class="lc-area">${esc(cA(c))}</p><div class="lc-list">${fs.map(f => ids.has(f.id)
         ? `<button type="button" class="lc-it" data-read="${f.id}"><span class="num">${f.n}</span><span><b>${esc(fT(f))}</b><small>${esc(fKind(f))} · ${esc(fPlace(f))}</small></span></button>`
-        : `<div class="lc-it locked"><span class="num">${f.n}</span><span><b>${f.future ? L.waits : L.undisc}</b><small>${f.future ? esc(fFuture(f)) + L.notOpen : L.somewhere(esc(areaOf(f)))}</small></span></div>`).join('')}</div></section>`; }).join('');
-    return { head, guest, chapters, n, total };
+        : `<div class="lc-it locked"><span class="num">${f.n}</span><span><b>${f.future && !doorOpen(f.where) ? L.waits : L.undisc}</b><small>${f.future && !doorOpen(f.where) ? esc(fFuture(f)) + L.notOpen : L.somewhere(esc(areaOf(f)))}</small></span></div>`).join('')}</div></section>`; }).join('');
+    const kids = new Set(keyIds()), sb = sealsBroken(), seen = new Set(foundIds()), st = state(), ea = earned();
+    const keys = `<section class="lc-sec"><h3>${L.keysH} <small>${L.keyOf(kids.size)}</small></h3><p>${L.sealsLine(sb, Math.max(0, kids.size - sb))} · ${L.vaultHint(kids.size)}</p><div class="lc-keys">${KEYS.map((k, i) => { const has = kids.has(k.id), set = has && i < sb;
+      return `<div class="lc-key ${has ? (set ? 'set' : '') : 'no'}"><i aria-hidden="true">${has ? '⚷' : '?'}</i><span><b>${has ? esc(kName(k)) : '· · ·'}</b><small>${has ? (set ? L.keySet : L.keyHeld) : seen.has(k.frag) ? L.keyWait : L.keyLocked}</small></span></div>`; }).join('')}</div></section>`;
+    const achs = `<section class="lc-sec"><h3>${L.achs} <small>${ea.size} / ${ACH.length}</small></h3><div class="lc-ach">${ACH.map(a => { const [t1, t2] = achText(a), on = ea.has(a.id);
+      return `<div class="${on ? '' : 'no'}"><span aria-hidden="true">${a.icon}</span><b>${esc(t1)}</b><small>${esc(t2)}</small></div>`; }).join('')}</div></section>`;
+    return { head, guest, chapters: keys + achs + chapters, n, total };
   }
   const areaOf = f => { const a = tr().areas; return a[f.where] || a.other; };
   let chronEl = null;
@@ -284,8 +363,8 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
   function closeChronicles(instant) { if (!chronEl) return; const el = chronEl; chronEl = null; if (instant) return el.remove(); el.classList.remove('on'); setTimeout(() => el.remove(), 300); }
 
   // a compact card for My Library that opens the Chronicles
-  function miniHTML() { const ids = foundIds(), n = ids.length, t = FRAGMENTS.length;
-    return `<button type="button" class="lore-mini" data-lore-open><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--gold,#d4a857);flex:none"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M10 8h5"/></svg><span style="flex:none" lang="${lang()}"><b>${tr().chron}</b><small>${n ? tr().mini(n, t) : tr().mini0}</small></span><span class="lc-bar" aria-hidden="true"><i style="width:${(n / t * 100).toFixed(1)}%"></i></span></button>`; }
+  function miniHTML() { style(); const ids = foundIds(), n = ids.length, t = FRAGMENTS.length;
+    return `<button type="button" class="lore-mini" data-lore-open><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--gold,#d4a857);flex:none"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M10 8h5"/></svg><span style="flex:1 1 auto;min-width:0" lang="${lang()}"><b>${tr().chron}</b><small>${n ? tr().mini(n, t) : tr().mini0}${keyIds().length ? ' · ' + tr().keyOf(keyIds().length) : ''}</small></span><span class="lc-bar" aria-hidden="true"><i style="width:${(n / t * 100).toFixed(1)}%"></i></span></button>`; }
   document.addEventListener('click', e => { if (e.target.closest('[data-lore-open]')) openChronicles(); });
 
   // ---------- public ----------
@@ -294,10 +373,17 @@ button.lc-it{cursor:pointer}button.lc-it:hover{border-color:rgba(212,168,87,.5)}
     init(bridge) { A = { ...A, ...bridge }; },
     found, foundIds,
     get lang() { return lang(); }, setLang,
+    KEYS, VAULT_KEYS, keys: keyIds, hasKey: id => !!(state().keys || {})[id], seals: sealsBroken, doorOpen, keyName: id => keyById.has(id) ? kName(keyById.get(id)) : '',
+    // a key picked up in the world: saved, announced, and the Chronicles move on
+    takeKey(id) { const k = keyById.get(id); if (!k || (state().keys || {})[id]) return false;
+      withAch(() => save({ keys: { ...(state().keys || {}), [id]: Date.now() } })); toast('⚷', tr().keyFound, kName(k) + ' · ' + tr().keyOf(keyIds().length)); A.onChange(); rerender(); return true; },
+    // set one carried key into the Codex: one more seal breaks
+    breakSeal() { const n = sealsBroken(); if (n >= 7 || keyIds().length <= n) return n; withAch(() => save({ seals: n + 1 })); A.onChange(); rerender(); return n + 1; },
+    toast,
     // words for things in the world (the Ask prompt and object labels follow the story's language)
     t(key, sub) { const L = tr(); return sub ? (L[key] || {})[sub] : L[key]; },
     // a fragment met in the world: saved the first time, then always readable again
-    discover(id) { const f = byId.get(id); if (!f || f.future) return false; const isNew = remember(id); showPage(f, isNew); A.onChange(); if (chronEl && chronEl._render) chronEl._render(); return isNew; },
+    discover(id) { const f = byId.get(id); if (!f) return false; const isNew = withAch(() => remember(id)); showPage(f, isNew); A.onChange(); if (chronEl && chronEl._render) chronEl._render(); return isNew; },
     read(id) { const f = byId.get(id); if (f && found(id)) showPage(f, false); },
     open: openChronicles, close() { closePage(); closeChronicles(); }, miniHTML,
     get reading() { return !!(pageEl || chronEl); },
