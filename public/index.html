@@ -940,14 +940,14 @@ try {
   const [, bindings] = await Promise.all([load('bindings.js?v=smooth5'), fetch('/bindings.json?v=folio1').then(r => r.json())]);
   window.Bindings = makeBindings(THREE, bindings);
   await load('askobjects.js?v=ask3');
-  await Promise.all([load('world.js?v=keys1'), load('room.js?v=ask5'), load('forbidden.js?v=keys1')]);
+  await Promise.all([load('world.js?v=keys1'), load('room.js?v=ask5'), load('forbidden.js?v=extras1')]);
   await Promise.all([load('rooms/cat.js?v=swipe2'), load('rooms/fireplace.js?v=ask3'), load('rooms/custom.js?v=ask3')]);
 } catch (e) { console.error('3D engine failed to load', e); }
 await Promise.all([load('roomaudio.js'), load('dict.js?v=selected1')]);
 await load('sound.js?v=keys1');
 await load('roombook.js?v=ask5');
 await load('ask.js?v=lp1');
-await load('lore.js?v=keys1');
+await load('lore.js?v=extras1');
 await load('app.js?v=keys1');
 </script>
 </body>

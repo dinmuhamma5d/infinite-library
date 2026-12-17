@@ -4,7 +4,7 @@
   'use strict';
   if (!window.THREE || !window.THREE_ADDONS) return;
   const T = THREE, { RoundedBoxGeometry } = THREE, { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, RoomEnvironment } = THREE_ADDONS;
-  const CSS = '#fb{color-scheme:dark;--glass:rgba(14,11,20,.58);--glassB:rgba(212,168,87,.22);--gold:#d4a857;--goldT:#ecd49b;--txt:#efe6d4;--txt2:#b9ad98;--vio:#a78bfa;--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}#fb *{box-sizing:border-box;min-width:0}#fb{position:fixed;inset:0;z-index:95;background:#07060b;color:var(--txt);font:16px/1.5 var(--serif);overflow:hidden;-webkit-tap-highlight-color:transparent}#fb.fb-off{display:none}#fb button{font:inherit;color:inherit;cursor:pointer}#fb :focus-visible{outline:2px solid var(--gold);outline-offset:2px}#fb .glass{background:var(--glass);border:1px solid var(--glassB);backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,235,190,.06)}@media (prefers-reduced-motion:reduce){#fb *,#fb *::before,#fb *::after{animation:none!important;transition:none!important}}#fb #fbGl{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}#fb #fbGl:active{cursor:grabbing}#fb .hud{position:fixed;z-index:5;pointer-events:none}#fb .hud>*{pointer-events:auto}#fb #fbTl{top:calc(14px + var(--sat));left:calc(16px + var(--sal))}#fb #fbTl h1{font:600 15px/1 var(--disp);letter-spacing:.32em;color:var(--goldT);margin:0;text-shadow:0 2px 12px rgba(0,0,0,.7)}#fb #fbTl p{margin:6px 0 0;font-style:italic;font-size:14px;color:var(--txt2);text-shadow:0 2px 10px rgba(0,0,0,.8)}#fb #fbTr{top:calc(12px + var(--sat));right:calc(14px + var(--sar));display:flex;gap:8px;align-items:center}#fb .pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--txt)}#fb .pill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#fb #fbKey{color:var(--goldT)}#fb #fbKey b{font-weight:500;color:var(--txt2)}#fb #fbBack,#fb #fbSnd{border:1px solid var(--glassB)}#fb #fbSnd{padding:0 12px}#fb #fbSnd[aria-pressed=true]{color:var(--goldT)}#fb #fbBack:hover{border-color:var(--gold)}#fb #fbHint{bottom:calc(16px + var(--sab));left:50%;transform:translateX(-50%);font-size:14px;color:var(--txt2);padding:8px 16px;border-radius:999px;white-space:nowrap;transition:opacity .8s}#fb #fbProto{bottom:calc(16px + var(--sab));right:calc(16px + var(--sar));font-size:13px;color:#8f8575;font-style:italic}@media(max-width:480px){#fb #fbTl{display:none}}@media(max-width:640px){#fb #fbTl p,#fb #fbProto{display:none}#fb #fbTl h1{font-size:13px;letter-spacing:.2em}#fb .pill{padding:0 11px}#fb #fbHint{bottom:calc(150px + var(--sab));font-size:13px}#fb #fbKey span{display:none}}#fb #fbPrompt{position:fixed;z-index:6;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;border-radius:999px;font-size:15px;color:var(--txt);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}#fb #fbPrompt.on{opacity:1;pointer-events:auto}#fb #fbPrompt kbd{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--gold);color:var(--goldT);font:600 13px var(--disp)}#fb #fbPrompt small{display:block;font-size:12px;color:var(--txt2);font-style:italic;line-height:1.1}#fb #fbPrompt::after{content:"";position:absolute;left:50%;bottom:-9px;width:1px;height:9px;background:linear-gradient(var(--gold),transparent)}#fb #fbPanel{position:fixed;z-index:7;right:calc(16px + var(--sar));top:50%;transform:translate(20px,-50%);width:min(340px,calc(100vw - 32px));padding:22px 22px 18px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}#fb #fbPanel.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}#fb #fbPanel .k{font:500 12px var(--disp);letter-spacing:.2em;color:var(--vio)}#fb #fbPanel h2{font:600 22px/1.15 var(--disp);color:var(--goldT);margin:8px 0 10px}#fb #fbPanel p{margin:0 0 12px;color:var(--txt);font-size:16px}#fb #fbPanel dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 16px;font-size:14px}#fb #fbPanel dt{color:var(--txt2)}#fb #fbPanel dd{margin:0}#fb .seals{display:flex;gap:6px;margin:2px 0 16px}#fb .seals i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(167,139,250,.5);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--vio)}#fb .seals i.b{background:rgba(167,139,250,.22);color:#efe6ff}#fb #fbPanel .row{display:flex;gap:8px;flex-wrap:wrap}#fb .btn{border:1px solid var(--glassB);background:rgba(255,240,210,.04);border-radius:10px;min-height:44px;padding:0 16px;font-size:15px}#fb .btn:hover{border-color:var(--gold)}#fb .btn.pri{background:rgba(212,168,87,.16);border-color:rgba(212,168,87,.55);color:var(--goldT)}#fb .btn[disabled]{opacity:.55;cursor:not-allowed}#fb #fbClose{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;color:var(--txt2);font-size:22px}@media(max-width:640px){#fb #fbPanel{top:auto;bottom:calc(12px + var(--sab));right:16px;transform:translateY(20px)}#fb #fbPanel.on{transform:none}}#fb #fbJoy{position:fixed;z-index:5;left:calc(22px + var(--sal));bottom:calc(22px + var(--sab));width:116px;height:116px;border-radius:50%;display:none;touch-action:none}#fb #fbJoy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(212,168,87,.25);border:1px solid rgba(212,168,87,.5)}@media (pointer:coarse){#fb #fbJoy{display:block}}#fb #fbVeil{position:fixed;inset:0;z-index:9;background:#07060b;display:grid;place-items:center;transition:opacity 1.6s}#fb #fbVeil.off{opacity:0;pointer-events:none}#fb #fbVeil div{text-align:center}#fb #fbVeil b{display:block;font:600 14px var(--disp);letter-spacing:.4em;color:var(--goldT)}#fb #fbVeil span{font-style:italic;color:var(--txt2);font-size:14px}';
+  const CSS = '#fb{color-scheme:dark;--glass:rgba(14,11,20,.58);--glassB:rgba(212,168,87,.22);--gold:#d4a857;--goldT:#ecd49b;--txt:#efe6d4;--txt2:#b9ad98;--vio:#a78bfa;--serif:"EB Garamond",Georgia,serif;--disp:"Cinzel",Georgia,serif;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}#fb *{box-sizing:border-box;min-width:0}#fb{position:fixed;inset:0;z-index:95;background:#07060b;color:var(--txt);font:16px/1.5 var(--serif);overflow:hidden;-webkit-tap-highlight-color:transparent}#fb.fb-off{display:none}#fb button{font:inherit;color:inherit;cursor:pointer}#fb :focus-visible{outline:2px solid var(--gold);outline-offset:2px}#fb .glass{background:var(--glass);border:1px solid var(--glassB);backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,235,190,.06)}@media (prefers-reduced-motion:reduce){#fb *,#fb *::before,#fb *::after{animation:none!important;transition:none!important}}#fb #fbGl{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}#fb #fbGl:active{cursor:grabbing}#fb .hud{position:fixed;z-index:5;pointer-events:none}#fb .hud>*{pointer-events:auto}#fb #fbTl{top:calc(14px + var(--sat));left:calc(16px + var(--sal))}#fb #fbTl h1{font:600 15px/1 var(--disp);letter-spacing:.32em;color:var(--goldT);margin:0;text-shadow:0 2px 12px rgba(0,0,0,.7)}#fb #fbTl p{margin:6px 0 0;font-style:italic;font-size:14px;color:var(--txt2);text-shadow:0 2px 10px rgba(0,0,0,.8)}#fb #fbTr{top:calc(12px + var(--sat));right:calc(14px + var(--sar));display:flex;gap:8px;align-items:center}#fb .pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--txt)}#fb .pill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#fb #fbKey{color:var(--goldT)}#fb #fbKey b{font-weight:500;color:var(--txt2)}#fb #fbBack,#fb #fbSnd{border:1px solid var(--glassB)}#fb #fbSnd{padding:0 12px}#fb #fbSnd[aria-pressed=true]{color:var(--goldT)}#fb #fbBack:hover{border-color:var(--gold)}#fb #fbHint{bottom:calc(16px + var(--sab));left:50%;transform:translateX(-50%);font-size:14px;color:var(--txt2);padding:8px 16px;border-radius:999px;white-space:nowrap;transition:opacity .8s}#fb #fbProto{bottom:calc(16px + var(--sab));right:calc(16px + var(--sar));font-size:13px;color:#8f8575;font-style:italic}@media(max-width:480px){#fb #fbTl{display:none}}#fb.fb-cred .hud,#fb.fb-cred #fbPrompt,#fb.fb-cred #fbJoy,#fb.fb-cred #fbPanel{opacity:0!important;pointer-events:none!important}#fb #fbCred{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:24px;background:linear-gradient(rgba(10,7,4,.15),rgba(10,7,4,.55));text-align:center;pointer-events:auto}#fb .cr-roll{max-width:720px;display:grid;gap:14px}#fb #fbCred p{margin:0;font:22px/1.4 var(--serif);color:#f4e4bc;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0;animation:crIn 2.4s ease forwards}#fb #fbCred p.big{font:600 30px var(--disp);letter-spacing:.3em;color:var(--goldT)}#fb #fbCred p.big2{font:600 30px/1.3 var(--disp);color:var(--goldT);margin-top:14px}#fb #fbCred p.it{font-style:italic;color:#e0d2b6}#fb #fbCred p.sm{font:15px var(--sans,system-ui);color:#cdbfa6;letter-spacing:.02em}#fb .cr-end{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;opacity:0;animation:crIn 1.6s ease forwards}#fb #fbCred.skip p,#fb #fbCred.skip .cr-end{animation-delay:0s!important}#fb .cr-skip{position:fixed;right:calc(16px + var(--sar));bottom:calc(16px + var(--sab));background:var(--glass)}@keyframes crIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@media(max-width:640px){#fb #fbCred p{font-size:19px}#fb #fbCred p.big,#fb #fbCred p.big2{font-size:23px;letter-spacing:.14em}}@media(max-width:640px){#fb #fbTl p,#fb #fbProto{display:none}#fb #fbTl h1{font-size:13px;letter-spacing:.2em}#fb .pill{padding:0 11px}#fb #fbHint{bottom:calc(150px + var(--sab));font-size:13px}#fb #fbKey span{display:none}}#fb #fbPrompt{position:fixed;z-index:6;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;border-radius:999px;font-size:15px;color:var(--txt);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}#fb #fbPrompt.on{opacity:1;pointer-events:auto}#fb #fbPrompt kbd{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--gold);color:var(--goldT);font:600 13px var(--disp)}#fb #fbPrompt small{display:block;font-size:12px;color:var(--txt2);font-style:italic;line-height:1.1}#fb #fbPrompt::after{content:"";position:absolute;left:50%;bottom:-9px;width:1px;height:9px;background:linear-gradient(var(--gold),transparent)}#fb #fbPanel{position:fixed;z-index:7;right:calc(16px + var(--sar));top:50%;transform:translate(20px,-50%);width:min(340px,calc(100vw - 32px));padding:22px 22px 18px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}#fb #fbPanel.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}#fb #fbPanel .k{font:500 12px var(--disp);letter-spacing:.2em;color:var(--vio)}#fb #fbPanel h2{font:600 22px/1.15 var(--disp);color:var(--goldT);margin:8px 0 10px}#fb #fbPanel p{margin:0 0 12px;color:var(--txt);font-size:16px}#fb #fbPanel dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 16px;font-size:14px}#fb #fbPanel dt{color:var(--txt2)}#fb #fbPanel dd{margin:0}#fb .seals{display:flex;gap:6px;margin:2px 0 16px}#fb .seals i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(167,139,250,.5);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--vio)}#fb .seals i.b{background:rgba(167,139,250,.22);color:#efe6ff}#fb #fbPanel .row{display:flex;gap:8px;flex-wrap:wrap}#fb .btn{border:1px solid var(--glassB);background:rgba(255,240,210,.04);border-radius:10px;min-height:44px;padding:0 16px;font-size:15px}#fb .btn:hover{border-color:var(--gold)}#fb .btn.pri{background:rgba(212,168,87,.16);border-color:rgba(212,168,87,.55);color:var(--goldT)}#fb .btn[disabled]{opacity:.55;cursor:not-allowed}#fb #fbClose{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;color:var(--txt2);font-size:22px}@media(max-width:640px){#fb #fbPanel{top:auto;bottom:calc(12px + var(--sab));right:16px;transform:translateY(20px)}#fb #fbPanel.on{transform:none}}#fb #fbJoy{position:fixed;z-index:5;left:calc(22px + var(--sal));bottom:calc(22px + var(--sab));width:116px;height:116px;border-radius:50%;display:none;touch-action:none}#fb #fbJoy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(212,168,87,.25);border:1px solid rgba(212,168,87,.5)}@media (pointer:coarse){#fb #fbJoy{display:block}}#fb #fbVeil{position:fixed;inset:0;z-index:9;background:#07060b;display:grid;place-items:center;transition:opacity 1.6s}#fb #fbVeil.off{opacity:0;pointer-events:none}#fb #fbVeil div{text-align:center}#fb #fbVeil b{display:block;font:600 14px var(--disp);letter-spacing:.4em;color:var(--goldT)}#fb #fbVeil span{font-style:italic;color:var(--txt2);font-size:14px}';
   const HTML = '<canvas id="fbGl" aria-label="3D view of The Forbidden chamber"></canvas>\n<div class="hud" id="fbTl"><h1>THE FORBIDDEN</h1><p>a chamber above the endless stair</p></div>\n<div class="hud" id="fbTr">\n  <div class="pill glass" id="fbKey" title="Keys found"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg><span>Portal key</span> <b>1 / 7</b></div>\n  <button class="pill glass" id="fbSnd" aria-pressed="false" aria-label="Ambient sound" title="Ambient sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path id="fbSndW" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" style="opacity:.25"/></svg></button>\n  <button class="pill glass" id="fbBack" aria-label="Back to the library"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Library</button>\n</div>\n<div class="hud glass" id="fbHint">Drag to look · WASD or arrows to walk</div>\n\n\n\n<div id="fbPrompt" class="glass" role="button" tabindex="-1"><kbd>E</kbd><div><span id="fbPT"></span><small id="fbPS"></small></div></div>\n<aside id="fbPanel" class="glass" aria-live="polite"><button id="fbClose" aria-label="Close">×</button><div id="fbPBody"></div></aside>\n<div id="fbJoy" class="glass" aria-hidden="true"><i></i></div>\n<div id="fbVeil"><div><b>THE FORBIDDEN</b><span id="fbVS">opening the portal…</span></div></div>';
   let api = null, root = null, onLeave = null;
   function build(opts) {
@@ -608,6 +608,7 @@ const runeWave = (() => { const tex = canvasTex(2048, 2048, (g, w, h) => { const
 
 // ---------- interaction points ----------
 // ---------- words: the chamber speaks the language the visitor reads the story in ----------
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const RUS = () => !!(window.Lore && Lore.lang === 'ru');
 const L2 = (en, ru) => RUS() ? ru : en;
 const val = v => typeof v === 'function' ? v() : v;
@@ -671,7 +672,7 @@ const PANELS = {
   vexit: () => `<div class="k">${L2('THE GRILLE', 'РЕШЁТКА')}</div><h2>${L2('Back to Forbidden', 'Назад в Forbidden')}</h2><div class="row"><button class="btn pri" id="fbToChamber">${L2('Go back', 'Вернуться')}</button></div>`,
   apage: () => `<div class="k">${L2('A PAGE IN THE LIGHT', 'СТРАНИЦА В СВЕТЕ')}</div><h2>${L2('It drifts toward you', 'Она плывёт к вам')}</h2>`,
   abook: () => `<div class="k">${L2('THE FINAL ARCHIVE', 'ПОСЛЕДНИЙ АРХИВ')}</div><h2>${L2('Your story begins here', 'Ваша история начинается здесь')}</h2><p>${L2('The last page of the Codex is blank. The Library is waiting for someone to write the next chapter.', 'Последняя страница Кодекса пуста. Библиотека ждёт того, кто напишет следующую главу.')}</p>
-    <div class="row"><button class="btn pri" id="fbGoBack">${L2('Back to the library', 'Назад в библиотеку')}</button><button class="btn" id="fbChron">${L2('Chronicles', 'Летопись')}</button></div>`,
+    <div class="row"><button class="btn pri" id="fbGoBack">${L2('Back to the library', 'Назад в библиотеку')}</button><button class="btn" id="fbCredits">${L2('Credits', 'Титры')}</button><button class="btn" id="fbShare">${L2('Share card', 'Поделиться')}</button></div>`,
   aexit: () => `<div class="k">${L2('PORTAL', 'ПОРТАЛ')}</div><h2>${L2('Back to Forbidden', 'Назад в Forbidden')}</h2><div class="row"><button class="btn pri" id="fbToChamber">${L2('Go back', 'Вернуться')}</button><button class="btn" id="fbGoBack">${L2('To the library', 'В библиотеку')}</button></div>`
 };
 // ---------- other places: the Hidden Vault and the Final Archive share the renderer, the walk and the prompt ----------
@@ -780,16 +781,43 @@ const ARCHIVE = (() => {
 const PLACES = { chamber: { sc: S, hot: HOT, collide: collideChamber, spawn: { x: 0, z: 12.4, yaw: 0, pitch: .08 } }, vault: VAULT, archive: ARCHIVE };
 let place = 'chamber', PL = PLACES.chamber;
 function collide(nx, nz) { return PL.collide(nx, nz); }
-function go(where, text, spawn) { closePanel(); const v = $('fbVeil'); $('fbVS').textContent = text; v.classList.remove('off'); AMB.hit('bell', .7);
+function go(where, text, spawn) { endCredits(); closePanel(); const v = $('fbVeil'); $('fbVS').textContent = text; v.classList.remove('off'); AMB.hit('bell', .7);
   setTimeout(() => { if (!api.active) return; place = where; PL = PLACES[where]; renderPass.scene = PL.sc; const s = spawn || PL.spawn;
-    Object.assign(player, { x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch, vx: 0, vz: 0 }); intro = 0; PL.enter && PL.enter(); hud(); setTimeout(() => v.classList.add('off'), 450); }, 1000); }
+    Object.assign(player, { x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch, vx: 0, vz: 0 }); intro = 0; PL.enter && PL.enter(); AMB.setWhere(where); hud(); setTimeout(() => v.classList.add('off'), 450); }, 1000); }
 const VAULT_SPAWN = (() => { const [x, z] = polar(bayAngle(VAULT_DOOR), AP - 3); return { x, z, yaw: Math.atan2(x, z), pitch: .05 }; })();
 const ACTIONS = {
-  fbGoBack: () => goBack(), fbSetKey: setKey, fbChron: () => window.Lore && Lore.open(),
+  fbGoBack: () => goBack(), fbCredits: () => startCredits(), fbShare: () => window.Lore && Lore.shareCard(), fbSetKey: setKey, fbChron: () => window.Lore && Lore.open(),
   fbVault: () => go('vault', L2('the grille rises…', 'решётка поднимается…')),
   fbArchive: () => go('archive', L2('into the light of the open book…', 'в свет открытой книги…')),
   fbToChamber: () => go('chamber', L2('back to Forbidden…', 'назад в Forbidden…'), place === 'vault' ? VAULT_SPAWN : { x: 0, z: 9.5, yaw: 0, pitch: .1 })
 };
+
+// ---------- closing credits: after the last page, the camera rises slowly through the Archive ----------
+const CRED = { on: false, t: 0, pending: false, el: null };
+function credLines() { const st = window.Lore ? Lore.stats() : { found: 0, total: 19, keys: 0, ach: 0, achTotal: 10 };
+  return [['INFINITE LIBRARY', 'big'], [L2('A story found a page at a time', 'История, найденная по одной странице'), 'it'],
+    [L2('The Seven Keepers', 'Семь Хранителей'), ''], [L2('who kept the balance of the Library', 'хранившие равновесие Библиотеки'), 'it'],
+    [L2('The Endless Staircase · Forbidden · The Hidden Vault · The Final Archive', 'Бесконечная лестница · Forbidden · Тайное хранилище · Последний архив'), ''],
+    [L2(`${st.found} of ${st.total} fragments · ${st.keys} of 7 keys · ${st.ach} of ${st.achTotal} achievements`, `${st.found} из ${st.total} фрагментов · ${st.keys} из 7 ключей · ${st.ach} из ${st.achTotal} достижений`), 'sm'],
+    [L2('And you, the visitor the Library recognised', 'И вы — посетитель, которого узнала Библиотека'), 'it'],
+    [L2('Some stories are written. Others are waiting to be discovered.', 'Одни истории уже написаны. Другие ждут, когда их откроют.'), ''],
+    [L2('Your story begins here.', 'Ваша история начинается здесь.'), 'big2']]; }
+function startCredits() {
+  if (CRED.on || place !== 'archive') return; closePanel(); CRED.on = true; CRED.t = 0; CRED.from = { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch };
+  const el = CRED.el = document.createElement('div'); el.id = 'fbCred'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L2('Closing credits', 'Финальные титры'));
+  el.innerHTML = `<div class="cr-roll">${credLines().map(([t, c], i) => `<p class="${c}" style="animation-delay:${(REDUCED ? 0 : i * 3.6 + .8).toFixed(1)}s">${esc(t)}</p>`).join('')}
+    <div class="cr-end" style="animation-delay:${REDUCED ? 0 : 34}s"><button class="btn pri" data-c="share">${L2('Share card', 'Поделиться карточкой')}</button><button class="btn" data-c="home">${L2('Back to the library', 'Назад в библиотеку')}</button><button class="btn" data-c="stay">${L2('Stay here', 'Остаться')}</button></div></div>
+    <button class="cr-skip btn" data-c="skip">${L2('Skip', 'Пропустить')}</button>`;
+  el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c;
+    if (c === 'share') window.Lore && Lore.shareCard(); else if (c === 'home') { endCredits(); goBack(); } else if (c === 'stay') endCredits(); else if (c === 'skip') { el.classList.add('skip'); CRED.t = Math.max(CRED.t, 34); b.remove(); } });
+  setTimeout(() => { const sk = el.querySelector('.cr-skip'); sk && sk.remove(); }, REDUCED ? 0 : 35000);
+  root.appendChild(el); root.classList.add('fb-cred'); ARCHIVE.finale && ARCHIVE.finale();
+}
+function endCredits() { if (!CRED.on) return; CRED.on = false; CRED.el && CRED.el.remove(); CRED.el = null; root.classList.remove('fb-cred'); Object.assign(player, CRED.from); }
+const credCam = new T.Vector3();
+function updateCredits(dt) { // a slow rising spiral around the open Codex (still for reduced motion)
+  CRED.t += dt; if (REDUCED) return false; const u = Math.min(1, CRED.t / 40), e = u * u * (3 - 2 * u), a = e * Math.PI * 1.3, r = 8 + e * 6, y = 2 + e * 13;
+  credCam.set(Math.sin(a) * r, y, Math.cos(a) * r); cam.position.copy(credCam); cam.lookAt(0, 1.6 + e * 6, 0); return true; }
 
 // ---------- post-processing ----------
 const finalShader = { uniforms: { tDiffuse: { value: null }, uExposure: { value: .86 }, uTime: { value: 0 } },
@@ -822,7 +850,7 @@ buildPost();
 const EYE = 1.68;
 const player = { x: 0, z: 12.4, yaw: 0, pitch: .62, vx: 0, vz: 0 };
 const keys = {}; let joy = { x: 0, y: 0 }, intro = 1, introT = 0, introFrom = { pitch: .95, z: 13.2 };
-addEventListener('keydown', e => { if (!api.active || (window.Lore && Lore.reading)) return; if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Enter') act(); if (e.code === 'Escape') closePanel(); });
+addEventListener('keydown', e => { if (!api.active || (window.Lore && Lore.reading)) return; if (CRED.on) { if (e.code === 'Escape') endCredits(); return; } if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Enter') act(); if (e.code === 'Escape') closePanel(); });
 addEventListener('keyup', e => keys[e.code] = false);
 let drag = null;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
@@ -848,7 +876,7 @@ function collideChamber(nx, nz) {
 // ---------- interaction ----------
 let near = null, panelFor = null;
 const prompt = $('fbPrompt'), v3 = new T.Vector3();
-function act() { if (!near) return; openPanel(near); }
+function act() { if (!near || CRED.on) return; openPanel(near); }
 prompt.addEventListener('click', act);
 function clickAt(x, y) { // tapping an object within reach also opens it
   if (!near) return; v3.set(near.x, near.y, near.z).project(cam); const sx = (v3.x * .5 + .5) * innerWidth, sy2 = (-v3.y * .5 + .5) * innerHeight;
@@ -859,7 +887,7 @@ const LORE_AT = { sym0: 'f1', sym1: 'f3', story0: 'v2', book: 'f2', vbook: 'u1',
 const lorePending = new Set();
 function loreFor(h) { const f = LORE_AT[h.id]; if (!f || !window.Lore || Lore.found(f) || lorePending.has(f)) return; lorePending.add(f); setTimeout(() => { lorePending.delete(f); if (api && api.active && !Lore.found(f)) Lore.discover(f); }, h.id === 'book' ? 2600 : h.id === 'abook' ? 1200 : 350); }
 function openPanel(h) { loreFor(h); panelFor = h; const key = h.id.replace(/\d+$/, ''); $('fbPBody').innerHTML = PANELS[key](h); $('fbPanel').classList.add('on');
-  if (key === 'abook' && ARCHIVE.finale) ARCHIVE.finale(); }
+  if (key === 'abook') { ARCHIVE.finale && ARCHIVE.finale(); if (!CRED.seen) CRED.pending = true; } }
 $('fbPBody').addEventListener('click', e => { const b = e.target.closest('button[id]'); if (b && ACTIONS[b.id]) ACTIONS[b.id](); });
 function closePanel() { panelFor = null; $('fbPanel').classList.remove('on'); }
 $('fbClose').onclick = closePanel;
@@ -921,7 +949,7 @@ function glint(p, spread) { const i = glI++ % GL_N; glPos[i * 3] = p.x + rr(-spr
 
 // ambient sound: made in the browser (no files), off until the visitor turns it on with the speaker button
 const AMB = (() => {
-  let ctx = null, master = null, on = false, want = false, nextBell = 0, nextClink = 0;
+  let ctx = null, master = null, on = false, want = false, nextBell = 0, nextClink = 0, nextNote = 0, where = 'chamber'; const PADS = {};
   want = !!(window.Sound && Sound.state && Sound.state.amb && Sound.state.amb.on && !Sound.state.muted);
   function noiseBuf(sec, brown) { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { l = (l + .02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; } return b; }
   function start() {
@@ -935,6 +963,15 @@ const AMB = (() => {
       for (const [f, d] of [[55, 0], [82.6, 3], [110.2, -4]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.detune.value = d; o.connect(dg); o.start(); }
       const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .05; lg.gain.value = .012; lfo.connect(lg).connect(dg.gain); lfo.start();
       AMB.white = noiseBuf(1, false);
+      PADS.chamber = dg; dg.gain.value = .02;
+      // each place has its own quiet music: a cold minor pad in the vault, a warm open chord in the archive
+      const pad = (notes, type, cut, lvl) => { const g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.connect(g).connect(master);
+        notes.forEach((f, i) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = (i % 2 ? 5 : -5); const og = ctx.createGain(); og.gain.value = 1 / notes.length; o.connect(og).connect(lp); o.start();
+          const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = .03 + i * .017; lg.gain.value = .35 / notes.length; l.connect(lg).connect(og.gain); l.start(); });
+        g.lvl = lvl; return g; };
+      PADS.vault = pad([110, 130.8, 164.8, 220], 'triangle', 700, .05);      // A minor, low and close
+      PADS.archive = pad([130.8, 196, 261.6, 329.6, 392], 'sine', 1800, .06); // C major, open and bright
+      PADS.chamber.lvl = .02; setWhere(where, true);
     }
     ctx.resume(); master.gain.setTargetAtTime(.55, ctx.currentTime, 1.5); on = true; return true;
   }
@@ -947,14 +984,18 @@ const AMB = (() => {
     else if (kind === 'clink') { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 2900 + Math.random() * 900; g.gain.setValueAtTime(.02 * vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + .5); o.connect(g); o.start(t0); o.stop(t0 + .55); }
     else if (kind === 'seal') { const o = ctx.createOscillator(); o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(1300, t0 + .25); g.gain.setValueAtTime(.03 * vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + .9); o.connect(g); o.start(t0); o.stop(t0 + 1); }
   }
-  function tick(t) { if (!on) return; if (t > nextBell) { if (nextBell) hit('bell', .8); nextBell = t + rr(14, 28); } if (t > nextClink) { if (nextClink) hit('clink', .5); nextClink = t + rr(18, 40); } }
+  function setWhere(w, now) { where = w; if (!ctx || !PADS.chamber) return; const t0 = ctx.currentTime; for (const k in PADS) PADS[k].gain.setTargetAtTime(k === w ? PADS[k].lvl : 0, t0, now ? .01 : 2.2); }
+  // a slow melody of single bell notes in the archive (pentatonic, never the same twice)
+  function note(t0) { const f = [523.3, 587.3, 659.3, 784, 880, 1046.5][(Math.random() * 6) | 0], o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.connect(master);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.025, t0 + .04); g.gain.exponentialRampToValueAtTime(.0001, t0 + 3.5); o.connect(g); o.start(t0); o.stop(t0 + 3.6); }
+  function tick(t) { if (!on) return; if (where === 'archive' && t > nextNote) { note(ctx.currentTime); nextNote = t + rr(1.8, 4.2); } if (where !== 'chamber') return; if (t > nextBell) { if (nextBell) hit('bell', .8); nextBell = t + rr(14, 28); } if (t > nextClink) { if (nextClink) hit('clink', .5); nextClink = t + rr(18, 40); } }
   const btn = $('fbSnd'), wave = $('fbSndW');
   const show = () => { btn.setAttribute('aria-pressed', on); wave.style.opacity = on ? 1 : .25; };
   btn.onclick = () => { if (on) { stop(); want = false; } else { want = start(); } show(); };
   // a saved "on" waits for the visitor's first touch: browsers do not let pages play sound before that
   addEventListener('pointerdown', () => { if (want && !on) { start(); show(); } }, { once: true });
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (on) ctx.resume(); });
-  return { hit, tick, get on() { return on; }, pause() { if (ctx && on) ctx.suspend(); }, resume() { if (ctx && on) ctx.resume(); show(); } };
+  return { hit, tick, setWhere, get on() { return on; }, pause() { if (ctx && on) ctx.suspend(); }, resume() { if (ctx && on) ctx.resume(); show(); } };
 })();
 
 // what each part of the room is doing right now
@@ -1015,6 +1056,7 @@ function frame(now) {
   // intro: the camera lowers its gaze from the darkness to the book
   if (intro && place === 'chamber') { introT = Math.min(1, introT + dt / 4.5); const e = introT * introT * (3 - 2 * introT); player.pitch = introFrom.pitch + (.08 - introFrom.pitch) * e; player.z = introFrom.z + (12.4 - introFrom.z) * e; if (introT >= 1) intro = 0; }
   // walking
+  if (CRED.on) for (const k in keys) keys[k] = false;
   let fx = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, sx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
   if (keys.ArrowLeft) player.yaw += dt * 1.6; if (keys.ArrowRight) player.yaw -= dt * 1.6;
   if (fx || sx) { intro = 0; hideHint(); }
@@ -1023,9 +1065,10 @@ function frame(now) {
   player.vz += ((fwz * fx - Math.sin(player.yaw) * sx) * sp - player.vz) * Math.min(1, dt * 8);
   [player.x, player.z] = collide(player.x + player.vx * dt, player.z + player.vz * dt);
   const bobY = Math.sin(t * 7) * Math.min(.03, Math.hypot(player.vx, player.vz) * .008);
-  STAIR.yS = (STAIR.yS ?? 0) + (STAIR.y - (STAIR.yS ?? 0)) * Math.min(1, dt * 10); cam.position.set(player.x, EYE + bobY + STAIR.yS, player.z); cam.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  STAIR.yS = (STAIR.yS ?? 0) + (STAIR.y - (STAIR.yS ?? 0)) * Math.min(1, dt * 10); cam.position.set(player.x, EYE + bobY + STAIR.yS, player.z); cam.rotation.set(player.pitch, player.yaw, 0, 'YXZ'); if (CRED.on) updateCredits(dt);
   // every second or so: progress and language may have changed (a page read, a key taken, EN/RU switched)
   if ((fpsN & 31) === 0) { refreshProgress(); if (CUR.lang !== (RUS() ? 'ru' : 'en') || $('fbKey').querySelector('b').textContent !== CUR.keys + ' / 7') hud(); }
+  if (CRED.pending && place === 'archive' && !(window.Lore && Lore.reading) && window.Lore && Lore.found('u4')) { CRED.pending = false; CRED.seen = true; setTimeout(startCredits, 1500); }
   if (place !== 'chamber') { PL.tick(t, dt); AMB.tick(t); } else {
   // animate the chamber
     updateOpening(dt, t); runeWave.uniforms.uT.value = t; updateLife(dt, t);
@@ -1062,13 +1105,13 @@ const api = { active: false, raf: 0,
   start() { // arrive through the portal: facing the codex, eyes lowering from the dark
     clearTimeout(this.loreT); if (window.Lore && !Lore.found('v3')) this.loreT = setTimeout(() => { if (this.active && !Lore.reading) Lore.discover('v3'); }, 6500); // a seal wakes for the visitor
     Object.assign(player, { x: 0, z: 12.4, yaw: 0, pitch: .95, vx: 0, vz: 0 }); intro = 1; introT = 0; for (const k in keys) keys[k] = false; closePanel();
-    place = 'chamber'; PL = PLACES.chamber; renderPass.scene = S; refreshProgress(); CUR.toArchive = false; sealAnim.fill(0); for (let k = 0; k < CUR.seals; k++) sealAnim[k] = 1;
+    place = 'chamber'; PL = PLACES.chamber; renderPass.scene = S; AMB.setWhere('chamber', true); refreshProgress(); CUR.toArchive = false; sealAnim.fill(0); for (let k = 0; k < CUR.seals; k++) sealAnim[k] = 1;
     OPENING.p = OPENING.target = CUR.seals >= 7 ? 1 : 0; hud(); hintGone = false; $('fbHint').style.opacity = 1;
     root.classList.remove('fb-off'); $('fbVS').textContent = L2('stepping through the portal…', 'шаг сквозь портал…'); $('fbVeil').classList.remove('off');
     this.active = true; AMB.resume(); resize(); last = performance.now(); this.raf = requestAnimationFrame(t => { last = t; frame(t); setTimeout(() => $('fbVeil').classList.add('off'), 350); });
   },
-  stop() { clearTimeout(this.loreT); if (window.Lore) Lore.close(); AMB.pause(); this.active = false; cancelAnimationFrame(this.raf); root.classList.add('fb-off'); const cb = onLeave; onLeave = null; cb && cb(); },
-  _F: { player, S, cam, R, HOT, openPanel, OPENING, toggleOpen, collide, go, setKey, CUR, ACTIONS, VAULT, ARCHIVE, get place() { return place; }, get near() { return near; }, set intro(v) { intro = v; } } };
+  stop() { endCredits(); clearTimeout(this.loreT); if (window.Lore) Lore.close(); AMB.pause(); this.active = false; cancelAnimationFrame(this.raf); root.classList.add('fb-off'); const cb = onLeave; onLeave = null; cb && cb(); },
+  _F: { CRED, startCredits, endCredits, player, S, cam, R, HOT, openPanel, OPENING, toggleOpen, collide, go, setKey, CUR, ACTIONS, VAULT, ARCHIVE, get place() { return place; }, get near() { return near; }, set intro(v) { intro = v; } } };
 return api;
   }
   window.Forbidden = {
