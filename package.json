@@ -10,5 +10,5 @@
     "test": "node tools/check.cjs && node tools/check-site.cjs",
     "check:live": "node tools/check-site.cjs --live"
   },
-  "dependencies": { "express": "4.21.2", "pg": "8.13.1", "three": "0.152.2" }
+  "dependencies": { "express": "4.22.3", "pg": "8.13.1", "three": "0.152.2" }
 }

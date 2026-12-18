@@ -402,8 +402,8 @@ function card(b, small) {
   return `<button class="bk" data-b="${b.id}"><div class="cov">${coverHTML(b)}</div>${p ? `<div class="prog"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}<b>${esc(b.title)}</b><span>${b.age}+ · ${esc(b.author)}${small || b.year == null ? '' : ' · ' + yearStr(b.year)}</span></button>`;
 }
 function matches(b, q) {
-  if (!q) return true; const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name).toLowerCase();
-  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+  if (!q) return true; const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name + ' ' + (b.loc || '')).toLowerCase().replace(/ё/g, 'е');
+  return q.toLowerCase().replace(/ё/g, 'е').split(/\s+/).every(w => hay.includes(w));
 }
 function renderCatalog() {
   renderCats();
@@ -725,7 +725,8 @@ function renderMine() {
   const prog = Store.all('p_'); const finished = prog.filter(p => p.pct > .97).length;
   const words = prog.reduce((s, p) => { const c = cache.get(p.bookId); return s + (c ? c.words * p.pct : 0); }, 0);
   $('#stats').innerHTML = [[saved.length, 'books on your shelf'], [hist.length, 'books opened'], [finished, 'finished'], [marks.length, 'bookmarks'], [notes.length, 'notes']].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
-  $('#storeNote').innerHTML = Store.mode === 'db' ? '' : Store.mode === 'pending' ? `<div class="notice">Connecting to your account…</div>` : `<div class="notice">You are browsing as a guest, so nothing is saved yet. <button class="btn pri" style="margin-left:8px" onclick="document.getElementById('authBtn').click()">Sign in</button></div>`;
+  $('#storeNote').innerHTML = Store.mode === 'db' ? '' : Store.mode === 'pending' ? `<div class="notice">Connecting to your account…</div>` : `<div class="notice">You are browsing as a guest, so nothing is saved yet. <button class="btn pri" style="margin-left:8px" data-signin>Sign in</button></div>`;
+  $('#storeNote').querySelector('[data-signin]')?.addEventListener('click', () => $('#authBtn').click());
   $('#mineSub').textContent = Store.mode === 'db' ? `Saved to ${Store.name ? Store.name + '’s' : 'your'} account. Only you can see it.` : 'Your shelf, your notes, your reading life.';
   const body = $('#mbody'); const bookRow = (id, extra, act) => { const b = book(id); if (!b) return '<div class="item">Edition withdrawn</div>'; return `<div class="item"><div style="width:52px;flex:none" class="cov">${coverHTML(b)}</div><div class="tx"><b>${esc(b.title)}</b> <span class="muted">· ${esc(b.author)}</span>${extra || ''}</div>${act || ''}<button class="btn" data-open="${b.id}">Read</button></div>`; };
   if (mtab === 'saved') body.innerHTML = saved.length ? `<div class="grid">${saved.map(s => book(s.bookId) ? card(book(s.bookId)) : `<div class="item">Edition withdrawn <button class="btn" data-del="${esc(s.id)}">Remove</button></div>`).join('')}</div>` : `<div class="empty">Your shelf is empty. Open any book and choose “Save to my shelf” — it will also appear in the Personal Library in 3D.</div>`;
@@ -884,7 +885,7 @@ async function send(text) {
 // demo librarian: rule-based, works offline, clearly labelled
 const STOP = new Set('the a an of and or to in on for with about is are was be i me my you your what which who how why can could would should do does it this that these those some any book books read reading like love want more something tell explain please next after into from by as at its their our we us than then so'.split(' '));
 function terms(t) { return t.toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)); }
-function score(b, ws) { const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name).toLowerCase(); return ws.reduce((s, w) => s + (hay.includes(w) ? (b.concepts.some(c => c.includes(w)) ? 3 : 1) : hay.includes(w.slice(0, -1)) && w.length > 4 ? .5 : 0), 0); }
+function score(b, ws) { const hay = (b.title + ' ' + b.author + ' ' + b.desc + ' ' + b.concepts.join(' ') + ' ' + room(b.room).name + ' ' + (b.loc || '')).toLowerCase().replace(/ё/g, 'е'); return ws.reduce((s, w) => s + (hay.includes(w) ? (b.concepts.some(c => c.includes(w)) ? 3 : 1) : hay.includes(w.slice(0, -1)) && w.length > 4 ? .5 : 0), 0); }
 function summarize(paras, n) {
   const text = paras.join(' '); const sents = text.match(/[^.!?]+[.!?]+["’”]?/g) || [text];
   const freq = {}; terms(text).forEach(w => freq[w] = (freq[w] || 0) + 1);
